@@ -217,8 +217,10 @@ export default function ProctoringCamera({ isActive: propIsActive = true, blockI
     // Logic Variables (shared across functions)
     let lookAwayStartTime = 0;
     let multipleFaceAlertEndTime = 0;
+    let multipleFaceDetectionCount = 0; // Track consecutive detections to avoid false positives
     const LOOK_AWAY_THRESHOLD = 2000;
     const ALERT_DURATION = 2000;
+    const MULTIPLE_FACE_THRESHOLD = 2; // Require 2 consecutive detections before flagging (reduced from 3)
     let audioCtx: AudioContext | null = null;
 
     function initAudio() {
@@ -390,28 +392,36 @@ export default function ProctoringCamera({ isActive: propIsActive = true, blockI
           faceCount = results.multiFaceLandmarks.length;
         }
 
+        // Require multiple consecutive detections to avoid false positives (e.g., when opening mouth)
         if (faceCount > 1) {
-          multipleFaceAlertEndTime = Date.now() + 2000;
-          if (!isAlertActiveRef.current) {
-            setTimeout(() => {
-              try {
-                playAlertSound();
-              } catch (e) {
-                console.error("Error playing alert sound:", e);
-              }
-            }, 0);
-            setShowAlert(true);
-            setAlertMessage("Multiple faces detected!");
-            setViolationCount((prev) => ({ ...prev, multipleFaces: prev.multipleFaces + 1 }));
-            
-            // Capture screenshot if we haven't reached the limit
-            const screenshot = captureScreenshot();
-            const violationTimestamp = new Date();
-            onViolationRef.current?.("multipleFaces", violationTimestamp, screenshot || undefined);
-            
-            isAlertActiveRef.current = true;
-            alertEndTimeRef.current = Date.now() + 2000;
+          multipleFaceDetectionCount++;
+          // Only flag if we've seen multiple faces for several consecutive frames
+          if (multipleFaceDetectionCount >= MULTIPLE_FACE_THRESHOLD) {
+            multipleFaceAlertEndTime = Date.now() + 2000;
+            if (!isAlertActiveRef.current) {
+              setTimeout(() => {
+                try {
+                  playAlertSound();
+                } catch (e) {
+                  console.error("Error playing alert sound:", e);
+                }
+              }, 0);
+              setShowAlert(true);
+              setAlertMessage("Multiple faces detected!");
+              setViolationCount((prev) => ({ ...prev, multipleFaces: prev.multipleFaces + 1 }));
+              
+              // Capture screenshot if we haven't reached the limit
+              const screenshot = captureScreenshot();
+              const violationTimestamp = new Date();
+              onViolationRef.current?.("multipleFaces", violationTimestamp, screenshot || undefined);
+              
+              isAlertActiveRef.current = true;
+              alertEndTimeRef.current = Date.now() + 2000;
+            }
           }
+        } else {
+          // Reset counter when only one face is detected
+          multipleFaceDetectionCount = 0;
         }
 
         if (Date.now() < multipleFaceAlertEndTime) {
@@ -563,10 +573,10 @@ export default function ProctoringCamera({ isActive: propIsActive = true, blockI
         });
 
         faceMeshRef.current.setOptions({
-          maxNumFaces: 2,
+          maxNumFaces: 2, // Allow detection of up to 2 faces
           refineLandmarks: true,
-          minDetectionConfidence: 0.5,
-          minTrackingConfidence: 0.5,
+          minDetectionConfidence: 0.55, // Slightly higher than default to reduce false positives
+          minTrackingConfidence: 0.55, // Slightly higher than default to reduce false positives
         });
 
         faceMeshRef.current.onResults(onResults);

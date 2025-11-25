@@ -56,8 +56,8 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (!user) {
           console.error("[OAuth] No user in request after authentication");
           return res.redirect("/login?error=no_user");
-        }
-
+  }
+  
         // Get client role
         const clientUsers = await storage.getUsersForClient(user.clientId || "");
         const clientUser = clientUsers.find((u) => u.id === user.id);
@@ -206,6 +206,91 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Submit liveness check (before assessment starts)
+  app.post("/api/assessment/:publicUrl/liveness-check", async (req, res) => {
+    try {
+      const assessment = await storage.getAssessmentByPublicUrl(req.params.publicUrl);
+      if (!assessment) {
+        return res.status(404).json({ error: "Assessment not found" });
+      }
+      if (assessment.status !== "published") {
+        return res.status(403).json({ error: "Assessment is not published" });
+      }
+
+      const {
+        attemptNumber,
+        videoDataUrl,
+        landmarkStabilityScore,
+        headMovementScore,
+        depthVarianceScore,
+        rppgConfidence,
+        estimatedHeartRate,
+        finalScore,
+        passed,
+        faceEmbedding,
+      } = req.body;
+
+      // Upload video to storage
+      const { getStorageService } = await import("./services/storage");
+      const storageService = getStorageService();
+      
+      let videoUrl: string | null = null;
+      let videoStorageProvider: "local" | "gcs" = "local";
+
+      if (videoDataUrl) {
+        try {
+          // Convert data URL to buffer
+          const base64Data = videoDataUrl.split(",")[1] || videoDataUrl;
+          const videoBuffer = Buffer.from(base64Data, "base64");
+          
+          // Generate filename
+          const filename = `liveness-${assessment.id}-${attemptNumber}-${Date.now()}.mp4`;
+          
+          // Upload to storage
+          const uploadResult = await storageService.uploadFile(
+            videoBuffer,
+            filename,
+            "video/mp4",
+            "liveness-checks"
+          );
+          
+          videoUrl = uploadResult.url || uploadResult.key;
+          videoStorageProvider = uploadResult.provider || "local";
+        } catch (uploadError: any) {
+          console.error("[Routes] Error uploading liveness video:", uploadError);
+          // Fallback to storing as data URL
+          videoUrl = videoDataUrl;
+        }
+      }
+
+      // Create liveness check record
+      const livenessCheck = await storage.createLivenessCheck({
+        assessmentId: assessment.id,
+        clientId: assessment.clientId,
+        attemptNumber,
+        videoUrl,
+        videoStorageProvider,
+        landmarkStabilityScore: Math.round(landmarkStabilityScore * 100),
+        headMovementScore: Math.round(headMovementScore * 100),
+        depthVarianceScore: Math.round(depthVarianceScore * 100),
+        rppgConfidence: Math.round(rppgConfidence * 100),
+        estimatedHeartRate: estimatedHeartRate ? Math.round(estimatedHeartRate) : null,
+        finalScore: Math.round(finalScore * 100),
+        passed,
+        faceEmbedding: faceEmbedding || null,
+        adminApproved: false,
+      });
+
+      res.json(livenessCheck);
+    } catch (error: any) {
+      console.error("[Routes] Error creating liveness check:", error);
+      res.status(500).json({
+        error: "Failed to create liveness check",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined,
+      });
+    }
+  });
+
   // Submit assessment response
   app.post("/api/assessment/:publicUrl/submit", async (req, res) => {
     try {
@@ -222,7 +307,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(403).json({ error: "Assessment is not published" });
       }
 
-      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo } = req.body;
+      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding } = req.body;
       
       console.log("[Routes] Creating submission with:", {
         assessmentId: assessment.id,
@@ -250,7 +335,8 @@ export async function registerRoutes(app: Express): Promise<void> {
         submittedAt: new Date(),
           integrityViolations: integrityViolations || { copyAttempts: 0, pasteAttempts: [] },
           systemInfo: systemInfo || undefined,
-      });
+          faceEmbedding: faceEmbedding || undefined,
+        });
       console.log("[Routes] Submission created:", submission.id);
       } catch (submissionError: any) {
         console.error("[Routes] Error creating submission:", submissionError);
@@ -390,7 +476,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             responseData,
             score: finalScore,
             maxScore: finalMaxScore,
-          });
+        });
         console.log("[Routes] Block response created:", blockResponse.id);
         } catch (blockResponseError: any) {
           console.error(`[Routes] Error creating block response for block ${response.blockId}:`, blockResponseError);
@@ -1411,6 +1497,51 @@ export async function registerRoutes(app: Express): Promise<void> {
       res.status(500).json({ 
         error: "Failed to fetch system info",
         details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
+  // Get liveness checks for a submission
+  adminRouter.get("/submissions/:id/liveness-checks", async (req: any, res) => {
+    try {
+      const submissionId = req.params.id;
+      const clientId = req.user.clientId;
+      const submission = await storage.getSubmission(submissionId, clientId);
+      if (!submission) {
+        return res.status(404).json({ error: "Submission not found" });
+      }
+      const checks = await storage.getLivenessChecksBySubmission(submissionId);
+      res.json(checks);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching liveness checks:", error);
+      res.status(500).json({
+        error: "Failed to fetch liveness checks",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined,
+      });
+    }
+  });
+
+  // Approve a failed liveness check
+  adminRouter.post("/liveness-checks/:id/approve", async (req: any, res) => {
+    try {
+      const checkId = req.params.id;
+      const { approved } = req.body;
+      const check = await storage.getLivenessCheck(checkId);
+      if (!check) {
+        return res.status(404).json({ error: "Liveness check not found" });
+      }
+      // Verify client access
+      const assessment = await storage.getAssessment(check.assessmentId, req.user.clientId);
+      if (!assessment) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      const updated = await storage.updateLivenessCheckApproval(checkId, approved === true);
+      res.json(updated);
+    } catch (error: any) {
+      console.error("[Routes] Error approving liveness check:", error);
+      res.status(500).json({
+        error: "Failed to approve liveness check",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined,
       });
     }
   });

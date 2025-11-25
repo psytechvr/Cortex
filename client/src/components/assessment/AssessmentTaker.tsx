@@ -10,6 +10,8 @@ import * as katex from "katex";
 import "katex/dist/katex.min.css";
 import { collectSystemInfo } from "../../utils/systemInfo";
 import ProctoringCamera from "./ProctoringCamera";
+import LivenessCheck from "./LivenessCheck";
+import type { LivenessResult } from "../../utils/liveness/runLiveness";
 
 // Helper component for displaying LaTeX example preview
 function LaTeXExamplePreview({ latex, displayMode }: { latex: string; displayMode: boolean }) {
@@ -109,8 +111,11 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [showStartScreen, setShowStartScreen] = useState(true);
+  const [showLivenessCheck, setShowLivenessCheck] = useState(false);
   const [showConsentScreen, setShowConsentScreen] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
+  const [livenessAttempts, setLivenessAttempts] = useState(0);
+  const [faceEmbedding, setFaceEmbedding] = useState<number[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [integrityViolations, setIntegrityViolations] = useState<{
     copyAttempts: number;
@@ -323,6 +328,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           responses: responseData,
           integrityViolations: (hasViolations || hasProctoringViolations || hasFullScreenViolations || hasMultipleScreenViolations) ? integrityViolationsData : undefined,
           systemInfo,
+          faceEmbedding: faceEmbedding || undefined,
         }),
       });
 
@@ -901,6 +907,41 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     );
   }
 
+  // Show liveness check if enabled
+  if (showLivenessCheck && assessmentData?.settings?.enableLivenessCheck === true) {
+    const maxAttempts = assessmentData.settings.livenessMaxAttempts || 3;
+    const passThreshold = assessmentData.settings.livenessPassThreshold || 0.6;
+    
+    return (
+      <LivenessCheck
+        onComplete={(result) => {
+          setFaceEmbedding(result.faceEmbedding);
+          setLivenessAttempts(0);
+          setShowLivenessCheck(false);
+          // Proceed to consent screen if proctoring is enabled, otherwise start assessment
+          if (assessmentData.settings?.enableProctoring === true) {
+            setShowConsentScreen(true);
+          } else {
+            setConsentGiven(true);
+            if (assessmentData?.settings?.requireFullScreen === true) {
+              setTimeout(() => {
+                requestFullScreen();
+              }, 500);
+            }
+          }
+        }}
+        onCancel={() => {
+          setShowLivenessCheck(false);
+          setShowStartScreen(true);
+        }}
+        maxAttempts={maxAttempts}
+        attemptNumber={livenessAttempts + 1}
+        passThreshold={passThreshold}
+        publicUrl={publicUrl}
+      />
+    );
+  }
+
   if (showStartScreen) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -985,9 +1026,13 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 }
               }
               
-              // Only show consent screen if proctoring is enabled
-              if (assessmentData.settings?.enableProctoring === true) {
-              setShowStartScreen(false);
+              // Show liveness check if enabled
+              if (assessmentData.settings?.enableLivenessCheck === true) {
+                setShowStartScreen(false);
+                setShowLivenessCheck(true);
+              } else if (assessmentData.settings?.enableProctoring === true) {
+                // Only show consent screen if proctoring is enabled (and liveness is not)
+                setShowStartScreen(false);
                 setShowConsentScreen(true);
               } else {
                 // Skip consent screen if proctoring is disabled

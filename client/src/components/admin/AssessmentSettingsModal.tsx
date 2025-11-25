@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { X, CheckCircle, UserPlus, Trash2 } from "lucide-react";
+import { X, CheckCircle, UserPlus, Trash2, Pencil } from "lucide-react";
 import type { Assessment, User } from "@shared/schema";
 import AlertModal from "../common/AlertModal";
 
@@ -52,6 +52,17 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
   const [enableAutomaticAIGrading, setEnableAutomaticAIGrading] = useState(
     currentAssessment?.settings?.enableAutomaticAIGrading ?? false
   );
+  const [enableLivenessCheck, setEnableLivenessCheck] = useState(
+    currentAssessment?.settings?.enableLivenessCheck ?? false
+  );
+  const [livenessMaxAttempts, setLivenessMaxAttempts] = useState(
+    currentAssessment?.settings?.livenessMaxAttempts?.toString() ?? "3"
+  );
+  const [livenessPassThreshold, setLivenessPassThreshold] = useState(
+    currentAssessment?.settings?.livenessPassThreshold?.toString() ?? "0.6"
+  );
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [assessmentName, setAssessmentName] = useState(currentAssessment?.name || "");
 
   // Update state when assessment data is fetched or changes
   useEffect(() => {
@@ -61,6 +72,10 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
       setRequireSingleScreen(currentAssessment.settings?.requireSingleScreen ?? false);
       setPassMark(currentAssessment.settings?.passMark?.toString() ?? "");
       setEnableAutomaticAIGrading(currentAssessment.settings?.enableAutomaticAIGrading ?? false);
+      setEnableLivenessCheck(currentAssessment.settings?.enableLivenessCheck ?? false);
+      setLivenessMaxAttempts(currentAssessment.settings?.livenessMaxAttempts?.toString() ?? "3");
+      setLivenessPassThreshold(currentAssessment.settings?.livenessPassThreshold?.toString() ?? "0.6");
+      setAssessmentName(currentAssessment.name || "");
     }
   }, [currentAssessment]);
 
@@ -97,6 +112,39 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
     onError: (error) => {
       console.error("Error updating settings:", error);
       setAlert({ message: `Failed to save settings: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+    },
+  });
+
+  const updateAssessmentName = useMutation({
+    mutationFn: async (name: string) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/assessments/${currentAssessment?.id || assessment.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ name }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ error: "Failed to update assessment name" }));
+        throw new Error(errorData.error || `Failed to update assessment name: ${res.status}`);
+      }
+
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+      queryClient.invalidateQueries({ queryKey: ["assessment", assessment.id] });
+      queryClient.invalidateQueries({ queryKey: ["assessments"] });
+      setIsEditingName(false);
+      setAlert({ message: "Assessment name updated successfully", variant: "success" });
+      setTimeout(() => setAlert(null), 2000);
+    },
+    onError: (error) => {
+      console.error("Error updating assessment name:", error);
+      setAlert({ message: `Failed to update name: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -209,6 +257,9 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
       requireSingleScreen,
       passMark: passMarkValue && !isNaN(passMarkValue) ? Math.max(0, Math.min(100, passMarkValue)) : undefined,
       enableAutomaticAIGrading,
+      enableLivenessCheck,
+      livenessMaxAttempts: livenessMaxAttempts.trim() ? parseInt(livenessMaxAttempts, 10) : undefined,
+      livenessPassThreshold: livenessPassThreshold.trim() ? parseFloat(livenessPassThreshold) : undefined,
     });
   };
 
@@ -250,6 +301,75 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
           </div>
         ) : (
           <div className="space-y-4">
+                    {/* Assessment Name */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-900 mb-2">
+                        Assessment Name
+                      </label>
+                      {isEditingName ? (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={assessmentName}
+                            onChange={(e) => setAssessmentName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                if (assessmentName.trim() && assessmentName.trim() !== currentAssessment?.name) {
+                                  updateAssessmentName.mutate(assessmentName.trim());
+                                } else {
+                                  setIsEditingName(false);
+                                  setAssessmentName(currentAssessment?.name || "");
+                                }
+                              } else if (e.key === "Escape") {
+                                setIsEditingName(false);
+                                setAssessmentName(currentAssessment?.name || "");
+                              }
+                            }}
+                            className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                            autoFocus
+                            disabled={updateAssessmentName.isPending}
+                          />
+                          <button
+                            onClick={() => {
+                              if (assessmentName.trim() && assessmentName.trim() !== currentAssessment?.name) {
+                                updateAssessmentName.mutate(assessmentName.trim());
+                              } else {
+                                setIsEditingName(false);
+                                setAssessmentName(currentAssessment?.name || "");
+                              }
+                            }}
+                            disabled={updateAssessmentName.isPending || !assessmentName.trim()}
+                            className="px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            {updateAssessmentName.isPending ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setIsEditingName(false);
+                              setAssessmentName(currentAssessment?.name || "");
+                            }}
+                            disabled={updateAssessmentName.isPending}
+                            className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <span className="flex-1 px-3 py-2 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-lg">
+                            {currentAssessment?.name || "Untitled Assessment"}
+                          </span>
+                          <button
+                            onClick={() => setIsEditingName(true)}
+                            className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                            title="Edit assessment name"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     <div>
                       <label className="block text-sm font-medium text-gray-900 mb-2">
                         Pass Mark
@@ -346,6 +466,76 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
                           </p>
                         </div>
                       </label>
+                    </div>
+                    <div className="border-t border-gray-200 pt-4">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-3">Liveness Verification</h4>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="flex items-center gap-3 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={enableLivenessCheck}
+                              onChange={(e) => setEnableLivenessCheck(e.target.checked)}
+                              className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                            />
+                            <div className="flex-1">
+                              <p className="text-sm font-medium text-gray-900">
+                                Enable Liveness Check
+                              </p>
+                              <p className="text-xs text-gray-600 mt-1">
+                                When enabled, users must pass a liveness verification before starting the assessment. This verifies they are a real person using facial analysis.
+                              </p>
+                            </div>
+                          </label>
+                        </div>
+                        {enableLivenessCheck && (
+                          <>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-900 mb-2">
+                                Maximum Attempts
+                              </label>
+                              <input
+                                type="number"
+                                value={livenessMaxAttempts}
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  if (value === "" || (/^\d+$/.test(value) && parseInt(value, 10) >= 1 && parseInt(value, 10) <= 10)) {
+                                    setLivenessMaxAttempts(value);
+                                  }
+                                }}
+                                min="1"
+                                max="10"
+                                className="w-24 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                              <p className="text-xs text-gray-600 mt-1">
+                                Number of liveness check attempts allowed before requiring admin approval (1-10).
+                              </p>
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-900 mb-2">
+                                Pass Threshold
+                              </label>
+                              <input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="1"
+                                value={livenessPassThreshold}
+                                onChange={(e) => {
+                                  const value = e.target.value;
+                                  if (value === "" || (/^\d*\.?\d*$/.test(value) && parseFloat(value) >= 0 && parseFloat(value) <= 1)) {
+                                    setLivenessPassThreshold(value);
+                                  }
+                                }}
+                                className="w-24 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                              />
+                              <p className="text-xs text-gray-600 mt-1">
+                                Minimum score required to pass liveness check (0.0-1.0). Higher values are more strict.
+                              </p>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     {/* User Access Management */}

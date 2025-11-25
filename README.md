@@ -1,4 +1,4 @@
-# Assessment Builder Platform
+# Alchemist
 
 A comprehensive web platform for building and delivering modular assessments. Admins create assessments using an intuitive drag-and-drop interface with multiple block types. End users receive unique links to complete assessments, and admins can review submissions, grade responses, and export data. The platform includes API endpoints compatible with n8n for automated AI evaluation.
 
@@ -19,6 +19,7 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 - **Preview Mode**: Full-screen preview with progress tracking
 - **Versioning**: Draft and published states for assessments
 - **Assessment Settings**: Per-assessment configuration for proctoring, full-screen mode, and single-screen requirement
+- **Assessment Management**: Clone assessments to duplicate with all blocks, move assessments between projects
 
 ### Assessment Delivery
 - **Public URLs**: Unique links for each published assessment
@@ -38,6 +39,7 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 
 ### Admin Dashboard
 - **Project Management**: Hierarchical organization (Campaigns → Projects → Assessments)
+- **Assessment Management**: Clone and move assessments between projects/campaigns
 - **Submission Review**: Review and grade user submissions with integrity violation tracking
 - **Media Playback**: Playback audio and video responses
 - **System Information**: View detailed system info for each submission (browser, OS, device, RAM, screen resolution, IP)
@@ -48,6 +50,9 @@ A comprehensive web platform for building and delivering modular assessments. Ad
   - Role-based access control (Owner, Admin, Editor, Viewer)
   - Email invite system
   - Granular permissions (assessment/project/campaign level)
+- **Assessment Operations**:
+  - **Clone Assessment**: Create a duplicate of any assessment with all blocks and settings. Select destination campaign/project and optionally rename.
+  - **Move Assessment**: Relocate an assessment to a different project. All blocks and settings are preserved.
 - **Platform Settings**: 
   - LLM API key management (OpenAI, Google Gemini, OpenRouter)
   - Secure encryption for API keys
@@ -81,7 +86,7 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 
 ### Prerequisites
 
-- Node.js 18+ installed
+   - Node.js 18+ installed
 - Docker Desktop installed and running (for local database)
 - npm or yarn package manager
 
@@ -151,7 +156,8 @@ AssessmentBuilder/
 │   │   │   │   ├── ProjectManager.tsx
 │   │   │   │   ├── AssessmentSettingsModal.tsx
 │   │   │   │   ├── PlatformSettingsModal.tsx
-│   │   │   │   └── UserManagementModal.tsx
+│   │   │   │   ├── UserManagementModal.tsx
+│   │   │   │   └── CloneMoveAssessmentModal.tsx
 │   │   │   ├── assessment/    # Assessment taking components
 │   │   │   │   ├── AssessmentTaker.tsx
 │   │   │   │   └── ProctoringCamera.tsx
@@ -256,6 +262,8 @@ AssessmentBuilder/
 - ✅ Granular permissions system
 - ✅ System information capture and display
 - ✅ Individual submission deletion
+- ✅ Assessment cloning (duplicate with all blocks)
+- ✅ Assessment moving (relocate between projects)
 - ✅ Google Cloud Storage abstraction layer (ready for GCS integration)
 
 ## 🔧 Available Scripts
@@ -295,6 +303,7 @@ The platform uses a multi-tenant architecture with the following main entities:
 - **campaigns** - Top-level folders for organizing assessments
 - **projects** - Assessments grouped under campaigns
 - **assessments** - Individual assessment instances with versioning and settings
+  - Supports cloning (creates new assessment with all blocks) and moving (changes project)
 - **blocks** - Question/element blocks within assessments
   - Types: multiple_choice, multi_select, free_text, coding_block, latex_block, audio_response, video_response, media_stimulus
 - **assessment_submissions** - User submissions with integrity violations tracking and system information
@@ -363,6 +372,8 @@ npm run db:push
 ## 🚀 Deployment
 
 ### Google Cloud Platform (Recommended)
+The platform is designed for deployment on Google Cloud. **See `GOOGLE_CLOUD_DEPLOYMENT.md` for a complete step-by-step guide.**
+
 The platform is designed for deployment on Google Cloud:
 
 - **Cloud Run**: Containerized deployment

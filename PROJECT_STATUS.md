@@ -146,6 +146,12 @@ All required tables created in `shared/schema.ts`:
 - ✅ Secure encryption (AES-256-GCM)
 - ✅ Future-ready for AI features
 
+### Assessment Management
+- ✅ Clone assessments (duplicate with all blocks to different project)
+- ✅ Move assessments (relocate between projects/campaigns)
+- ✅ Clone/move validation (ensures target project belongs to same client)
+- ✅ Modal UI for selecting destination campaign/project
+
 ### UI Improvements
 - ✅ Collapsible Projects sidebar
 - ✅ User Management button
@@ -170,6 +176,7 @@ All required tables created in `shared/schema.ts`:
 - ✅ Full-screen enforcement
 - ✅ User management
 - ✅ Platform settings
+- ✅ Assessment cloning and moving
 
 ### Future Enhancements (Planned)
 - ⏳ Google OAuth integration
@@ -177,7 +184,7 @@ All required tables created in `shared/schema.ts`:
 - ⏳ AI-powered assessment generation
 - ⏳ AI-powered submission review
 - ⏳ Advanced analytics dashboard
-- ⏳ Bulk operations
+- ⏳ Bulk operations (individual clone/move already supported)
 - ⏳ Assessment templates
 - ⏳ Custom branding per client
 

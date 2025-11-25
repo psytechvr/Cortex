@@ -372,6 +372,9 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                 Score
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Violations
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Submitted
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -382,7 +385,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
           <tbody className="bg-white divide-y divide-gray-200">
             {paginatedSubmissions.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-6 py-8 text-center text-gray-500">
+                <td colSpan={9} className="px-6 py-8 text-center text-gray-500">
                   No submissions found
                 </td>
               </tr>
@@ -431,6 +434,26 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                     ) : (
                       <span className="text-gray-400">Not scored</span>
                     )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                    {(() => {
+                      const violations = submission.integrityViolations || {};
+                      let count = 0;
+                      count += violations.copyAttempts || 0;
+                      count += (violations.pasteAttempts?.length || 0);
+                      count += (violations.proctoring?.lookAway?.length || 0);
+                      count += (violations.proctoring?.multipleFaces?.length || 0);
+                      count += (violations.fullScreenExits?.length || 0);
+                      count += (violations.multipleScreens?.length || 0);
+                      count += (violations.differentPerson?.length || 0);
+                      return count > 0 ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                          {count}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">0</span>
+                      );
+                    })()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {formatDate(submission.submittedAt)}

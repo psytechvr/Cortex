@@ -495,6 +495,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
       {/* Sidebar */}
       <div className={`${sidebarCollapsed ? 'w-0' : 'w-80'} bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative`}>
+        {/* Logo at top of sidebar */}
+        {!sidebarCollapsed && (
+          <div className="px-4 py-2 border-b border-gray-200 flex-shrink-0 flex justify-center">
+            <img 
+              src="/alchemist-logo.png" 
+              alt="Alchemist" 
+              className="h-auto"
+              style={{ width: '174px' }}
+            />
+          </div>
+        )}
+        
         <div className="p-4 border-b border-gray-200 flex-shrink-0">
           <div className="flex items-center justify-between mb-4">
             {!sidebarCollapsed && (

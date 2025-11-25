@@ -122,6 +122,9 @@ export const assessments = pgTable("assessments", {
     requireSingleScreen?: boolean; // Require only one monitor/screen
     passMark?: number; // Pass mark percentage (0-100)
     enableAutomaticAIGrading?: boolean; // Enable/disable automatic AI grading for blocks with AI review configured
+    enableLivenessCheck?: boolean; // Enable liveness verification before assessment
+    livenessMaxAttempts?: number; // Maximum liveness check attempts (default: 3)
+    livenessPassThreshold?: number; // Pass threshold for liveness check (0-1, default: 0.6)
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -247,6 +250,7 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
     };
     fullScreenExits?: Array<{ timestamp: string; reason: string }>; // Full screen exit violations: "exit", "visibility", "blur"
     multipleScreens?: Array<{ timestamp: string }>; // Multiple screen/monitor violations
+    differentPerson?: Array<{ timestamp: string; screenshot?: string }>; // Different person detected than who passed liveness check
   }>().notNull().default({}),
   systemInfo: json("system_info").$type<{
     browser?: string; // Browser type (Chrome, Firefox, Safari, etc.)
@@ -259,8 +263,30 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
     screenResolution?: string; // Screen resolution (e.g., "1920x1080")
     ipAddress?: string; // IP address
   }>(),
+  faceEmbedding: json("face_embedding").$type<number[]>(), // Face embedding from liveness check for comparison during assessment
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Liveness checks - verification attempts before assessment
+export const livenessChecks = pgTable("liveness_checks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  submissionId: varchar("submission_id").references(() => assessmentSubmissions.id, { onDelete: "cascade" }), // Nullable for attempts before submission created
+  assessmentId: varchar("assessment_id").notNull().references(() => assessments.id, { onDelete: "cascade" }),
+  clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  attemptNumber: integer("attempt_number").notNull(),
+  videoUrl: text("video_url"), // GCS path or base64 data URL
+  videoStorageProvider: text("video_storage_provider").notNull().default("local"), // "local" | "gcs"
+  landmarkStabilityScore: integer("landmark_stability_score"), // 0-100
+  headMovementScore: integer("head_movement_score"), // 0-100
+  depthVarianceScore: integer("depth_variance_score"), // 0-100
+  rppgConfidence: integer("rppg_confidence"), // 0-100
+  estimatedHeartRate: integer("estimated_heart_rate"), // Optional heart rate
+  finalScore: integer("final_score").notNull(), // 0-100
+  passed: boolean("passed").notNull(),
+  faceEmbedding: json("face_embedding").$type<number[]>(), // Face embedding for comparison
+  adminApproved: boolean("admin_approved").notNull().default(false), // For failed attempts requiring approval
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Block responses - individual responses to blocks within a submission
@@ -507,4 +533,6 @@ export type UserAccessPermission = typeof userAccessPermissions.$inferSelect;
 export type InsertUserAccessPermission = typeof userAccessPermissions.$inferInsert;
 export type UserInvite = typeof userInvites.$inferSelect;
 export type InsertUserInvite = typeof userInvites.$inferInsert;
+export type LivenessCheck = typeof livenessChecks.$inferSelect;
+export type InsertLivenessCheck = typeof livenessChecks.$inferInsert;
 

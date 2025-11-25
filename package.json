@@ -1,7 +1,7 @@
 {
-  "name": "assessment-builder",
+  "name": "alchemist",
   "version": "1.0.0",
-  "description": "Modular assessment builder platform with drag-and-drop interface",
+  "description": "Alchemist - Modular assessment builder platform with drag-and-drop interface",
   "type": "module",
   "main": "server/index.ts",
   "scripts": {

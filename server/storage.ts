@@ -41,6 +41,9 @@ import {
   type InsertUserAccessPermission,
   type UserInvite,
   type InsertUserInvite,
+  type LivenessCheck,
+  type InsertLivenessCheck,
+  livenessChecks,
 } from "../shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc, count, or, lt } from "drizzle-orm";
@@ -986,6 +989,46 @@ export class Storage {
 
   async deleteUserInvite(inviteId: string): Promise<void> {
     await db.delete(userInvites).where(eq(userInvites.id, inviteId));
+  }
+
+  // Liveness check methods
+  async createLivenessCheck(insertData: Omit<InsertLivenessCheck, "id" | "createdAt">): Promise<LivenessCheck> {
+    const [check] = await db.insert(livenessChecks).values([insertData]).returning();
+    return check;
+  }
+
+  async getLivenessChecksBySubmission(submissionId: string): Promise<LivenessCheck[]> {
+    return await db
+      .select()
+      .from(livenessChecks)
+      .where(eq(livenessChecks.submissionId, submissionId))
+      .orderBy(asc(livenessChecks.attemptNumber));
+  }
+
+  async getLivenessChecksByAssessment(assessmentId: string): Promise<LivenessCheck[]> {
+    return await db
+      .select()
+      .from(livenessChecks)
+      .where(eq(livenessChecks.assessmentId, assessmentId))
+      .orderBy(desc(livenessChecks.createdAt));
+  }
+
+  async updateLivenessCheckApproval(id: string, approved: boolean): Promise<LivenessCheck> {
+    const [updated] = await db
+      .update(livenessChecks)
+      .set({ adminApproved: approved })
+      .where(eq(livenessChecks.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getLivenessCheck(id: string): Promise<LivenessCheck | undefined> {
+    const [check] = await db
+      .select()
+      .from(livenessChecks)
+      .where(eq(livenessChecks.id, id))
+      .limit(1);
+    return check || undefined;
   }
 }
 

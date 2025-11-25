@@ -82,7 +82,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
       }
       
       try {
-        const res = await fetch(`/api/admin/submissions/${submission.id}`, { headers });
+      const res = await fetch(`/api/admin/submissions/${submission.id}`, { headers });
         
         if (!res.ok) {
           let errorMessage = "Failed to fetch submission";
@@ -602,7 +602,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                         return (
                           <div key={item.id || itemIdx} className="space-y-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
                             {/* Media Item */}
-                            <div className="space-y-2">
+                    <div className="space-y-2">
                               {item.title && (
                                 <h4 className="text-sm font-semibold text-gray-900">{item.title}</h4>
                               )}
@@ -723,8 +723,8 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                                               {questionResponse.aiReviewScore !== null && questionResponse.aiReviewScore !== undefined && (
                                                 <p className="text-xs text-gray-600">
                                                   Suggested Score: {questionResponse.aiReviewScore} / {question.points || block.config?.points || 0} points
-                                                </p>
-                                              )}
+                        </p>
+                      )}
                                               {questionResponse.aiReviewFeedback && (
                                                 <div className="mt-2 p-2 bg-white rounded border border-blue-200">
                                                   <p className="text-xs font-medium text-gray-600 mb-1">Feedback:</p>
@@ -819,9 +819,9 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
             {block.config?.points && (
               <div className="space-y-2 border-t pt-4">
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium text-gray-700">
-                    Score (out of {block.config.points})
-                  </label>
+                <label className="block text-sm font-medium text-gray-700">
+                  Score (out of {block.config.points})
+                </label>
                   {block.config?.aiReviewProvider && response.aiReviewStatus && (
                     <span className="text-xs text-gray-500">
                       {response.aiReviewOverridden ? "Manually overridden" : "AI graded"}

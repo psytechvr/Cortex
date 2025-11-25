@@ -160,12 +160,16 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Assessment Builder</h1>
+          {/* Assessment name in center */}
+          <div className="flex-1 text-center">
+            <h1 className="text-2xl font-bold text-gray-900">
+              {assessmentName || assessment?.name || "Untitled Assessment"}
+            </h1>
             <p className="text-sm text-gray-600 mt-1">
               {blocks.length} {blocks.length === 1 ? "block" : "blocks"}
             </p>
           </div>
+          {/* Action buttons on the right */}
           <div className="flex gap-2">
             <button 
               onClick={() => setShowReview(true)}
