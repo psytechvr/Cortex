@@ -398,6 +398,22 @@ npm run db:push
 - Copy/paste prevention (configurable per block)
 - All violations logged with timestamps and screenshots (max 6 screenshots per assessment)
 - System information capture (browser, OS, device, RAM, screen resolution, IP address)
+- **Liveness Verification**:
+  - Webcam-based liveness detection using MediaPipe FaceMesh
+  - Landmark-based motion checks (detects natural micro-movements)
+  - Depth-from-motion analysis (3D face detection vs. 2D photos)
+  - Random 3-step prompts (look up, smile, move closer/farther, open mouth, etc.)
+  - Face embedding extraction for identity verification during assessment
+  - Configurable attempts and pass threshold per assessment
+- **Identity Verification**:
+  - Screenshot capture during liveness countdown (640p max resolution)
+  - Screenshot capture 2 minutes after first block starts
+  - Photo ID capture with camera integration
+  - Vision LLM integration (Google Gemini Vision) for face comparison
+  - Vision LLM integration for Photo ID OCR and name extraction
+  - Automatic identity verification on assessment submission
+  - Face comparison certainty percentage (0-100)
+  - Photo ID name matching with violation flagging for mismatches
 
 ## 🚀 Deployment
 
