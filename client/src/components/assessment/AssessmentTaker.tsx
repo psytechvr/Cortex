@@ -671,6 +671,100 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     }
   }, [consentGiven, showStartScreen, showConsentScreen, submitted, assessmentData?.settings?.requireFullScreen]);
 
+  // Photo ID camera setup
+  useEffect(() => {
+    if (showPhotoIdCapture) {
+      // Start camera for Photo ID capture
+      navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 },
+          },
+          audio: false,
+        })
+        .then((stream) => {
+          if (photoIdVideoRef.current) {
+            photoIdVideoRef.current.srcObject = stream;
+            photoIdStreamRef.current = stream;
+            setPhotoIdCameraReady(true);
+          }
+        })
+        .catch((err) => {
+          console.error("Error accessing camera for Photo ID:", err);
+        });
+
+      return () => {
+        if (photoIdStreamRef.current) {
+          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
+          photoIdStreamRef.current = null;
+        }
+        setPhotoIdCameraReady(false);
+      };
+    }
+  }, [showPhotoIdCapture]);
+
+  // Photo ID capture function (must be defined before conditional returns)
+  const capturePhotoId = () => {
+    if (!photoIdVideoRef.current) return;
+
+    try {
+      const captureCanvas = document.createElement("canvas");
+      const videoWidth = photoIdVideoRef.current.videoWidth || 1280;
+      const videoHeight = photoIdVideoRef.current.videoHeight || 720;
+
+      // Calculate dimensions (max 640p - maintain aspect ratio)
+      const maxWidth = 640;
+      const maxHeight = 640;
+      let width = videoWidth;
+      let height = videoHeight;
+
+      if (width > maxWidth || height > maxHeight) {
+        const aspectRatio = width / height;
+        if (width > height) {
+          width = maxWidth;
+          height = Math.round(maxWidth / aspectRatio);
+        } else {
+          height = maxHeight;
+          width = Math.round(maxHeight * aspectRatio);
+        }
+      }
+
+      captureCanvas.width = width;
+      captureCanvas.height = height;
+      const ctx = captureCanvas.getContext("2d");
+
+      if (ctx) {
+        ctx.drawImage(photoIdVideoRef.current, 0, 0, width, height);
+        const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
+        setPhotoIdScreenshot(screenshot);
+        setShowPhotoIdCapture(false);
+        
+        // Stop camera
+        if (photoIdStreamRef.current) {
+          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
+          photoIdStreamRef.current = null;
+        }
+        setPhotoIdCameraReady(false);
+        
+        // Proceed to consent screen if proctoring is enabled, otherwise start assessment
+        if (assessmentData?.settings?.enableProctoring === true) {
+          setShowConsentScreen(true);
+        } else {
+          setConsentGiven(true);
+          if (assessmentData?.settings?.requireFullScreen === true) {
+            setTimeout(() => {
+              requestFullScreen();
+            }, 500);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error capturing Photo ID:", error);
+    }
+  };
+
   // Track first block start time and capture 2-minute screenshot
   useEffect(() => {
     if (consentGiven && !showStartScreen && !showConsentScreen && currentBlockIndex === 0 && !firstBlockStartTime) {
@@ -987,99 +1081,6 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       />
     );
   }
-
-  // Photo ID camera setup
-  useEffect(() => {
-    if (showPhotoIdCapture) {
-      // Start camera for Photo ID capture
-      navigator.mediaDevices
-        .getUserMedia({
-          video: {
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            frameRate: { ideal: 30 },
-          },
-          audio: false,
-        })
-        .then((stream) => {
-          if (photoIdVideoRef.current) {
-            photoIdVideoRef.current.srcObject = stream;
-            photoIdStreamRef.current = stream;
-            setPhotoIdCameraReady(true);
-          }
-        })
-        .catch((err) => {
-          console.error("Error accessing camera for Photo ID:", err);
-        });
-
-      return () => {
-        if (photoIdStreamRef.current) {
-          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
-          photoIdStreamRef.current = null;
-        }
-        setPhotoIdCameraReady(false);
-      };
-    }
-  }, [showPhotoIdCapture]);
-
-  const capturePhotoId = () => {
-    if (!photoIdVideoRef.current) return;
-
-    try {
-      const captureCanvas = document.createElement("canvas");
-      const videoWidth = photoIdVideoRef.current.videoWidth || 1280;
-      const videoHeight = photoIdVideoRef.current.videoHeight || 720;
-
-      // Calculate dimensions (max 640p - maintain aspect ratio)
-      const maxWidth = 640;
-      const maxHeight = 640;
-      let width = videoWidth;
-      let height = videoHeight;
-
-      if (width > maxWidth || height > maxHeight) {
-        const aspectRatio = width / height;
-        if (width > height) {
-          width = maxWidth;
-          height = Math.round(maxWidth / aspectRatio);
-        } else {
-          height = maxHeight;
-          width = Math.round(maxHeight * aspectRatio);
-        }
-      }
-
-      captureCanvas.width = width;
-      captureCanvas.height = height;
-      const ctx = captureCanvas.getContext("2d");
-
-      if (ctx) {
-        ctx.drawImage(photoIdVideoRef.current, 0, 0, width, height);
-        const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
-        setPhotoIdScreenshot(screenshot);
-        setShowPhotoIdCapture(false);
-        
-        // Stop camera
-        if (photoIdStreamRef.current) {
-          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
-          photoIdStreamRef.current = null;
-        }
-        setPhotoIdCameraReady(false);
-        
-        // Proceed to consent screen if proctoring is enabled, otherwise start assessment
-        if (assessmentData?.settings?.enableProctoring === true) {
-          setShowConsentScreen(true);
-        } else {
-          setConsentGiven(true);
-          if (assessmentData?.settings?.requireFullScreen === true) {
-            setTimeout(() => {
-              requestFullScreen();
-            }, 500);
-          }
-        }
-      }
-    } catch (error) {
-      console.error("Error capturing Photo ID:", error);
-    }
-  };
 
   // Photo ID capture screen
   if (showPhotoIdCapture) {
