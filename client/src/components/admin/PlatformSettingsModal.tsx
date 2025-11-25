@@ -11,17 +11,14 @@ interface LLMConfig {
   openai: {
     apiKey?: string;
     enabled: boolean;
-    model: string;
   };
   googleGemini: {
     apiKey?: string;
     enabled: boolean;
-    model: string;
   };
   openRouter: {
     apiKey?: string;
     enabled: boolean;
-    defaultModel: string;
   };
   visionModel?: string;
 }
@@ -222,25 +219,6 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                         Leave empty to keep existing key. Enter new key to update.
                       </p>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Model
-                      </label>
-                      <select
-                        value={llmConfig.openai.model}
-                        onChange={(e) =>
-                          setLlmConfig({
-                            ...llmConfig,
-                            openai: { ...llmConfig.openai, model: e.target.value },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      >
-                        <option value="gpt-4">GPT-4</option>
-                        <option value="gpt-4-turbo">GPT-4 Turbo</option>
-                        <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
-                      </select>
-                    </div>
                   </div>
                 )}
               </div>
@@ -298,24 +276,6 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                         Leave empty to keep existing key. Enter new key to update.
                       </p>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Model
-                      </label>
-                      <select
-                        value={llmConfig.googleGemini.model}
-                        onChange={(e) =>
-                          setLlmConfig({
-                            ...llmConfig,
-                            googleGemini: { ...llmConfig.googleGemini, model: e.target.value },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      >
-                        <option value="gemini-pro">Gemini Pro</option>
-                        <option value="gemini-pro-vision">Gemini Pro Vision</option>
-                      </select>
-                    </div>
                   </div>
                 )}
               </div>
@@ -371,26 +331,6 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
                         Leave empty to keep existing key. Enter new key to update.
-                      </p>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Default Model
-                      </label>
-                      <input
-                        type="text"
-                        value={llmConfig.openRouter.defaultModel}
-                        onChange={(e) =>
-                          setLlmConfig({
-                            ...llmConfig,
-                            openRouter: { ...llmConfig.openRouter, defaultModel: e.target.value },
-                          })
-                        }
-                        placeholder="openai/gpt-4"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        Format: provider/model (e.g., openai/gpt-4, anthropic/claude-3)
                       </p>
                     </div>
                   </div>
