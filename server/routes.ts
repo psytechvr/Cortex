@@ -307,7 +307,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(403).json({ error: "Assessment is not published" });
       }
 
-      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding } = req.body;
+      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding, countdownScreenshot, twoMinuteScreenshot, photoIdScreenshot } = req.body;
       
       console.log("[Routes] Creating submission with:", {
         assessmentId: assessment.id,
@@ -336,6 +336,9 @@ export async function registerRoutes(app: Express): Promise<void> {
           integrityViolations: integrityViolations || { copyAttempts: 0, pasteAttempts: [] },
           systemInfo: systemInfo || undefined,
           faceEmbedding: faceEmbedding || undefined,
+          countdownScreenshot: countdownScreenshot || undefined,
+          twoMinuteScreenshot: twoMinuteScreenshot || undefined,
+          photoIdScreenshot: photoIdScreenshot || undefined,
         });
       console.log("[Routes] Submission created:", submission.id);
       } catch (submissionError: any) {
@@ -502,6 +505,72 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
 
       console.log("[Routes] Submission completed successfully:", submission.id);
+
+      // Identity verification (if screenshots are available)
+      if (countdownScreenshot && twoMinuteScreenshot) {
+        try {
+          const { compareFaceImages, extractNameFromPhotoId } = await import("./services/visionService");
+          
+          // Compare countdown and 2-minute screenshots
+          const comparisonResult = await compareFaceImages(
+            countdownScreenshot,
+            twoMinuteScreenshot,
+            assessment.clientId
+          );
+          
+          // Extract name from Photo ID if available
+          let photoIdVerification: any = undefined;
+          if (photoIdScreenshot && firstName && lastName) {
+            try {
+              const extractionResult = await extractNameFromPhotoId(photoIdScreenshot, assessment.clientId);
+              const extractedName = extractionResult.extractedName.toLowerCase().trim();
+              const enteredName = `${firstName} ${lastName}`.toLowerCase().trim();
+              
+              // Simple name matching (check if extracted name contains entered name or vice versa)
+              const matches = extractedName.includes(enteredName) || enteredName.includes(extractedName);
+              
+              photoIdVerification = {
+                extractedName: extractionResult.extractedName,
+                matches,
+                model: extractionResult.model,
+                timestamp: extractionResult.timestamp,
+              };
+              
+              // Flag violation if name doesn't match
+              if (!matches) {
+                const currentViolations = submission.integrityViolations || {};
+                await storage.updateAssessmentSubmission(submission.id, {
+                  integrityViolations: {
+                    ...currentViolations,
+                    photoIdMismatch: [
+                      ...(currentViolations.photoIdMismatch || []),
+                      {
+                        timestamp: new Date().toISOString(),
+                        extractedName: extractionResult.extractedName,
+                        enteredName: `${firstName} ${lastName}`,
+                      },
+                    ],
+                  },
+                });
+              }
+            } catch (photoIdError) {
+              console.error("[Routes] Error extracting name from Photo ID:", photoIdError);
+              // Don't fail submission if Photo ID extraction fails
+            }
+          }
+          
+          // Update submission with identity verification results
+          await storage.updateAssessmentSubmission(submission.id, {
+            identityVerification: {
+              screenshotComparison: comparisonResult,
+              photoIdVerification,
+            },
+          });
+        } catch (visionError) {
+          console.error("[Routes] Error in identity verification:", visionError);
+          // Don't fail submission if vision verification fails
+        }
+      }
 
       // Automatic AI Grading (if enabled)
       if (assessment.settings?.enableAutomaticAIGrading) {

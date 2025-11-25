@@ -23,6 +23,7 @@ interface LLMConfig {
     enabled: boolean;
     defaultModel: string;
   };
+  visionModel?: string;
 }
 
 export default function PlatformSettingsModal({ onClose }: PlatformSettingsModalProps) {

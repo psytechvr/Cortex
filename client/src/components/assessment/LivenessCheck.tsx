@@ -25,6 +25,7 @@ interface LivenessCheckProps {
   attemptNumber: number;
   passThreshold: number;
   publicUrl: string;
+  onCountdownScreenshot?: (screenshot: string) => void; // Callback to capture countdown screenshot
 }
 
 type LivenessState = "pre-check" | "countdown" | "recording" | "processing" | "success" | "failed" | "max-attempts";
@@ -36,6 +37,7 @@ export default function LivenessCheck({
   attemptNumber,
   passThreshold,
   publicUrl,
+  onCountdownScreenshot,
 }: LivenessCheckProps) {
   const [state, setState] = useState<LivenessState>("pre-check");
   const [prompts, setPrompts] = useState<Prompt[]>([]);

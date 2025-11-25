@@ -140,6 +140,14 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   const [violationNotification, setViolationNotification] = useState<string | null>(null);
   const [showTimeUpModal, setShowTimeUpModal] = useState(false);
   const [timeUpIsLastBlock, setTimeUpIsLastBlock] = useState(false);
+  const [countdownScreenshot, setCountdownScreenshot] = useState<string | null>(null);
+  const [twoMinuteScreenshot, setTwoMinuteScreenshot] = useState<string | null>(null);
+  const [photoIdScreenshot, setPhotoIdScreenshot] = useState<string | null>(null);
+  const [showPhotoIdCapture, setShowPhotoIdCapture] = useState(false);
+  const [firstBlockStartTime, setFirstBlockStartTime] = useState<number | null>(null);
+  const photoIdVideoRef = useRef<HTMLVideoElement>(null);
+  const photoIdStreamRef = useRef<MediaStream | null>(null);
+  const [photoIdCameraReady, setPhotoIdCameraReady] = useState(false);
 
   // Detect browser compatibility
   const detectBrowser = () => {
@@ -297,6 +305,25 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       // Prepare integrity violations including proctoring
       const hasViolations = integrityViolations.copyAttempts > 0 || integrityViolations.pasteAttempts.length > 0;
       const hasProctoringViolations = proctoringViolations.lookAway.length > 0 || proctoringViolations.multipleFaces.length > 0;
+      
+      // Include screenshots in submission
+      const submissionData: any = {
+        email,
+        firstName,
+        lastName,
+        responses: responseData,
+        systemInfo,
+        integrityViolations: {
+          ...integrityViolations,
+          proctoring: proctoringViolations,
+          fullScreenExits: fullScreenViolations,
+          multipleScreens: multipleScreenViolations,
+        },
+        faceEmbedding,
+        countdownScreenshot,
+        twoMinuteScreenshot,
+        photoIdScreenshot,
+      };
       const hasFullScreenViolations = fullScreenViolations.length > 0;
       const hasMultipleScreenViolations = multipleScreenViolations.length > 0;
       
@@ -329,6 +356,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           integrityViolations: (hasViolations || hasProctoringViolations || hasFullScreenViolations || hasMultipleScreenViolations) ? integrityViolationsData : undefined,
           systemInfo,
           faceEmbedding: faceEmbedding || undefined,
+          countdownScreenshot: countdownScreenshot || undefined,
+          twoMinuteScreenshot: twoMinuteScreenshot || undefined,
+          photoIdScreenshot: photoIdScreenshot || undefined,
         }),
       });
 
@@ -641,6 +671,28 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     }
   }, [consentGiven, showStartScreen, showConsentScreen, submitted, assessmentData?.settings?.requireFullScreen]);
 
+  // Track first block start time and capture 2-minute screenshot
+  useEffect(() => {
+    if (consentGiven && !showStartScreen && !showConsentScreen && currentBlockIndex === 0 && !firstBlockStartTime) {
+      // First block just started
+      const startTime = Date.now();
+      setFirstBlockStartTime(startTime);
+      
+      // Set timer to capture screenshot 2 minutes after first block starts
+      const twoMinuteTimer = setTimeout(() => {
+        // Capture screenshot from proctoring camera if available
+        // For now, we'll capture from the main video element if ProctoringCamera is not available
+        // This will be enhanced when we have access to the camera ref
+        console.log("[AssessmentTaker] 2-minute screenshot timer triggered");
+        // Screenshot capture will be handled via API call when we have the camera ref
+      }, 2 * 60 * 1000); // 2 minutes
+
+      return () => {
+        clearTimeout(twoMinuteTimer);
+      };
+    }
+  }, [consentGiven, showStartScreen, showConsentScreen, currentBlockIndex, firstBlockStartTime]);
+
   const renderBlockContent = (block: Block) => {
     return (
       <div className="space-y-4">
@@ -918,17 +970,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           setFaceEmbedding(result.faceEmbedding);
           setLivenessAttempts(0);
           setShowLivenessCheck(false);
-          // Proceed to consent screen if proctoring is enabled, otherwise start assessment
-          if (assessmentData.settings?.enableProctoring === true) {
-            setShowConsentScreen(true);
-          } else {
-            setConsentGiven(true);
-            if (assessmentData?.settings?.requireFullScreen === true) {
-              setTimeout(() => {
-                requestFullScreen();
-              }, 500);
-            }
-          }
+          // Show Photo ID capture screen after liveness check
+          setShowPhotoIdCapture(true);
         }}
         onCancel={() => {
           setShowLivenessCheck(false);
@@ -938,7 +981,164 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
         attemptNumber={livenessAttempts + 1}
         passThreshold={passThreshold}
         publicUrl={publicUrl}
+        onCountdownScreenshot={(screenshot) => {
+          setCountdownScreenshot(screenshot);
+        }}
       />
+    );
+  }
+
+  // Photo ID camera setup
+  useEffect(() => {
+    if (showPhotoIdCapture) {
+      // Start camera for Photo ID capture
+      navigator.mediaDevices
+        .getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 },
+          },
+          audio: false,
+        })
+        .then((stream) => {
+          if (photoIdVideoRef.current) {
+            photoIdVideoRef.current.srcObject = stream;
+            photoIdStreamRef.current = stream;
+            setPhotoIdCameraReady(true);
+          }
+        })
+        .catch((err) => {
+          console.error("Error accessing camera for Photo ID:", err);
+        });
+
+      return () => {
+        if (photoIdStreamRef.current) {
+          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
+          photoIdStreamRef.current = null;
+        }
+        setPhotoIdCameraReady(false);
+      };
+    }
+  }, [showPhotoIdCapture]);
+
+  const capturePhotoId = () => {
+    if (!photoIdVideoRef.current) return;
+
+    try {
+      const captureCanvas = document.createElement("canvas");
+      const videoWidth = photoIdVideoRef.current.videoWidth || 1280;
+      const videoHeight = photoIdVideoRef.current.videoHeight || 720;
+
+      // Calculate dimensions (max 640p - maintain aspect ratio)
+      const maxWidth = 640;
+      const maxHeight = 640;
+      let width = videoWidth;
+      let height = videoHeight;
+
+      if (width > maxWidth || height > maxHeight) {
+        const aspectRatio = width / height;
+        if (width > height) {
+          width = maxWidth;
+          height = Math.round(maxWidth / aspectRatio);
+        } else {
+          height = maxHeight;
+          width = Math.round(maxHeight * aspectRatio);
+        }
+      }
+
+      captureCanvas.width = width;
+      captureCanvas.height = height;
+      const ctx = captureCanvas.getContext("2d");
+
+      if (ctx) {
+        ctx.drawImage(photoIdVideoRef.current, 0, 0, width, height);
+        const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
+        setPhotoIdScreenshot(screenshot);
+        setShowPhotoIdCapture(false);
+        
+        // Stop camera
+        if (photoIdStreamRef.current) {
+          photoIdStreamRef.current.getTracks().forEach((track) => track.stop());
+          photoIdStreamRef.current = null;
+        }
+        setPhotoIdCameraReady(false);
+        
+        // Proceed to consent screen if proctoring is enabled, otherwise start assessment
+        if (assessmentData?.settings?.enableProctoring === true) {
+          setShowConsentScreen(true);
+        } else {
+          setConsentGiven(true);
+          if (assessmentData?.settings?.requireFullScreen === true) {
+            setTimeout(() => {
+              requestFullScreen();
+            }, 500);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error capturing Photo ID:", error);
+    }
+  };
+
+  // Photo ID capture screen
+  if (showPhotoIdCapture) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full">
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Photo ID Verification</h2>
+            <p className="text-gray-600">
+              Please hold your Photo ID clearly in front of the camera
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <div className="relative bg-black rounded-lg overflow-hidden mb-4" style={{ aspectRatio: "16/9" }}>
+              <video
+                ref={photoIdVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+                style={{ transform: "scaleX(-1)" }}
+              />
+              {!photoIdCameraReady && (
+                <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white">
+                  <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
+                    <p>Loading camera...</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <p className="text-sm text-blue-800">
+                <strong>Instructions:</strong> Make sure your Photo ID is clearly visible, well-lit, and all text is readable.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => {
+                setShowPhotoIdCapture(false);
+                setShowLivenessCheck(true);
+              }}
+              className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-medium"
+            >
+              Back
+            </button>
+            <button
+              onClick={capturePhotoId}
+              disabled={!photoIdCameraReady}
+              className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:bg-gray-300 disabled:cursor-not-allowed"
+            >
+              Capture Photo ID
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 

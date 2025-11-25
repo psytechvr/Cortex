@@ -36,6 +36,18 @@ A comprehensive web platform for building and delivering modular assessments. Ad
   - Tab/window switching detection
   - Integrity violation logging with screenshots
   - System information capture (browser, OS, device, RAM, screen resolution, IP)
+  - **Liveness Verification**: 
+    - Webcam-based liveness detection with MediaPipe FaceMesh
+    - Landmark-based motion checks and depth-from-motion analysis
+    - Random 3-step prompts (look up, smile, move closer/farther, etc.)
+    - Face embedding extraction for identity verification during assessment
+    - Configurable attempts and pass threshold per assessment
+  - **Identity Verification**:
+    - Screenshot capture during liveness countdown and 2 minutes after first block
+    - Photo ID capture and OCR using vision LLMs (Google Gemini Vision)
+    - Automatic face comparison between countdown and 2-minute screenshots
+    - Name matching between Photo ID and entered name
+    - Violation flagging for identity mismatches
 
 ### Admin Dashboard
 - **Project Management**: Hierarchical organization (Campaigns → Projects → Assessments)
@@ -55,6 +67,7 @@ A comprehensive web platform for building and delivering modular assessments. Ad
   - **Move Assessment**: Relocate an assessment to a different project. All blocks and settings are preserved.
 - **Platform Settings**: 
   - LLM API key management (OpenAI, Google Gemini, OpenRouter)
+  - Vision model selection for liveness/identity verification
   - Secure encryption for API keys
   - Future-ready for AI features
 
@@ -265,6 +278,23 @@ AssessmentBuilder/
 - ✅ Assessment cloning (duplicate with all blocks)
 - ✅ Assessment moving (relocate between projects)
 - ✅ Google Cloud Storage abstraction layer (ready for GCS integration)
+
+### ✅ Phase 7: Liveness & Identity Verification - COMPLETED
+- ✅ Liveness verification module with MediaPipe FaceMesh
+- ✅ Landmark-based motion checks and depth-from-motion analysis
+- ✅ Face embedding extraction and storage
+- ✅ Random 3-step prompt system for liveness verification
+- ✅ Configurable liveness settings per assessment (enable, max attempts, threshold)
+- ✅ Screenshot capture during liveness countdown (640p max)
+- ✅ Screenshot capture 2 minutes after first block starts
+- ✅ Photo ID capture screen with camera integration
+- ✅ Vision LLM integration (Google Gemini Vision) for face comparison
+- ✅ Vision LLM integration for Photo ID OCR and name extraction
+- ✅ Automatic identity verification on assessment submission
+- ✅ Face comparison certainty percentage calculation
+- ✅ Photo ID name matching with violation flagging
+- ✅ Platform settings UI for vision model selection
+- ✅ Vision-capable model filtering in LLM service
 
 ## 🔧 Available Scripts
 

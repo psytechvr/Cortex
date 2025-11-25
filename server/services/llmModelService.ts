@@ -136,9 +136,15 @@ async function fetchGeminiModels(apiKey: string): Promise<LLMModel[]> {
     if (data.models && Array.isArray(data.models)) {
       const chatModels = data.models
         .filter((model: any) => {
-          // Only include models that support generateContent
-          return model.supportedGenerationMethods?.includes("generateContent") || 
-                 model.supportedGenerationMethods?.includes("generateMessage");
+          // Only include models that support generateContent and vision capabilities
+          const supportsContent = model.supportedGenerationMethods?.includes("generateContent") || 
+                                 model.supportedGenerationMethods?.includes("generateMessage");
+          // Check if model supports vision (has inputTokenLimit or is a vision model)
+          const supportsVision = model.inputTokenLimit || 
+                                 model.name?.toLowerCase().includes("vision") ||
+                                 model.name?.toLowerCase().includes("gemini-1.5") ||
+                                 model.name?.toLowerCase().includes("gemini-2.0");
+          return supportsContent && supportsVision;
         })
         .map((model: any) => ({
           id: model.baseModelId || model.name.replace("models/", ""),

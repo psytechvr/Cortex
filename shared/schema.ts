@@ -264,6 +264,22 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
     ipAddress?: string; // IP address
   }>(),
   faceEmbedding: json("face_embedding").$type<number[]>(), // Face embedding from liveness check for comparison during assessment
+  countdownScreenshot: text("countdown_screenshot"), // Base64 data URL (local) or GCS path (production)
+  twoMinuteScreenshot: text("two_minute_screenshot"), // Base64 data URL (local) or GCS path (production)
+  photoIdScreenshot: text("photo_id_screenshot"), // Base64 data URL (local) or GCS path (production)
+  identityVerification: json("identity_verification").$type<{
+    screenshotComparison?: {
+      certainty: number; // 0-100 percentage
+      model: string; // Vision model used
+      timestamp: string; // ISO timestamp
+    };
+    photoIdVerification?: {
+      extractedName: string; // Name extracted from Photo ID
+      matches: boolean; // Whether name matches entered name
+      model: string; // Vision model used
+      timestamp: string; // ISO timestamp
+    };
+  }>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -421,6 +437,7 @@ export const platformSettings = pgTable("platform_settings", {
       enabled?: boolean;
       defaultModel?: string; // e.g., "openai/gpt-4"
     };
+    visionModel?: string; // Vision model for liveness/identity verification (e.g., "gemini-1.5-pro-vision")
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
