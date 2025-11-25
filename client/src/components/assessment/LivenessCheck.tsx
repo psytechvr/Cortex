@@ -614,6 +614,47 @@ export default function LivenessCheck({
       setCountdown(i);
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
+    
+    // Capture countdown screenshot (after countdown, before prompts start)
+    // Capture from video element directly (exclude face mesh overlay)
+    if (videoRef.current && onCountdownScreenshot) {
+      try {
+        const captureCanvas = document.createElement("canvas");
+        const videoWidth = videoRef.current.videoWidth || 1280;
+        const videoHeight = videoRef.current.videoHeight || 720;
+        
+        // Calculate dimensions (max 640p - maintain aspect ratio)
+        const maxWidth = 640;
+        const maxHeight = 640;
+        let width = videoWidth;
+        let height = videoHeight;
+        
+        if (width > maxWidth || height > maxHeight) {
+          const aspectRatio = width / height;
+          if (width > height) {
+            width = maxWidth;
+            height = Math.round(maxWidth / aspectRatio);
+          } else {
+            height = maxHeight;
+            width = Math.round(maxHeight * aspectRatio);
+          }
+        }
+        
+        captureCanvas.width = width;
+        captureCanvas.height = height;
+        const ctx = captureCanvas.getContext("2d");
+        
+        if (ctx) {
+          // Draw video frame directly (no mesh overlay)
+          ctx.drawImage(videoRef.current, 0, 0, width, height);
+          const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
+          onCountdownScreenshot(screenshot);
+          console.log("[LivenessCheck] Countdown screenshot captured");
+        }
+      } catch (error) {
+        console.error("[LivenessCheck] Error capturing countdown screenshot:", error);
+      }
+    }
 
     setState("recording");
     

@@ -21,9 +21,10 @@ interface ProctoringCameraProps {
   blockId?: string; // Block ID to trigger re-initialization when block changes
   consentGiven?: boolean; // Whether user has given consent (triggers initialization)
   onViolation?: (type: "lookAway" | "multipleFaces", timestamp: Date, screenshot?: string) => void;
+  onVideoReady?: (videoElement: HTMLVideoElement | null) => void; // Callback to expose video element for screenshot capture
 }
 
-export default function ProctoringCamera({ isActive: propIsActive = true, blockId, consentGiven, onViolation }: ProctoringCameraProps) {
+export default function ProctoringCamera({ isActive: propIsActive = true, blockId, consentGiven, onViolation, onVideoReady }: ProctoringCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const meshCanvasRef = useRef<HTMLCanvasElement>(null);

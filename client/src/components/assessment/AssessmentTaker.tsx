@@ -148,6 +148,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   const photoIdVideoRef = useRef<HTMLVideoElement>(null);
   const photoIdStreamRef = useRef<MediaStream | null>(null);
   const [photoIdCameraReady, setPhotoIdCameraReady] = useState(false);
+  const proctoringVideoRef = useRef<HTMLVideoElement | null>(null);
 
   // Detect browser compatibility
   const detectBrowser = () => {
@@ -775,10 +776,46 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       // Set timer to capture screenshot 2 minutes after first block starts
       const twoMinuteTimer = setTimeout(() => {
         // Capture screenshot from proctoring camera if available
-        // For now, we'll capture from the main video element if ProctoringCamera is not available
-        // This will be enhanced when we have access to the camera ref
-        console.log("[AssessmentTaker] 2-minute screenshot timer triggered");
-        // Screenshot capture will be handled via API call when we have the camera ref
+        if (proctoringVideoRef.current && proctoringVideoRef.current.readyState >= 2) {
+          try {
+            const captureCanvas = document.createElement("canvas");
+            const videoWidth = proctoringVideoRef.current.videoWidth || 1280;
+            const videoHeight = proctoringVideoRef.current.videoHeight || 720;
+
+            // Calculate dimensions (max 640p - maintain aspect ratio)
+            const maxWidth = 640;
+            const maxHeight = 640;
+            let width = videoWidth;
+            let height = videoHeight;
+
+            if (width > maxWidth || height > maxHeight) {
+              const aspectRatio = width / height;
+              if (width > height) {
+                width = maxWidth;
+                height = Math.round(maxWidth / aspectRatio);
+              } else {
+                height = maxHeight;
+                width = Math.round(maxHeight * aspectRatio);
+              }
+            }
+
+            captureCanvas.width = width;
+            captureCanvas.height = height;
+            const ctx = captureCanvas.getContext("2d");
+
+            if (ctx) {
+              // Draw video frame directly (no mesh overlay)
+              ctx.drawImage(proctoringVideoRef.current, 0, 0, width, height);
+              const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
+              setTwoMinuteScreenshot(screenshot);
+              console.log("[AssessmentTaker] 2-minute screenshot captured");
+            }
+          } catch (error) {
+            console.error("[AssessmentTaker] Error capturing 2-minute screenshot:", error);
+          }
+        } else {
+          console.warn("[AssessmentTaker] Proctoring camera not ready for 2-minute screenshot");
+        }
       }, 2 * 60 * 1000); // 2 minutes
 
       return () => {
@@ -1900,6 +1937,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           isActive={!showStartScreen && !showConsentScreen && !submitted && currentBlock?.type !== "video_response"}
           blockId={currentBlock?.id}
           consentGiven={consentGiven}
+          onVideoReady={(videoElement) => {
+            proctoringVideoRef.current = videoElement;
+          }}
           onViolation={(type, timestamp, screenshot) => {
             if (type === "lookAway") {
               setProctoringViolations((prev) => ({
