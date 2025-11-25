@@ -226,6 +226,55 @@ export async function registerRoutes(app: Express): Promise<void> {
         
         let responseData = response.responseData || {};
         
+        // Calculate score for comparison blocks
+        let calculatedScore: number | null = null;
+        let calculatedMaxScore: number | null = null;
+        
+        if (block.type === "comparison_block" && block.config?.comparisonItems && responseData.comparisonResponses) {
+          let blockTotalScore = 0;
+          let blockMaxScore = 0;
+          
+          // Iterate through each comparison item and its questions
+          for (const item of block.config.comparisonItems) {
+            const itemResponse = (responseData.comparisonResponses || []).find(
+              (r: any) => r.mediaItemId === item.id
+            );
+            
+            if (item.questions) {
+              for (const question of item.questions) {
+                const questionResponse = itemResponse?.questionResponses?.find(
+                  (r: any) => r.questionId === question.id
+                );
+                
+                const questionPoints = question.points || block.config?.points || 1;
+                blockMaxScore += questionPoints;
+                
+                // Auto-grade multiple choice and multi-select
+                if (question.type === "multiple_choice" && questionResponse?.selectedOptionId) {
+                  const selectedOption = question.options?.find(opt => opt.value === questionResponse.selectedOptionId);
+                  if (selectedOption?.correct) {
+                    blockTotalScore += questionPoints;
+                  }
+                } else if (question.type === "multi_select" && questionResponse?.selectedOptionIds) {
+                  const correctOptions = question.options?.filter(opt => opt.correct) || [];
+                  const selectedIds = questionResponse.selectedOptionIds;
+                  const correctIds = correctOptions.map(opt => opt.value);
+                  const isCorrect = correctIds.length === selectedIds.length && 
+                    correctIds.every((id: string) => selectedIds.includes(id)) &&
+                    selectedIds.every((id: string) => correctIds.includes(id));
+                  if (isCorrect) {
+                    blockTotalScore += questionPoints;
+                  }
+                }
+                // Free text questions will be graded by AI if configured
+              }
+            }
+          }
+          
+          calculatedScore = blockTotalScore;
+          calculatedMaxScore = blockMaxScore;
+        }
+        
         // Handle media uploads (audio/video) - upload to storage if blob is provided
         if ((block.type === "audio_response" || block.type === "video_response") && responseData.mediaDataUrl) {
           try {
@@ -270,13 +319,17 @@ export async function registerRoutes(app: Express): Promise<void> {
         
         let blockResponse;
         try {
+          // Use calculated score for comparison blocks, otherwise use provided score
+          const finalScore = calculatedScore !== null ? calculatedScore : (response.score || null);
+          const finalMaxScore = calculatedMaxScore !== null ? calculatedMaxScore : (block.config?.points || null);
+          
           blockResponse = await storage.createBlockResponse({
           submissionId: submission.id,
           blockId: response.blockId,
             responseData,
-          score: response.score || null,
-          maxScore: block.config?.points || null,
-        });
+            score: finalScore,
+            maxScore: finalMaxScore,
+          });
         console.log("[Routes] Block response created:", blockResponse.id);
         } catch (blockResponseError: any) {
           console.error(`[Routes] Error creating block response for block ${response.blockId}:`, blockResponseError);
@@ -313,8 +366,155 @@ export async function registerRoutes(app: Express): Promise<void> {
           
           for (const blockResponse of blockResponses) {
             const block = await storage.getBlock(blockResponse.blockId);
-            if (block && block.config?.aiReviewProvider) {
-              // Only review blocks with AI configured
+            if (!block) continue;
+            
+            // Handle comparison blocks - grade each free text question individually
+            if (block.type === "comparison_block" && block.config?.comparisonItems) {
+              const responseData = blockResponse.responseData as any;
+              const comparisonResponses = responseData?.comparisonResponses || [];
+              
+              for (const item of block.config.comparisonItems) {
+                if (!item.questions) continue;
+                
+                const itemResponse = comparisonResponses.find((r: any) => r.mediaItemId === item.id);
+                if (!itemResponse) continue;
+                
+                for (const question of item.questions) {
+                  // Only grade free text questions with AI review configured
+                  if (question.type === "free_text" && question.aiReviewProvider) {
+                    const questionResponse = itemResponse.questionResponses?.find(
+                      (r: any) => r.questionId === question.id
+                    );
+                    
+                    if (!questionResponse?.text) continue; // Skip if no response
+                    
+                    const questionPoints = question.points || block.config?.points || 1;
+                    
+                    try {
+                      // Create a temporary block structure for AI review
+                      const tempBlock = {
+                        ...block,
+                        type: "free_text" as const,
+                        config: {
+                          ...block.config,
+                          aiReviewProvider: question.aiReviewProvider,
+                          aiReviewModel: question.aiReviewModel,
+                          aiReviewPrompt: question.aiReviewPrompt,
+                          suggestedResponseText: question.suggestedResponseText,
+                        },
+                        instructions: question.question,
+                      };
+                      
+                      // Create a temporary block response for AI review
+                      const tempBlockResponse = {
+                        ...blockResponse,
+                        responseData: {
+                          text: questionResponse.text,
+                        },
+                      };
+                      
+                      const reviewResult = await reviewBlockResponse(assessment.clientId, {
+                        block: tempBlock,
+                        blockResponse: tempBlockResponse,
+                        maxScore: questionPoints,
+                      });
+                      
+                      // Update the comparison response with AI review results
+                      const updatedComparisonResponses = comparisonResponses.map((r: any) => {
+                        if (r.mediaItemId === item.id) {
+                          return {
+                            ...r,
+                            questionResponses: r.questionResponses.map((qr: any) => {
+                              if (qr.questionId === question.id) {
+                                return {
+                                  ...qr,
+                                  aiReviewStatus: reviewResult.status,
+                                  aiReviewFeedback: reviewResult.feedback,
+                                  aiReviewScore: reviewResult.score,
+                                };
+                              }
+                              return qr;
+                            }).concat(
+                              r.questionResponses.find((qr: any) => qr.questionId === question.id)
+                                ? []
+                                : [{
+                                    questionId: question.id,
+                                    text: questionResponse.text,
+                                    aiReviewStatus: reviewResult.status,
+                                    aiReviewFeedback: reviewResult.feedback,
+                                    aiReviewScore: reviewResult.score,
+                                  }]
+                            ),
+                          };
+                        }
+                        return r;
+                      });
+                      
+                      // Update the block response with new comparison responses
+                      const updatedResponseData = {
+                        ...responseData,
+                        comparisonResponses: updatedComparisonResponses,
+                      };
+                      
+                      // Recalculate total score for comparison block
+                      let newBlockScore = 0;
+                      for (const compItem of block.config.comparisonItems) {
+                        if (!compItem.questions) continue;
+                        const compItemResponse = updatedComparisonResponses.find((r: any) => r.mediaItemId === compItem.id);
+                        if (!compItemResponse) continue;
+                        
+                        for (const compQuestion of compItem.questions) {
+                          const compQuestionResponse = compItemResponse.questionResponses?.find(
+                            (r: any) => r.questionId === compQuestion.id
+                          );
+                          const compQuestionPoints = compQuestion.points || block.config?.points || 1;
+                          
+                          if (compQuestion.type === "multiple_choice" && compQuestionResponse?.selectedOptionId) {
+                            const selectedOption = compQuestion.options?.find(opt => opt.value === compQuestionResponse.selectedOptionId);
+                            if (selectedOption?.correct) {
+                              newBlockScore += compQuestionPoints;
+                            }
+                          } else if (compQuestion.type === "multi_select" && compQuestionResponse?.selectedOptionIds) {
+                            const correctOptions = compQuestion.options?.filter(opt => opt.correct) || [];
+                            const selectedIds = compQuestionResponse.selectedOptionIds;
+                            const correctIds = correctOptions.map(opt => opt.value);
+                            const isCorrect = correctIds.length === selectedIds.length && 
+                              correctIds.every((id: string) => selectedIds.includes(id)) &&
+                              selectedIds.every((id: string) => correctIds.includes(id));
+                            if (isCorrect) {
+                              newBlockScore += compQuestionPoints;
+                            }
+                          } else if (compQuestion.type === "free_text" && compQuestionResponse?.aiReviewScore !== null && compQuestionResponse?.aiReviewScore !== undefined) {
+                            // Use AI review score for free text
+                            newBlockScore += compQuestionResponse.aiReviewScore;
+                          }
+                        }
+                      }
+                      
+                      // Update score (subtract old score, add new score)
+                      if (blockResponse.score !== null) {
+                        aiGradedTotalScore -= blockResponse.score;
+                      }
+                      aiGradedTotalScore += newBlockScore;
+                      
+                      await storage.updateBlockResponse(blockResponse.id, {
+                        responseData: updatedResponseData,
+                        score: newBlockScore,
+                        aiReviewStatus: "partially_correct", // Overall status for comparison blocks
+                        aiReviewFeedback: `AI reviewed ${question.question}`,
+                        aiReviewScore: reviewResult.score,
+                      });
+                      
+                      console.log(`[Routes] AI review completed for comparison block question ${question.id}: ${reviewResult.status}`);
+                    } catch (reviewError) {
+                      // Don't fail submission if AI review fails for one question
+                      console.error(`[Routes] AI review failed for comparison block question ${question.id}:`, reviewError);
+                    }
+                  }
+                }
+              }
+            } else if (block.config?.aiReviewProvider) {
+              // Standard AI review for other block types
               const blockMaxScore = block.config?.points || 1;
               try {
                 const reviewResult = await reviewBlockResponse(assessment.clientId, {
@@ -691,6 +891,21 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
       res.status(500).json({ 
         error: "Failed to delete assessment",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
+  // Get all assessments for a client (for permissions management)
+  adminRouter.get("/assessments/all", async (req: any, res) => {
+    try {
+      const clientId = req.user.clientId;
+      const assessments = await storage.getAllAssessments(clientId);
+      res.json(assessments);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching all assessments:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch assessments",
         details: process.env.NODE_ENV === "development" ? error?.message : undefined
       });
     }
@@ -1609,13 +1824,71 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Get current user info
+  adminRouter.get("/users/me", async (req: any, res) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // In development, if user is the mock dev-user, return it directly
+      const isDevelopment = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
+      if (isDevelopment && user.id === "dev-user") {
+        return res.json({
+          id: user.id,
+          email: user.email,
+          clientId: user.clientId,
+          role: user.role || "owner", // Ensure role is set
+          clientRole: user.role || "owner",
+        });
+      }
+      
+      // Get user details from database
+      const userDetails = await storage.getUser(user.id);
+      if (!userDetails) {
+        // In development, if user doesn't exist, return the mock user
+        if (isDevelopment) {
+          return res.json({
+            id: user.id,
+            email: user.email,
+            clientId: user.clientId,
+            role: user.role || "owner",
+            clientRole: user.role || "owner",
+          });
+        }
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      // Get client role from storage
+      const usersForClient = await storage.getUsersForClient(user.clientId);
+      const clientUser = usersForClient.find(u => u.id === user.id);
+      
+      res.json({
+        id: userDetails.id,
+        email: userDetails.email,
+        clientId: user.clientId,
+        role: userDetails.role,
+        clientRole: clientUser?.clientRole || userDetails.role,
+        firstName: userDetails.firstName,
+        lastName: userDetails.lastName,
+      });
+    } catch (error: any) {
+      console.error("[Routes] Error fetching current user:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch user",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   adminRouter.post("/users", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
-      const { email, username, role, firstName, lastName, password } = req.body;
+      const { email, role, firstName, lastName, password } = req.body;
 
-      if (!email || !username) {
-        return res.status(400).json({ error: "Email and username are required" });
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
       }
 
       // Hash password if provided
@@ -1623,7 +1896,6 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       const user = await storage.createUser({
         email,
-        username,
         password: hashedPassword || undefined,
         role: role || "viewer",
         firstName,

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AssessmentSubmission } from "@shared/schema";
 import { Eye, Filter, Download, Trash2 } from "lucide-react";
+import ConfirmModal from "../common/ConfirmModal";
+import AlertModal from "../common/AlertModal";
 
 interface SubmissionWithDetails extends AssessmentSubmission {
   assessment?: {
@@ -30,10 +32,12 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
   const [assessmentFilter, setAssessmentFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<AssessmentSubmission | null>(null);
+  const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const pageSize = 10;
   const queryClient = useQueryClient();
 
-  const { data: submissions = [], isLoading, refetch } = useQuery<SubmissionWithDetails[]>({
+  const { data: submissions = [], isLoading, error: submissionsError, refetch } = useQuery<SubmissionWithDetails[]>({
     queryKey: assessmentId ? ["submissions", assessmentId] : ["submissions", "all"],
     queryFn: async () => {
       const token = localStorage.getItem("token");
@@ -167,7 +171,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
       URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Export failed:", error);
-      alert("Failed to export submissions");
+      setAlert({ message: "Failed to export submissions", variant: "error" });
     }
   };
 
@@ -202,19 +206,20 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
     },
     onError: (error) => {
       console.error("[SubmissionsTable] Error deleting submission:", error);
-      alert(error instanceof Error ? error.message : "Failed to delete submission");
+      setAlert({ message: error instanceof Error ? error.message : "Failed to delete submission", variant: "error" });
       setDeletingId(null);
+      setDeleteConfirm(null);
     },
   });
 
   const handleDelete = (submission: AssessmentSubmission) => {
-    const submissionName = submission.firstName && submission.lastName
-      ? `${submission.firstName} ${submission.lastName}`
-      : submission.name || submission.email || "this submission";
-    
-    if (window.confirm(`Are you sure you want to delete the submission from ${submissionName}? This action cannot be undone.`)) {
-      setDeletingId(submission.id);
-      deleteSubmission.mutate(submission.id);
+    setDeleteConfirm(submission);
+  };
+  
+  const confirmDelete = () => {
+    if (deleteConfirm) {
+      setDeletingId(deleteConfirm.id);
+      deleteSubmission.mutate(deleteConfirm.id);
     }
   };
 
@@ -228,6 +233,24 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
               <div key={i} className="h-12 bg-gray-200 rounded"></div>
             ))}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (submissionsError) {
+    return (
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="text-center py-8">
+          <p className="text-red-600 mb-4">
+            Error loading submissions: {submissionsError instanceof Error ? submissionsError.message : "Unknown error"}
+          </p>
+          <button
+            onClick={() => refetch()}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -465,6 +488,30 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
             </button>
           </div>
         </div>
+      )}
+      
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteConfirm}
+          onClose={() => setDeleteConfirm(null)}
+          onConfirm={confirmDelete}
+          title="Delete Submission"
+          message={`Are you sure you want to delete the submission from ${deleteConfirm.firstName && deleteConfirm.lastName ? `${deleteConfirm.firstName} ${deleteConfirm.lastName}` : deleteConfirm.name || deleteConfirm.email || "this submission"}? This action cannot be undone.`}
+          confirmText="Delete"
+          confirmVariant="danger"
+          isLoading={deletingId === deleteConfirm.id}
+        />
+      )}
+      
+      {/* Alert Modal */}
+      {alert && (
+        <AlertModal
+          isOpen={!!alert}
+          onClose={() => setAlert(null)}
+          message={alert.message}
+          variant={alert.variant || "error"}
+        />
       )}
     </div>
   );

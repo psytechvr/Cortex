@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, CheckCircle, UserPlus, Mail, Trash2, Edit2, Shield, Eye, FileText, Folder, FolderTree } from "lucide-react";
 import type { User, Campaign, Project, Assessment } from "@shared/schema";
+import ConfirmModal from "../common/ConfirmModal";
+import AlertModal from "../common/AlertModal";
 
 interface UserManagementModalProps {
   onClose: () => void;
@@ -25,13 +27,16 @@ const PERMISSION_LABELS: Record<string, string> = {
 };
 
 export default function UserManagementModal({ onClose }: UserManagementModalProps) {
-  const [activeTab, setActiveTab] = useState<"users" | "invites">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "invites" | "permissions">("users");
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [showUserForm, setShowUserForm] = useState(false);
   const [editingUser, setEditingUser] = useState<UserWithRole | null>(null);
   const [showPermissions, setShowPermissions] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
+  const [deleteUserConfirm, setDeleteUserConfirm] = useState<{ id: string; email: string } | null>(null);
+  const [deleteInviteConfirm, setDeleteInviteConfirm] = useState<{ id: string; email: string } | null>(null);
 
   const [inviteForm, setInviteForm] = useState({
     email: "",
@@ -40,7 +45,6 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
 
   const [userForm, setUserForm] = useState({
     email: "",
-    username: "",
     firstName: "",
     lastName: "",
     role: "viewer",
@@ -77,6 +81,47 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
       if (!res.ok) return [];
       return res.json();
     },
+  });
+
+  // Fetch all assessments for permissions management
+  const { data: allAssessments = [] } = useQuery<Assessment[]>({
+    queryKey: ["all-assessments"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/assessments/all", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  // Fetch user permissions
+  const { data: userPermissions = {} } = useQuery({
+    queryKey: ["user-permissions", users.length, activeTab],
+    queryFn: async () => {
+      if (users.length === 0) return {};
+      const token = localStorage.getItem("token");
+      const permissions: Record<string, any[]> = {};
+      for (const user of users) {
+        try {
+          const res = await fetch(`/api/admin/users/${user.id}/permissions`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+          if (res.ok) {
+            permissions[user.id] = await res.json();
+          }
+        } catch (error) {
+          console.error(`[UserManagementModal] Error fetching permissions for user ${user.id}:`, error);
+        }
+      }
+      return permissions;
+    },
+    enabled: users.length > 0 && activeTab === "permissions",
   });
 
   // Fetch invites
@@ -121,7 +166,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
       setTimeout(() => setShowSuccess(false), 2000);
     },
     onError: (error) => {
-      alert(`Failed to send invite: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to send invite: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -146,13 +191,13 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       setShowUserForm(false);
-      setUserForm({ email: "", username: "", firstName: "", lastName: "", role: "viewer", password: "" });
+      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
       setSuccessMessage("User created successfully!");
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 2000);
     },
     onError: (error) => {
-      alert(`Failed to create user: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to create user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -177,13 +222,13 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       setEditingUser(null);
-      setUserForm({ email: "", username: "", firstName: "", lastName: "", role: "viewer", password: "" });
+      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
       setSuccessMessage("User updated successfully!");
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 2000);
     },
     onError: (error) => {
-      alert(`Failed to update user: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to update user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -210,7 +255,8 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
       setTimeout(() => setShowSuccess(false), 2000);
     },
     onError: (error) => {
-      alert(`Failed to remove user: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to remove user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+      setDeleteUserConfirm(null);
     },
   });
 
@@ -237,7 +283,8 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
       setTimeout(() => setShowSuccess(false), 2000);
     },
     onError: (error) => {
-      alert(`Failed to cancel invite: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to cancel invite: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+      setDeleteInviteConfirm(null);
     },
   });
 
@@ -245,7 +292,6 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
     setEditingUser(user);
     setUserForm({
       email: user.email,
-      username: user.username || "",
       firstName: user.firstName || "",
       lastName: user.lastName || "",
       role: user.clientRole,
@@ -313,7 +359,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                 <button
                   onClick={() => {
                     setEditingUser(null);
-                    setUserForm({ email: "", username: "", firstName: "", lastName: "", role: "viewer", password: "" });
+                    setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
                     setShowUserForm(true);
                   }}
                   className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
@@ -335,16 +381,6 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                         type="email"
                         value={userForm.email}
                         onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                        disabled={!!editingUser}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Username *</label>
-                      <input
-                        type="text"
-                        value={userForm.username}
-                        onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         disabled={!!editingUser}
                       />
@@ -417,7 +453,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                       onClick={() => {
                         setShowUserForm(false);
                         setEditingUser(null);
-                        setUserForm({ email: "", username: "", firstName: "", lastName: "", role: "viewer", password: "" });
+                        setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
                       }}
                       className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
                     >
@@ -454,7 +490,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                               <div className="font-medium text-gray-900">
                                 {user.firstName && user.lastName
                                   ? `${user.firstName} ${user.lastName}`
-                                  : user.username}
+                                  : user.email}
                               </div>
                               <div className="text-sm text-gray-500">{user.email}</div>
                             </div>
@@ -482,11 +518,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => {
-                              if (confirm(`Are you sure you want to remove ${user.email}?`)) {
-                                deleteUser.mutate(user.id);
-                              }
-                            }}
+                            onClick={() => setDeleteUserConfirm(user)}
                             className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
                             title="Remove user"
                           >
@@ -594,11 +626,7 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
                             </span>
                           </div>
                           <button
-                            onClick={() => {
-                              if (confirm(`Cancel invite for ${invite.email}?`)) {
-                                deleteInvite.mutate(invite.id);
-                              }
-                            }}
+                            onClick={() => setDeleteInviteConfirm({ id: invite.id, email: invite.email })}
                             className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
                             title="Cancel invite"
                           >
@@ -611,8 +639,133 @@ export default function UserManagementModal({ onClose }: UserManagementModalProp
               )}
             </div>
           )}
+
+          {activeTab === "permissions" && (
+            <div className="space-y-4">
+              <div className="mb-4">
+                <h4 className="text-md font-semibold text-gray-900 mb-2">Assessment Access Permissions</h4>
+                <p className="text-sm text-gray-600">
+                  Manage which users can access which assessments. Owners and Admins have access to all assessments by default.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {users
+                  .filter(user => user.clientRole === "editor" || user.clientRole === "viewer")
+                  .map((user) => {
+                    const userPerms = userPermissions?.[user.id] || [];
+                    const assessmentPerms = userPerms.filter((p: any) => p.resourceType === "assessment");
+                    
+                    return (
+                      <div key={user.id} className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="flex items-center justify-between mb-3">
+                          <div>
+                            <div className="font-medium text-gray-900">
+                              {user.firstName && user.lastName
+                                ? `${user.firstName} ${user.lastName}`
+                                : user.email}
+                            </div>
+                            <div className="text-sm text-gray-500">{user.email}</div>
+                            <span className={`inline-block mt-1 px-2 py-0.5 text-xs font-medium rounded ${
+                              user.clientRole === "editor"
+                                ? "bg-blue-100 text-blue-800"
+                                : "bg-gray-100 text-gray-800"
+                            }`}>
+                              {ROLE_LABELS[user.clientRole]}
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="mt-3">
+                          <p className="text-xs text-gray-600 mb-2">
+                            Assessments with access ({assessmentPerms.length}):
+                          </p>
+                          <div className="space-y-1 max-h-32 overflow-y-auto">
+                            {assessmentPerms.length === 0 ? (
+                              <p className="text-xs text-gray-500 italic">No assessments assigned</p>
+                            ) : (
+                              assessmentPerms.map((perm: any) => {
+                                const assessment = allAssessments.find((a: Assessment) => a.id === perm.resourceId);
+                                return assessment ? (
+                                  <div key={perm.id} className="flex items-center justify-between text-xs bg-white p-2 rounded border border-gray-200">
+                                    <span className="text-gray-700">{assessment.name}</span>
+                                    <button
+                                      onClick={async () => {
+                                        const token = localStorage.getItem("token");
+                                        await fetch(`/api/admin/users/${user.id}/permissions/${perm.id}`, {
+                                          method: "DELETE",
+                                          headers: {
+                                            Authorization: `Bearer ${token}`,
+                                          },
+                                        });
+                                        queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
+                                      }}
+                                      className="text-red-600 hover:text-red-800"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                ) : null;
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                
+                {users.filter(user => user.clientRole === "editor" || user.clientRole === "viewer").length === 0 && (
+                  <p className="text-sm text-gray-500 text-center py-8">
+                    No Editors or Viewers found. Only Editors and Viewers need explicit assessment permissions.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+      
+      {/* Delete User Confirmation Modal */}
+      {deleteUserConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteUserConfirm}
+          onClose={() => setDeleteUserConfirm(null)}
+          onConfirm={() => {
+            deleteUser.mutate(deleteUserConfirm.id);
+          }}
+          title="Remove User"
+          message={`Are you sure you want to remove ${deleteUserConfirm.email}? This action cannot be undone.`}
+          confirmText="Remove"
+          confirmVariant="danger"
+          isLoading={deleteUser.isPending}
+        />
+      )}
+      
+      {/* Delete Invite Confirmation Modal */}
+      {deleteInviteConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteInviteConfirm}
+          onClose={() => setDeleteInviteConfirm(null)}
+          onConfirm={() => {
+            deleteInvite.mutate(deleteInviteConfirm.id);
+          }}
+          title="Cancel Invite"
+          message={`Are you sure you want to cancel the invite for ${deleteInviteConfirm.email}?`}
+          confirmText="Cancel Invite"
+          confirmVariant="danger"
+          isLoading={deleteInvite.isPending}
+        />
+      )}
+      
+      {/* Alert Modal */}
+      {alert && (
+        <AlertModal
+          isOpen={!!alert}
+          onClose={() => setAlert(null)}
+          message={alert.message}
+          variant={alert.variant || "error"}
+        />
+      )}
     </div>
   );
 }

@@ -74,6 +74,137 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
   }
 
   // Helper function to render AI Review section
+  const renderAIReviewSectionForComparisonQuestion = (itemIndex: number, questionIndex: number) => {
+    const item = block.config?.comparisonItems?.[itemIndex];
+    const question = item?.questions?.[questionIndex];
+    
+    if (!item || !question || question.type !== "free_text") {
+      return null;
+    }
+    
+    return (
+      <div className="mt-3 pt-3 border-t border-gray-200">
+        <label className="block text-xs font-medium text-gray-600 mb-1">
+          AI Review Configuration
+        </label>
+        <p className="text-xs text-gray-500 mb-2">
+          Configure AI to automatically review this free text response.
+        </p>
+        
+        {availableProviders.length === 0 ? (
+          <div className="p-2 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
+            No AI providers available. Please configure API keys in Platform Settings.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                AI Provider
+              </label>
+              <select
+                value={question.aiReviewProvider || ""}
+                onChange={(e) => {
+                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
+                  const updatedItems = [...(block.config?.comparisonItems || [])];
+                  updatedItems[itemIndex] = {
+                    ...item,
+                    questions: item.questions.map((q, idx) => 
+                      idx === questionIndex ? { ...q, aiReviewProvider: provider || undefined, aiReviewModel: undefined } : q
+                    )
+                  };
+                  updateConfig({ comparisonItems: updatedItems });
+                }}
+                className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
+              >
+                <option value="">None (Manual Review Only)</option>
+                {availableProviders.map(provider => (
+                  <option key={provider.value} value={provider.value}>
+                    {provider.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            
+            {question.aiReviewProvider && (() => {
+              const selectedProvider = availableProviders.find(p => p.value === question.aiReviewProvider);
+              const availableModels = selectedProvider?.models || [];
+              
+              return (
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">
+                    AI Model
+                  </label>
+                  {availableModels.length > 0 ? (
+                    <select
+                      value={question.aiReviewModel || ""}
+                      onChange={(e) => {
+                        const updatedItems = [...(block.config?.comparisonItems || [])];
+                        updatedItems[itemIndex] = {
+                          ...item,
+                          questions: item.questions.map((q, idx) => 
+                            idx === questionIndex ? { ...q, aiReviewModel: e.target.value || undefined } : q
+                          )
+                        };
+                        updateConfig({ comparisonItems: updatedItems });
+                      }}
+                      className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
+                    >
+                      <option value="">Select a model...</option>
+                      {availableModels.map(model => (
+                        <option key={model.id} value={model.id}>
+                          {model.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={question.aiReviewModel || ""}
+                      onChange={(e) => {
+                        const updatedItems = [...(block.config?.comparisonItems || [])];
+                        updatedItems[itemIndex] = {
+                          ...item,
+                          questions: item.questions.map((q, idx) => 
+                            idx === questionIndex ? { ...q, aiReviewModel: e.target.value || undefined } : q
+                          )
+                        };
+                        updateConfig({ comparisonItems: updatedItems });
+                      }}
+                      placeholder="Enter model name"
+                      className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
+                    />
+                  )}
+                </div>
+              );
+            })()}
+            
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                Custom Review Instructions (Optional)
+              </label>
+              <textarea
+                value={question.aiReviewPrompt || ""}
+                onChange={(e) => {
+                  const updatedItems = [...(block.config?.comparisonItems || [])];
+                  updatedItems[itemIndex] = {
+                    ...item,
+                    questions: item.questions.map((q, idx) => 
+                      idx === questionIndex ? { ...q, aiReviewPrompt: e.target.value || undefined } : q
+                    )
+                  };
+                  updateConfig({ comparisonItems: updatedItems });
+                }}
+                placeholder="Enter specific grading instructions for this question..."
+                rows={3}
+                className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white resize-y"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderAIReviewSection = () => {
     // Check if this block type supports custom prompts
     const supportsCustomPrompt = block.type === "free_text" || block.type === "audio_response" || block.type === "video_response";
@@ -719,6 +850,412 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Maximum of 4 media items reached
             </p>
           )}
+        </div>
+      )}
+
+      {/* Comparison Block Configuration */}
+      {block.type === "comparison_block" && (
+        <div className="space-y-4">
+          <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+            <p className="text-sm text-blue-800 font-medium mb-1">⚖️ Comparison Block</p>
+            <p className="text-xs text-blue-700">
+              Add up to 4 media items (images, videos, or audio) side-by-side, each with questions below.
+            </p>
+          </div>
+
+          {/* Comparison Items List */}
+          <div className="space-y-4">
+            {(block.config?.comparisonItems || []).map((item, itemIndex) => (
+              <div key={item.id} className="p-4 border-2 border-gray-300 rounded-lg bg-gray-50">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-sm font-medium text-gray-700">Comparison Item {itemIndex + 1}</span>
+                  <button
+                    onClick={() => {
+                      const updatedItems = (block.config?.comparisonItems || []).filter(i => i.id !== item.id);
+                      updateConfig({ comparisonItems: updatedItems });
+                      // Clean up blob URL if exists
+                      if (item.mediaUrl?.startsWith('blob:')) {
+                        URL.revokeObjectURL(item.mediaUrl);
+                      }
+                    }}
+                    className="text-sm text-red-600 hover:text-red-700"
+                  >
+                    Remove
+                  </button>
+                </div>
+                
+                {/* Media Configuration */}
+                <div className="space-y-3 mb-4 pb-4 border-b border-gray-300">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      Title (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={item.title || ""}
+                      onChange={(e) => {
+                        const updatedItems = [...(block.config?.comparisonItems || [])];
+                        updatedItems[itemIndex] = {
+                          ...item,
+                          title: e.target.value || undefined
+                        };
+                        updateConfig({ comparisonItems: updatedItems });
+                      }}
+                      placeholder="Enter title for this media item..."
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                    />
+                  </div>
+                  <select
+                    value={item.mediaType}
+                    onChange={(e) => {
+                      const updatedItems = [...(block.config?.comparisonItems || [])];
+                      updatedItems[itemIndex] = {
+                        ...item,
+                        mediaType: e.target.value as "video" | "image" | "audio",
+                        mediaUrl: undefined,
+                        mediaS3Key: undefined
+                      };
+                      updateConfig({ comparisonItems: updatedItems });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                  >
+                    <option value="image">Image</option>
+                    <option value="video">Video</option>
+                    <option value="audio">Audio</option>
+                  </select>
+                  
+                  <input
+                    type="file"
+                    accept={
+                      item.mediaType === "image" ? "image/*" :
+                      item.mediaType === "video" ? "video/*" :
+                      "audio/*"
+                    }
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        const previewUrl = URL.createObjectURL(file);
+                        const updatedItems = [...(block.config?.comparisonItems || [])];
+                        updatedItems[itemIndex] = {
+                          ...item,
+                          mediaUrl: previewUrl,
+                        };
+                        updateConfig({ comparisonItems: updatedItems });
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                  />
+                  
+                  {item.mediaUrl && (
+                    <div className="mt-2">
+                      {item.mediaType === "image" && (
+                        <img src={item.mediaUrl} alt={item.title || "Preview"} className="max-w-full h-auto rounded-lg border border-gray-300" />
+                      )}
+                      {item.mediaType === "video" && (
+                        <video src={item.mediaUrl} controls className="max-w-full h-auto rounded-lg border border-gray-300" />
+                      )}
+                      {item.mediaType === "audio" && (
+                        <audio src={item.mediaUrl} controls className="w-full" />
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Questions for this media item */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium text-gray-700">Questions</label>
+                  </div>
+                  
+                  {item.questions.map((question, qIndex) => (
+                    <div key={question.id} className="p-3 border border-gray-200 rounded-lg bg-white">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-medium text-gray-600">Question {qIndex + 1}</span>
+                        <button
+                          onClick={() => {
+                            const updatedItems = [...(block.config?.comparisonItems || [])];
+                            updatedItems[itemIndex] = {
+                              ...item,
+                              questions: item.questions.filter(q => q.id !== question.id)
+                            };
+                            updateConfig({ comparisonItems: updatedItems });
+                          }}
+                          className="text-xs text-red-600 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <select
+                          value={question.type}
+                          onChange={(e) => {
+                            const updatedItems = [...(block.config?.comparisonItems || [])];
+                            const updatedQuestion = {
+                              ...question,
+                              type: e.target.value as "multiple_choice" | "multi_select" | "free_text",
+                              options: e.target.value === "free_text" ? undefined : question.options || [],
+                            };
+                            updatedItems[itemIndex] = {
+                              ...item,
+                              questions: item.questions.map((q, idx) => idx === qIndex ? updatedQuestion : q)
+                            };
+                            updateConfig({ comparisonItems: updatedItems });
+                          }}
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                        >
+                          <option value="multiple_choice">Multiple Choice</option>
+                          <option value="multi_select">Multi-Select</option>
+                          <option value="free_text">Free Text</option>
+                        </select>
+                        
+                        <input
+                          type="text"
+                          value={question.question || ""}
+                          onChange={(e) => {
+                            const updatedItems = [...(block.config?.comparisonItems || [])];
+                            updatedItems[itemIndex] = {
+                              ...item,
+                              questions: item.questions.map((q, idx) => 
+                                idx === qIndex ? { ...q, question: e.target.value } : q
+                              )
+                            };
+                            updateConfig({ comparisonItems: updatedItems });
+                          }}
+                          placeholder="Enter question text..."
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                        />
+                        
+                        <input
+                          type="number"
+                          value={question.points || ""}
+                          onChange={(e) => {
+                            const updatedItems = [...(block.config?.comparisonItems || [])];
+                            updatedItems[itemIndex] = {
+                              ...item,
+                              questions: item.questions.map((q, idx) => 
+                                idx === qIndex ? { ...q, points: e.target.value ? parseInt(e.target.value) : undefined } : q
+                              )
+                            };
+                            updateConfig({ comparisonItems: updatedItems });
+                          }}
+                          placeholder="Points (optional)"
+                          min="0"
+                          className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                        />
+                        
+                        {/* Question type specific configuration */}
+                        {(question.type === "multiple_choice" || question.type === "multi_select") && (
+                          <div className="space-y-2 mt-2">
+                            <label className="text-xs font-medium text-gray-600">Options</label>
+                            {(question.options || []).map((option, optIndex) => (
+                              <div key={option.id} className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={option.label}
+                                  onChange={(e) => {
+                                    const updatedItems = [...(block.config?.comparisonItems || [])];
+                                    const updatedOptions = [...(question.options || [])];
+                                    updatedOptions[optIndex] = { ...option, label: e.target.value };
+                                    updatedItems[itemIndex] = {
+                                      ...item,
+                                      questions: item.questions.map((q, idx) => 
+                                        idx === qIndex ? { ...q, options: updatedOptions } : q
+                                      )
+                                    };
+                                    updateConfig({ comparisonItems: updatedItems });
+                                  }}
+                                  placeholder="Option text"
+                                  className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                                />
+                                <input
+                                  type="checkbox"
+                                  checked={option.correct || false}
+                                  onChange={(e) => {
+                                    const updatedItems = [...(block.config?.comparisonItems || [])];
+                                    const updatedOptions = [...(question.options || [])];
+                                    updatedOptions[optIndex] = { ...option, correct: e.target.checked };
+                                    updatedItems[itemIndex] = {
+                                      ...item,
+                                      questions: item.questions.map((q, idx) => 
+                                        idx === qIndex ? { ...q, options: updatedOptions } : q
+                                      )
+                                    };
+                                    updateConfig({ comparisonItems: updatedItems });
+                                  }}
+                                  className="w-4 h-4"
+                                />
+                                <span className="text-xs text-gray-500">Correct</span>
+                                <button
+                                  onClick={() => {
+                                    const updatedItems = [...(block.config?.comparisonItems || [])];
+                                    const updatedOptions = (question.options || []).filter((_, idx) => idx !== optIndex);
+                                    updatedItems[itemIndex] = {
+                                      ...item,
+                                      questions: item.questions.map((q, idx) => 
+                                        idx === qIndex ? { ...q, options: updatedOptions } : q
+                                      )
+                                    };
+                                    updateConfig({ comparisonItems: updatedItems });
+                                  }}
+                                  className="text-xs text-red-600 hover:text-red-700"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            ))}
+                            <button
+                              onClick={() => {
+                                const updatedItems = [...(block.config?.comparisonItems || [])];
+                                const newOption = {
+                                  id: `opt-${Date.now()}-${Math.random()}`,
+                                  label: "",
+                                  value: `opt-${Date.now()}-${Math.random()}`,
+                                  correct: false
+                                };
+                                updatedItems[itemIndex] = {
+                                  ...item,
+                                  questions: item.questions.map((q, idx) => 
+                                    idx === qIndex ? { ...q, options: [...(q.options || []), newOption] } : q
+                                  )
+                                };
+                                updateConfig({ comparisonItems: updatedItems });
+                              }}
+                              className="text-xs text-blue-600 hover:text-blue-700"
+                            >
+                              + Add Option
+                            </button>
+                          </div>
+                        )}
+                        
+                        {question.type === "free_text" && (
+                          <div className="space-y-2 mt-2">
+                            <input
+                              type="text"
+                              value={question.placeholder || ""}
+                              onChange={(e) => {
+                                const updatedItems = [...(block.config?.comparisonItems || [])];
+                                updatedItems[itemIndex] = {
+                                  ...item,
+                                  questions: item.questions.map((q, idx) => 
+                                    idx === qIndex ? { ...q, placeholder: e.target.value || undefined } : q
+                                  )
+                                };
+                                updateConfig({ comparisonItems: updatedItems });
+                              }}
+                              placeholder="Placeholder text (optional)"
+                              className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                            />
+                            <div className="flex gap-2">
+                              <input
+                                type="number"
+                                value={question.minLength || ""}
+                                onChange={(e) => {
+                                  const updatedItems = [...(block.config?.comparisonItems || [])];
+                                  updatedItems[itemIndex] = {
+                                    ...item,
+                                    questions: item.questions.map((q, idx) => 
+                                      idx === qIndex ? { ...q, minLength: e.target.value ? parseInt(e.target.value) : undefined } : q
+                                    )
+                                  };
+                                  updateConfig({ comparisonItems: updatedItems });
+                                }}
+                                placeholder="Min length"
+                                min="0"
+                                className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                              />
+                              <input
+                                type="number"
+                                value={question.maxLength || ""}
+                                onChange={(e) => {
+                                  const updatedItems = [...(block.config?.comparisonItems || [])];
+                                  updatedItems[itemIndex] = {
+                                    ...item,
+                                    questions: item.questions.map((q, idx) => 
+                                      idx === qIndex ? { ...q, maxLength: e.target.value ? parseInt(e.target.value) : undefined } : q
+                                    )
+                                  };
+                                  updateConfig({ comparisonItems: updatedItems });
+                                }}
+                                placeholder="Max length"
+                                min="0"
+                                className="flex-1 px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={question.suggestedResponseText || ""}
+                              onChange={(e) => {
+                                const updatedItems = [...(block.config?.comparisonItems || [])];
+                                updatedItems[itemIndex] = {
+                                  ...item,
+                                  questions: item.questions.map((q, idx) => 
+                                    idx === qIndex ? { ...q, suggestedResponseText: e.target.value || undefined } : q
+                                  )
+                                };
+                                updateConfig({ comparisonItems: updatedItems });
+                              }}
+                              placeholder="Suggested response (for AI grading)"
+                              className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
+                            />
+                            {/* AI Review Configuration for free text */}
+                            {renderAIReviewSectionForComparisonQuestion(itemIndex, qIndex)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  
+                  <button
+                    onClick={() => {
+                      const updatedItems = [...(block.config?.comparisonItems || [])];
+                      const newQuestion = {
+                        id: `q-${Date.now()}-${Math.random()}`,
+                        type: "multiple_choice" as const,
+                        question: "",
+                        options: [],
+                        points: undefined
+                      };
+                      updatedItems[itemIndex] = {
+                        ...item,
+                        questions: [...item.questions, newQuestion]
+                      };
+                      updateConfig({ comparisonItems: updatedItems });
+                    }}
+                    className="w-full px-3 py-2 border-2 border-dashed border-gray-300 rounded-lg text-sm text-gray-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                  >
+                    + Add Question
+                  </button>
+                </div>
+              </div>
+            ))}
+            
+            {(block.config?.comparisonItems?.length || 0) < 4 && (
+              <button
+                onClick={() => {
+                  const newItem = {
+                    id: `comparison-${Date.now()}-${Math.random()}`,
+                    title: undefined,
+                    mediaType: "image" as const,
+                    mediaUrl: undefined,
+                    mediaS3Key: undefined,
+                    questions: []
+                  };
+                  const currentItems = block.config?.comparisonItems || [];
+                  updateConfig({ comparisonItems: [...currentItems, newItem] });
+                }}
+                className="w-full px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              >
+                + Add Comparison Item ({(block.config?.comparisonItems?.length || 0)}/4)
+              </button>
+            )}
+
+            {(block.config?.comparisonItems?.length || 0) >= 4 && (
+              <p className="text-xs text-gray-500 text-center">
+                Maximum of 4 comparison items reached
+              </p>
+            )}
+          </div>
         </div>
       )}
 

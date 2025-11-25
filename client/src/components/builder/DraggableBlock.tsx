@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Settings, Trash2 } from "lucide-react";
 import { Block } from "@shared/schema";
+import ConfirmModal from "../common/ConfirmModal";
 
 interface DraggableBlockProps {
   block: Block;
@@ -18,9 +20,12 @@ const blockTypeLabels: Record<Block["type"], string> = {
   audio_response: "Audio Response",
   video_response: "Video Response",
   media_stimulus: "Media Block",
+  comparison_block: "Comparison Block",
 };
 
 export default function DraggableBlock({ block, onClick, onDelete }: DraggableBlockProps) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  
   const {
     attributes,
     listeners,
@@ -82,9 +87,7 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (confirm(`Are you sure you want to delete this block? This action cannot be undone.`)) {
-                      onDelete();
-                    }
+                    setShowDeleteConfirm(true);
                   }}
                   className="text-gray-400 hover:text-red-600 p-1"
                   title="Delete block"
@@ -218,9 +221,45 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
                 {block.config?.maxDurationSeconds && ` | Max: ${block.config.maxDurationSeconds}s`}
               </div>
             )}
+            {block.type === "comparison_block" && (
+              <div>
+                {block.config?.comparisonItems && block.config.comparisonItems.length > 0 ? (
+                  <div className="space-y-1">
+                    <div className="font-medium text-gray-700">
+                      {block.config.comparisonItems.length} comparison item{block.config.comparisonItems.length !== 1 ? 's' : ''}
+                    </div>
+                    {block.config.comparisonItems.map((item, idx) => {
+                      const questionCount = item.questions?.length || 0;
+                      return (
+                        <div key={item.id || idx} className="text-xs text-gray-600">
+                          • {item.title || `Item ${idx + 1}`} ({item.mediaType})
+                          {item.mediaUrl && <span className="text-green-600 ml-1">✓</span>}
+                          {questionCount > 0 && <span className="text-gray-500 ml-1">({questionCount} question{questionCount !== 1 ? 's' : ''})</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-amber-600">⚠ No comparison items added</div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+      
+      <ConfirmModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={() => {
+          setShowDeleteConfirm(false);
+          onDelete?.();
+        }}
+        title="Delete Block"
+        message="Are you sure you want to delete this block? This action cannot be undone."
+        confirmText="Delete"
+        confirmVariant="danger"
+      />
     </div>
   );
 }

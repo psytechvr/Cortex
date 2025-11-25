@@ -16,6 +16,7 @@ const blockTypes: Array<{ type: Block["type"]; label: string; icon: string; desc
   { type: "audio_response", label: "Audio Response", icon: "🎤", description: "Record audio answer" },
   { type: "video_response", label: "Video Response", icon: "📹", description: "Record video answer" },
   { type: "media_stimulus", label: "Media Block", icon: "🖼️", description: "Image, video, or audio with questions" },
+  { type: "comparison_block", label: "Comparison Block", icon: "⚖️", description: "Compare up to 4 media items with questions below each" },
 ];
 
 export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {

@@ -20,6 +20,8 @@ import DraggableBlock from "./DraggableBlock";
 import PreviewMode from "./PreviewMode";
 import ShareLinkModal from "./ShareLinkModal";
 import ReviewPage from "../review/ReviewPage";
+import ConfirmModal from "../common/ConfirmModal";
+import AlertModal from "../common/AlertModal";
 import { Block, Assessment } from "@shared/schema";
 
 interface BuilderCanvasProps {
@@ -35,6 +37,8 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [showUnpublishConfirm, setShowUnpublishConfirm] = useState(false);
+  const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const queryClient = useQueryClient();
   
   const sensors = useSensors(
@@ -76,12 +80,12 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
       if (publishedAssessment.publicUrl) {
         setShowShareModal(true);
       } else {
-        alert("Assessment published but no public URL was generated. Please try again.");
+        setAlert({ message: "Assessment published but no public URL was generated. Please try again.", variant: "warning" });
       }
     },
     onError: (error) => {
       console.error("[BuilderCanvas] Publish mutation error:", error);
-      alert(`Failed to publish assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to publish assessment: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -114,11 +118,11 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
       console.log("[BuilderCanvas] Unpublish success callback");
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
       queryClient.invalidateQueries({ queryKey: ["assessment", assessment?.id] });
-      alert("Assessment has been unpublished. The public link is no longer available.");
+      setAlert({ message: "Assessment has been unpublished. The public link is no longer available.", variant: "success" });
     },
     onError: (error) => {
       console.error("[BuilderCanvas] Unpublish mutation error:", error);
-      alert(`Failed to unpublish assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to unpublish assessment: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -131,9 +135,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
   };
 
   const handleUnpublish = () => {
-    if (confirm("Are you sure you want to unpublish this assessment? The public link will no longer be available.")) {
-      unpublishAssessment.mutate();
-    }
+    setShowUnpublishConfirm(true);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -288,9 +290,34 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 Back to Builder
               </button>
             </div>
-            <ReviewPage />
+            <ReviewPage assessmentId={assessment?.id} />
           </div>
         </div>
+      )}
+      
+      {/* Unpublish Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showUnpublishConfirm}
+        onClose={() => setShowUnpublishConfirm(false)}
+        onConfirm={() => {
+          setShowUnpublishConfirm(false);
+          unpublishAssessment.mutate();
+        }}
+        title="Unpublish Assessment"
+        message="Are you sure you want to unpublish this assessment? The public link will no longer be available."
+        confirmText="Unpublish"
+        confirmVariant="danger"
+        isLoading={unpublishAssessment.isPending}
+      />
+      
+      {/* Alert Modal */}
+      {alert && (
+        <AlertModal
+          isOpen={!!alert}
+          onClose={() => setAlert(null)}
+          message={alert.message}
+          variant={alert.variant || "info"}
+        />
       )}
     </div>
   );

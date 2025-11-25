@@ -583,6 +583,172 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                   )}
                 </div>
               )}
+
+              {block.type === "comparison_block" && (
+                <div className="space-y-6">
+                  <p className="text-sm font-medium text-gray-700">Comparison Responses:</p>
+                  {block.config?.comparisonItems && responseData.comparisonResponses ? (
+                    <div className={`grid gap-4 ${
+                      block.config.comparisonItems.length === 1 ? 'grid-cols-1' :
+                      block.config.comparisonItems.length === 2 ? 'grid-cols-2' :
+                      block.config.comparisonItems.length === 3 ? 'grid-cols-3' :
+                      'grid-cols-4'
+                    }`}>
+                      {block.config.comparisonItems.map((item, itemIdx) => {
+                        const itemResponse = (responseData.comparisonResponses || []).find(
+                          (r: any) => r.mediaItemId === item.id
+                        );
+                        
+                        return (
+                          <div key={item.id || itemIdx} className="space-y-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
+                            {/* Media Item */}
+                            <div className="space-y-2">
+                              {item.title && (
+                                <h4 className="text-sm font-semibold text-gray-900">{item.title}</h4>
+                              )}
+                              {item.mediaUrl && (
+                                <>
+                                  {item.mediaType === "image" && (
+                                    <img src={item.mediaUrl} alt={item.title || `Item ${itemIdx + 1}`} className="w-full rounded-lg border border-gray-300" />
+                                  )}
+                                  {item.mediaType === "video" && (
+                                    <video src={item.mediaUrl} controls className="w-full rounded-lg border border-gray-300" />
+                                  )}
+                                  {item.mediaType === "audio" && (
+                                    <audio src={item.mediaUrl} controls className="w-full" />
+                                  )}
+                                </>
+                              )}
+                            </div>
+                            
+                            {/* Question Responses */}
+                            {item.questions && item.questions.length > 0 && (
+                              <div className="space-y-3 mt-4 pt-4 border-t border-gray-300">
+                                {item.questions.map((question, qIdx) => {
+                                  const questionResponse = itemResponse?.questionResponses?.find(
+                                    (r: any) => r.questionId === question.id
+                                  );
+                                  
+                                  return (
+                                    <div key={question.id || qIdx} className="space-y-2">
+                                      <p className="text-sm font-medium text-gray-700">{question.question}</p>
+                                      
+                                      {/* Multiple Choice Response */}
+                                      {question.type === "multiple_choice" && (
+                                        <div className="p-3 bg-white rounded-lg border border-gray-200">
+                                          {questionResponse?.selectedOptionId ? (
+                                            <div className="flex items-center gap-2">
+                                              {(() => {
+                                                const selectedOption = question.options?.find(opt => opt.value === questionResponse.selectedOptionId);
+                                                const isCorrect = selectedOption?.correct;
+                                                return (
+                                                  <>
+                                                    {isCorrect ? (
+                                                      <CheckCircle className="w-4 h-4 text-green-600" />
+                                                    ) : (
+                                                      <XCircle className="w-4 h-4 text-red-600" />
+                                                    )}
+                                                    <span className={`text-sm ${isCorrect ? 'text-green-800' : 'text-red-800'}`}>
+                                                      {selectedOption?.label || questionResponse.selectedOptionId}
+                                                    </span>
+                                                  </>
+                                                );
+                                              })()}
+                                            </div>
+                                          ) : (
+                                            <p className="text-sm text-gray-500 italic">No response</p>
+                                          )}
+                                        </div>
+                                      )}
+                                      
+                                      {/* Multi-Select Response */}
+                                      {question.type === "multi_select" && (
+                                        <div className="p-3 bg-white rounded-lg border border-gray-200 space-y-2">
+                                          {questionResponse?.selectedOptionIds && questionResponse.selectedOptionIds.length > 0 ? (
+                                            <div className="space-y-1">
+                                              {questionResponse.selectedOptionIds.map((selectedId: string) => {
+                                                const selectedOption = question.options?.find(opt => opt.value === selectedId);
+                                                const isCorrect = selectedOption?.correct;
+                                                return (
+                                                  <div key={selectedId} className="flex items-center gap-2">
+                                                    {isCorrect ? (
+                                                      <CheckCircle className="w-4 h-4 text-green-600" />
+                                                    ) : (
+                                                      <XCircle className="w-4 h-4 text-red-600" />
+                                                    )}
+                                                    <span className={`text-sm ${isCorrect ? 'text-green-800' : 'text-red-800'}`}>
+                                                      {selectedOption?.label || selectedId}
+                                                    </span>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          ) : (
+                                            <p className="text-sm text-gray-500 italic">No response</p>
+                                          )}
+                                        </div>
+                                      )}
+                                      
+                                      {/* Free Text Response */}
+                                      {question.type === "free_text" && (
+                                        <div className="space-y-2">
+                                          <div className="p-3 bg-white rounded-lg border border-gray-200">
+                                            {questionResponse?.text ? (
+                                              <p className="text-sm text-gray-700 whitespace-pre-wrap">{questionResponse.text}</p>
+                                            ) : (
+                                              <p className="text-sm text-gray-500 italic">No response</p>
+                                            )}
+                                          </div>
+                                          
+                                          {/* AI Review for this question */}
+                                          {question.aiReviewProvider && questionResponse?.aiReviewStatus && (
+                                            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 space-y-2">
+                                              <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-2">
+                                                  <Sparkles className="w-4 h-4 text-blue-600" />
+                                                  <span className="text-xs font-medium text-gray-700">AI Review</span>
+                                                </div>
+                                                <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded ${
+                                                  questionResponse.aiReviewStatus === "correct"
+                                                    ? "bg-green-100 text-green-800"
+                                                    : questionResponse.aiReviewStatus === "partially_correct"
+                                                    ? "bg-yellow-100 text-yellow-800"
+                                                    : "bg-red-100 text-red-800"
+                                                }`}>
+                                                  {questionResponse.aiReviewStatus === "correct" ? "Correct" :
+                                                   questionResponse.aiReviewStatus === "partially_correct" ? "Partially Correct" :
+                                                   "Incorrect"}
+                                                </span>
+                                              </div>
+                                              {questionResponse.aiReviewScore !== null && questionResponse.aiReviewScore !== undefined && (
+                                                <p className="text-xs text-gray-600">
+                                                  Suggested Score: {questionResponse.aiReviewScore} / {question.points || block.config?.points || 0} points
+                                                </p>
+                                              )}
+                                              {questionResponse.aiReviewFeedback && (
+                                                <div className="mt-2 p-2 bg-white rounded border border-blue-200">
+                                                  <p className="text-xs font-medium text-gray-600 mb-1">Feedback:</p>
+                                                  <p className="text-xs text-gray-700 whitespace-pre-wrap">{questionResponse.aiReviewFeedback}</p>
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500">No comparison responses submitted</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* AI Review Section */}

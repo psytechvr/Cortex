@@ -10,8 +10,7 @@ import { z } from "zod";
 // Users schema for admin authentication
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  email: text("email").notNull().unique(),
+  email: text("email").notNull().unique(), // Email is used as username
   password: text("password"), // Nullable for Google OAuth users
   role: text("role").notNull().default("viewer"), // owner, admin, editor, viewer
   googleId: text("google_id").unique(), // For Google OAuth integration
@@ -132,7 +131,7 @@ export const assessments = pgTable("assessments", {
 export const blocks = pgTable("blocks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   assessmentId: varchar("assessment_id").notNull().references(() => assessments.id, { onDelete: "cascade" }),
-  type: text("type").notNull(), // multiple_choice, multi_select, audio_response, video_response, media_stimulus, free_text, coding_block, latex_block
+  type: text("type").notNull(), // multiple_choice, multi_select, audio_response, video_response, media_stimulus, free_text, coding_block, latex_block, comparison_block
   order: integer("order").notNull(), // Order within assessment
   groupId: varchar("group_id"), // Groups blocks together to show side-by-side in preview
   title: text("title"),
@@ -188,6 +187,33 @@ export const blocks = pgTable("blocks", {
     aiReviewProvider?: "openai" | "googleGemini" | "openRouter"; // AI provider to use for review
     aiReviewModel?: string; // Specific AI model to use (e.g., "gpt-4", "gemini-pro")
     aiReviewPrompt?: string; // Custom prompt/instructions for AI review (for free_text, audio_response, video_response)
+    // For comparison block - media items with questions below each
+    comparisonItems?: Array<{
+      id: string; // Unique ID for this media item
+      title?: string; // Optional title displayed above the media item
+      mediaType: "video" | "image" | "audio";
+      mediaUrl?: string;
+      mediaS3Key?: string;
+      mediaGcsKey?: string;
+      questions: Array<{
+        id: string; // Unique ID for this question
+        type: "multiple_choice" | "multi_select" | "free_text";
+        question: string; // Question text
+        // For multiple choice / multi-select
+        options?: Array<{ id: string; label: string; value: string; correct?: boolean }>;
+        // For free text
+        placeholder?: string;
+        minLength?: number;
+        maxLength?: number;
+        // AI Review for free text questions
+        aiReviewProvider?: "openai" | "googleGemini" | "openRouter";
+        aiReviewModel?: string;
+        aiReviewPrompt?: string;
+        suggestedResponseText?: string;
+        // Scoring
+        points?: number; // Points for this specific question
+      }>;
+    }>;
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -270,6 +296,22 @@ export const blockResponses = pgTable("block_responses", {
     code?: string; // Code written by the user
     // For LaTeX block
     latex?: string; // LaTeX code written by the user
+    // For comparison block - nested responses for each media item and question
+    comparisonResponses?: Array<{
+      mediaItemId: string; // ID of the media item
+      questionResponses: Array<{
+        questionId: string; // ID of the question
+        // Response depends on question type:
+        selectedOptionId?: string; // For multiple choice
+        selectedOptionIds?: string[]; // For multi-select
+        text?: string; // For free text
+        // AI Review results (for free text questions)
+        aiReviewStatus?: "correct" | "incorrect" | "partially_correct";
+        aiReviewFeedback?: string;
+        aiReviewScore?: number;
+        aiReviewOverridden?: boolean;
+      }>;
+    }>;
   }>().notNull(),
   score: integer("score"), // Points awarded for this response (can be manually overridden)
   maxScore: integer("max_score"), // Maximum points possible for this block

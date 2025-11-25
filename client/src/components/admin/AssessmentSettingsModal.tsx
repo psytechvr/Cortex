@@ -1,15 +1,21 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { X, CheckCircle } from "lucide-react";
-import type { Assessment } from "@shared/schema";
+import { X, CheckCircle, UserPlus, Trash2 } from "lucide-react";
+import type { Assessment, User } from "@shared/schema";
+import AlertModal from "../common/AlertModal";
 
 interface AssessmentSettingsModalProps {
   assessment: Assessment;
   onClose: () => void;
 }
 
+interface UserWithRole extends Omit<User, "password"> {
+  clientRole: string;
+}
+
 export default function AssessmentSettingsModal({ assessment, onClose }: AssessmentSettingsModalProps) {
   const [showSuccess, setShowSuccess] = useState(false);
+  const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch the latest assessment data to ensure we have the most up-to-date settings
@@ -90,7 +96,107 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
     },
     onError: (error) => {
       console.error("Error updating settings:", error);
-      alert(`Failed to save settings: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to save settings: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+    },
+  });
+
+  // Fetch users (only Editors and Viewers need explicit permissions)
+  const { data: users = [] } = useQuery<UserWithRole[]>({
+    queryKey: ["users"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/users", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  // Fetch current permissions for this assessment
+  const { data: assessmentPermissions = [] } = useQuery({
+    queryKey: ["assessment-permissions", assessment.id],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const permissions: any[] = [];
+      for (const user of users.filter(u => u.clientRole === "editor" || u.clientRole === "viewer")) {
+        const res = await fetch(`/api/admin/users/${user.id}/permissions`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (res.ok) {
+          const userPerms = await res.json();
+          const assessmentPerm = userPerms.find((p: any) => p.resourceType === "assessment" && p.resourceId === assessment.id);
+          if (assessmentPerm) {
+            permissions.push({ ...assessmentPerm, userId: user.id, user });
+          }
+        }
+      }
+      return permissions;
+    },
+    enabled: users.length > 0,
+  });
+
+  // Grant access to user
+  const grantAccess = useMutation({
+    mutationFn: async (userId: string) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/users/${userId}/permissions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          resourceType: "assessment",
+          resourceId: assessment.id,
+          permission: "view", // Editors and Viewers get "view" permission, which allows edit/review based on role
+        }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({ error: "Failed to grant access" }));
+        throw new Error(error.error || "Failed to grant access");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["assessment-permissions", assessment.id] });
+      queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
+      setAlert({ message: "Access granted successfully", variant: "success" });
+      setTimeout(() => setAlert(null), 2000);
+    },
+    onError: (error) => {
+      setAlert({ message: error instanceof Error ? error.message : "Failed to grant access", variant: "error" });
+    },
+  });
+
+  // Revoke access from user
+  const revokeAccess = useMutation({
+    mutationFn: async ({ userId, permissionId }: { userId: string; permissionId: string }) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/users/${userId}/permissions/${permissionId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({ error: "Failed to revoke access" }));
+        throw new Error(error.error || "Failed to revoke access");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["assessment-permissions", assessment.id] });
+      queryClient.invalidateQueries({ queryKey: ["user-permissions"] });
+      setAlert({ message: "Access revoked successfully", variant: "success" });
+      setTimeout(() => setAlert(null), 2000);
+    },
+    onError: (error) => {
+      setAlert({ message: error instanceof Error ? error.message : "Failed to revoke access", variant: "error" });
     },
   });
 
@@ -116,9 +222,13 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
     );
   }
 
+  const editorsAndViewers = users.filter(u => u.clientRole === "editor" || u.clientRole === "viewer");
+  const usersWithAccess = assessmentPermissions.map((p: any) => p.userId);
+  const usersWithoutAccess = editorsAndViewers.filter(u => !usersWithAccess.includes(u.id));
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+      <div className="bg-white rounded-lg shadow-xl p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-gray-900">
             Assessment Settings
@@ -237,6 +347,91 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
                         </div>
                       </label>
                     </div>
+
+                    {/* User Access Management */}
+                    <div className="pt-4 border-t border-gray-200">
+                      <label className="block text-sm font-medium text-gray-900 mb-3">
+                        User Access (Editors & Viewers)
+                      </label>
+                      <p className="text-xs text-gray-600 mb-3">
+                        Owners and Admins have access to all assessments by default. Grant explicit access to Editors and Viewers below.
+                      </p>
+                      
+                      {/* Users with access */}
+                      {assessmentPermissions.length > 0 && (
+                        <div className="mb-4">
+                          <p className="text-xs font-medium text-gray-700 mb-2">Users with access ({assessmentPermissions.length}):</p>
+                          <div className="space-y-2">
+                            {assessmentPermissions.map((perm: any) => {
+                              const user = perm.user;
+                              return user ? (
+                                <div key={perm.id} className="flex items-center justify-between p-2 bg-gray-50 rounded border border-gray-200">
+                                  <div className="flex items-center gap-2">
+                                    <div>
+                                      <div className="text-sm font-medium text-gray-900">
+                                        {user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.email}
+                                      </div>
+                                      <div className="text-xs text-gray-500">{user.email}</div>
+                                    </div>
+                                    <span className={`px-2 py-0.5 text-xs font-medium rounded ${
+                                      user.clientRole === "editor" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800"
+                                    }`}>
+                                      {user.clientRole === "editor" ? "Editor" : "Viewer"}
+                                    </span>
+                                  </div>
+                                  <button
+                                    onClick={() => revokeAccess.mutate({ userId: user.id, permissionId: perm.id })}
+                                    disabled={revokeAccess.isPending}
+                                    className="text-red-600 hover:text-red-800 p-1 disabled:opacity-50"
+                                    title="Revoke access"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              ) : null;
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Grant access to new users */}
+                      {usersWithoutAccess.length > 0 && (
+                        <div>
+                          <p className="text-xs font-medium text-gray-700 mb-2">Grant access to:</p>
+                          <div className="space-y-2 max-h-40 overflow-y-auto">
+                            {usersWithoutAccess.map((user) => (
+                              <div key={user.id} className="flex items-center justify-between p-2 bg-white rounded border border-gray-200">
+                                <div className="flex items-center gap-2">
+                                  <div>
+                                    <div className="text-sm font-medium text-gray-900">
+                                      {user.firstName && user.lastName ? `${user.firstName} ${user.lastName}` : user.email}
+                                    </div>
+                                    <div className="text-xs text-gray-500">{user.email}</div>
+                                  </div>
+                                  <span className={`px-2 py-0.5 text-xs font-medium rounded ${
+                                    user.clientRole === "editor" ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-800"
+                                  }`}>
+                                    {user.clientRole === "editor" ? "Editor" : "Viewer"}
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => grantAccess.mutate(user.id)}
+                                  disabled={grantAccess.isPending}
+                                  className="flex items-center gap-1 px-3 py-1 text-xs font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  <UserPlus className="w-3 h-3" />
+                                  Grant Access
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {editorsAndViewers.length === 0 && (
+                        <p className="text-xs text-gray-500 italic">No Editors or Viewers found. Only Editors and Viewers need explicit assessment permissions.</p>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -256,6 +451,16 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
           </button>
         </div>
       </div>
+
+      {/* Alert Modal */}
+      {alert && (
+        <AlertModal
+          isOpen={!!alert}
+          onClose={() => setAlert(null)}
+          message={alert.message}
+          variant={alert.variant || "info"}
+        />
+      )}
     </div>
   );
 }

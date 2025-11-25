@@ -759,7 +759,6 @@ export class Storage {
     const result = await db
       .select({
         id: users.id,
-        username: users.username,
         email: users.email,
         password: users.password,
         role: users.role,

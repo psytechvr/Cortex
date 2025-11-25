@@ -268,6 +268,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           responseData.code = response;
         } else if (block.type === "latex_block") {
           responseData.latex = response;
+        } else if (block.type === "comparison_block") {
+          // For comparison blocks, the response is already in the correct format
+          responseData.comparisonResponses = (response as any)?.comparisonResponses || [];
         }
 
         return {
@@ -984,7 +987,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               
               // Only show consent screen if proctoring is enabled
               if (assessmentData.settings?.enableProctoring === true) {
-                setShowStartScreen(false);
+              setShowStartScreen(false);
                 setShowConsentScreen(true);
               } else {
                 // Skip consent screen if proctoring is disabled
@@ -1092,9 +1095,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               }}
               disabled={!consentGiven}
               className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:bg-gray-300 disabled:cursor-not-allowed"
-            >
-              Start Assessment
-            </button>
+          >
+            Start Assessment
+          </button>
           </div>
         </div>
       </div>
@@ -1286,7 +1289,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                       </div>
                     </div>
                   )}
-                  {renderBlockContent(block)}
+                  {block.type !== "comparison_block" && renderBlockContent(block)}
                 </div>
               ))}
             </div>
@@ -1336,7 +1339,228 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                   </div>
                 </div>
               )}
-              {renderBlockContent(currentBlock)}
+              
+              {/* Comparison Block */}
+              {currentBlock.type === "comparison_block" && currentBlock.config?.comparisonItems && (
+                <div className="mb-6 space-y-6">
+                  <div className={`grid gap-4 ${
+                    currentBlock.config.comparisonItems.length === 1 ? 'grid-cols-1' :
+                    currentBlock.config.comparisonItems.length === 2 ? 'grid-cols-2' :
+                    currentBlock.config.comparisonItems.length === 3 ? 'grid-cols-3' :
+                    'grid-cols-4'
+                  }`}>
+                    {currentBlock.config.comparisonItems.map((item, itemIdx) => {
+                      const itemResponse = (responses[currentBlock.id || ''] as any)?.comparisonResponses?.find(
+                        (r: any) => r.mediaItemId === item.id
+                      );
+                      
+                      return (
+                        <div key={item.id || itemIdx} className="space-y-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
+                          {/* Media Item */}
+                          <div className="space-y-2">
+                            {item.title && (
+                              <h4 className="text-sm font-semibold text-gray-900">{item.title}</h4>
+                            )}
+                            {item.mediaUrl && (
+                              <>
+                                {item.mediaType === "image" && (
+                                  <img src={item.mediaUrl} alt={item.title || `Item ${itemIdx + 1}`} className="w-full rounded-lg border border-gray-300" />
+                                )}
+                                {item.mediaType === "video" && (
+                                  <video src={item.mediaUrl} controls className="w-full rounded-lg border border-gray-300" />
+                                )}
+                                {item.mediaType === "audio" && (
+                                  <audio src={item.mediaUrl} controls className="w-full" />
+                                )}
+                              </>
+                            )}
+                          </div>
+                          
+                          {/* Questions for this media item */}
+                          {item.questions && item.questions.length > 0 && (
+                            <div className="space-y-4 mt-4 pt-4 border-t border-gray-300">
+                              {item.questions.map((question, qIdx) => {
+                                const questionResponse = itemResponse?.questionResponses?.find(
+                                  (r: any) => r.questionId === question.id
+                                );
+                                
+                                return (
+                                  <div key={question.id || qIdx} className="space-y-2">
+                                    <label className="block text-sm font-medium text-gray-700">
+                                      {question.question}
+                                    </label>
+                                    
+                                    {/* Multiple Choice */}
+                                    {question.type === "multiple_choice" && (
+                                      <div className="space-y-2">
+                                        {question.options?.map((option) => (
+                                          <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
+                                            <input
+                                              type="radio"
+                                              name={`comparison-${currentBlock.id}-${item.id}-${question.id}`}
+                                              value={option.value}
+                                              checked={questionResponse?.selectedOptionId === option.value}
+                                              onChange={(e) => {
+                                                const currentResponse = responses[currentBlock.id || ''] as any || {};
+                                                const comparisonResponses = currentResponse.comparisonResponses || [];
+                                                const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
+                                                
+                                                let updatedItemResponse;
+                                                if (itemResponseIndex >= 0) {
+                                                  const existingQuestionResponse = comparisonResponses[itemResponseIndex].questionResponses.find(
+                                                    (qr: any) => qr.questionId === question.id
+                                                  );
+                                                  updatedItemResponse = {
+                                                    ...comparisonResponses[itemResponseIndex],
+                                                    questionResponses: existingQuestionResponse
+                                                      ? comparisonResponses[itemResponseIndex].questionResponses.map((qr: any) =>
+                                                          qr.questionId === question.id
+                                                            ? { ...qr, selectedOptionId: e.target.value }
+                                                            : qr
+                                                        )
+                                                      : [...comparisonResponses[itemResponseIndex].questionResponses, { questionId: question.id, selectedOptionId: e.target.value }]
+                                                  };
+                                                } else {
+                                                  updatedItemResponse = {
+                                                    mediaItemId: item.id,
+                                                    questionResponses: [{ questionId: question.id, selectedOptionId: e.target.value }]
+                                                  };
+                                                }
+                                                
+                                                const updatedComparisonResponses = itemResponseIndex >= 0
+                                                  ? comparisonResponses.map((r: any, idx: number) => idx === itemResponseIndex ? updatedItemResponse : r)
+                                                  : [...comparisonResponses, updatedItemResponse];
+                                                
+                                                updateResponse(currentBlock.id || '', {
+                                                  ...currentResponse,
+                                                  comparisonResponses: updatedComparisonResponses
+                                                });
+                                              }}
+                                              className="w-4 h-4 text-blue-600"
+                                            />
+                                            <span className="text-sm text-gray-700">{option.label}</span>
+                                          </label>
+                                        ))}
+            </div>
+          )}
+                                    
+                                    {/* Multi-Select */}
+                                    {question.type === "multi_select" && (
+                                      <div className="space-y-2">
+                                        {question.options?.map((option) => (
+                                          <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
+                                            <input
+                                              type="checkbox"
+                                              checked={questionResponse?.selectedOptionIds?.includes(option.value) || false}
+                                              onChange={(e) => {
+                                                const currentResponse = responses[currentBlock.id || ''] as any || {};
+                                                const comparisonResponses = currentResponse.comparisonResponses || [];
+                                                const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
+                                                
+                                                const currentSelectedIds = questionResponse?.selectedOptionIds || [];
+                                                const updatedSelectedIds = e.target.checked
+                                                  ? [...currentSelectedIds, option.value]
+                                                  : currentSelectedIds.filter((id: string) => id !== option.value);
+                                                
+                                                let updatedItemResponse;
+                                                if (itemResponseIndex >= 0) {
+                                                  const existingQuestionResponse = comparisonResponses[itemResponseIndex].questionResponses.find(
+                                                    (qr: any) => qr.questionId === question.id
+                                                  );
+                                                  updatedItemResponse = {
+                                                    ...comparisonResponses[itemResponseIndex],
+                                                    questionResponses: existingQuestionResponse
+                                                      ? comparisonResponses[itemResponseIndex].questionResponses.map((qr: any) =>
+                                                          qr.questionId === question.id
+                                                            ? { ...qr, selectedOptionIds: updatedSelectedIds }
+                                                            : qr
+                                                        )
+                                                      : [...comparisonResponses[itemResponseIndex].questionResponses, { questionId: question.id, selectedOptionIds: updatedSelectedIds }]
+                                                  };
+                                                } else {
+                                                  updatedItemResponse = {
+                                                    mediaItemId: item.id,
+                                                    questionResponses: [{ questionId: question.id, selectedOptionIds: updatedSelectedIds }]
+                                                  };
+                                                }
+                                                
+                                                const updatedComparisonResponses = itemResponseIndex >= 0
+                                                  ? comparisonResponses.map((r: any, idx: number) => idx === itemResponseIndex ? updatedItemResponse : r)
+                                                  : [...comparisonResponses, updatedItemResponse];
+                                                
+                                                updateResponse(currentBlock.id || '', {
+                                                  ...currentResponse,
+                                                  comparisonResponses: updatedComparisonResponses
+                                                });
+                                              }}
+                                              className="w-4 h-4 text-blue-600"
+                                            />
+                                            <span className="text-sm text-gray-700">{option.label}</span>
+                                          </label>
+                                        ))}
+        </div>
+                                    )}
+                                    
+                                    {/* Free Text */}
+                                    {question.type === "free_text" && (
+                                      <textarea
+                                        value={questionResponse?.text || ""}
+                                        onChange={(e) => {
+                                          const currentResponse = responses[currentBlock.id || ''] as any || {};
+                                          const comparisonResponses = currentResponse.comparisonResponses || [];
+                                          const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
+                                          
+                                          let updatedItemResponse;
+                                          if (itemResponseIndex >= 0) {
+                                            const existingQuestionResponse = comparisonResponses[itemResponseIndex].questionResponses.find(
+                                              (qr: any) => qr.questionId === question.id
+                                            );
+                                            updatedItemResponse = {
+                                              ...comparisonResponses[itemResponseIndex],
+                                              questionResponses: existingQuestionResponse
+                                                ? comparisonResponses[itemResponseIndex].questionResponses.map((qr: any) =>
+                                                    qr.questionId === question.id
+                                                      ? { ...qr, text: e.target.value }
+                                                      : qr
+                                                  )
+                                                : [...comparisonResponses[itemResponseIndex].questionResponses, { questionId: question.id, text: e.target.value }]
+                                            };
+                                          } else {
+                                            updatedItemResponse = {
+                                              mediaItemId: item.id,
+                                              questionResponses: [{ questionId: question.id, text: e.target.value }]
+                                            };
+                                          }
+                                          
+                                          const updatedComparisonResponses = itemResponseIndex >= 0
+                                            ? comparisonResponses.map((r: any, idx: number) => idx === itemResponseIndex ? updatedItemResponse : r)
+                                            : [...comparisonResponses, updatedItemResponse];
+                                          
+                                          updateResponse(currentBlock.id || '', {
+                                            ...currentResponse,
+                                            comparisonResponses: updatedComparisonResponses
+                                          });
+                                        }}
+                                        placeholder={question.placeholder || "Enter your response..."}
+                                        minLength={question.minLength}
+                                        maxLength={question.maxLength}
+                                        rows={4}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              
+              {currentBlock.type !== "comparison_block" && renderBlockContent(currentBlock)}
             </div>
           )}
         </div>

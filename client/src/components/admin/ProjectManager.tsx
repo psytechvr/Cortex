@@ -1,10 +1,12 @@
 import { useState } from "react";
+import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import UserManagementModal from "./UserManagementModal";
+import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 
 interface DeleteConfirmState {
   type: "campaign" | "project" | "assessment";
@@ -32,10 +34,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsAssessment, setSettingsAssessment] = useState<Assessment | null>(null);
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false);
+  const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [showUserManagement, setShowUserManagement] = useState(false);
 
   const queryClient = useQueryClient();
+  
+  // Get current user and permissions
+  const { data: currentUser } = useCurrentUser();
+  const { data: userPermissions = [] } = useUserPermissions();
+  
+  // Check if user is owner or admin (can create/delete)
+  const canCreateDelete = currentUser?.role === "owner" || currentUser?.role === "admin";
 
   // Fetch campaigns
   const { data: campaigns = [], error: campaignsError } = useQuery<Campaign[]>({
@@ -81,7 +91,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   });
 
   // Fetch assessments for a project
-  const { data: assessments = [] } = useQuery<Assessment[]>({
+  const { data: allAssessments = [] } = useQuery<Assessment[]>({
     queryKey: ["assessments", selectedProject?.id],
     queryFn: async () => {
       if (!selectedProject) return [];
@@ -97,6 +107,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       return res.json();
     },
     enabled: !!selectedProject,
+  });
+
+  // Filter assessments based on user permissions
+  const assessments = allAssessments.filter((assessment) => {
+    // Owners and Admins can see all assessments
+    if (currentUser?.role === "owner" || currentUser?.role === "admin") {
+      return true;
+    }
+    // Editors and Viewers need explicit permission
+    return userPermissions.some(
+      (p) => p.resourceType === "assessment" && p.resourceId === assessment.id
+    );
   });
 
   // Create campaign mutation
@@ -127,7 +149,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("Error creating campaign:", error);
-      alert(`Failed to create campaign: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to create campaign: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -164,7 +186,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("Error creating project:", error);
-      alert(`Failed to create project: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to create project: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -221,7 +243,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("[ProjectManager] Error creating assessment:", error);
-      alert(`Failed to create assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to create assessment: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -256,7 +278,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("Error deleting campaign:", error);
-      alert(`Failed to delete campaign: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to delete campaign: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -289,7 +311,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("Error deleting project:", error);
-      alert(`Failed to delete project: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to delete project: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -321,7 +343,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
     },
     onError: (error) => {
       console.error("Error deleting assessment:", error);
-      alert(`Failed to delete assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setAlert({ message: `Failed to delete assessment: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
     },
   });
 
@@ -371,6 +393,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   };
 
   const handleSelectAssessment = (assessment: Assessment) => {
+    // Check if user has access to this assessment
+    const hasAccess = currentUser?.role === "owner" || currentUser?.role === "admin" ||
+      userPermissions.some(p => p.resourceType === "assessment" && p.resourceId === assessment.id);
+    
+    if (!hasAccess) {
+      setAlert({ 
+        message: "You do not have permission to access this assessment.", 
+        variant: "error" 
+      });
+      return;
+    }
+    
     setSelectedAssessment(assessment);
     if (onSelectAssessment) {
       onSelectAssessment(assessment);
@@ -408,7 +442,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                   <h2 className="text-lg font-semibold text-gray-900">Projects</h2>
                 </button>
                 <div className="flex items-center gap-2">
-                  {!projectsSectionCollapsed && (
+                  {!projectsSectionCollapsed && canCreateDelete && (
                     <button
                       onClick={() => setShowCreateCampaign(true)}
                       className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded"
@@ -504,16 +538,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                     )}
                     <Folder className="w-4 h-4 text-gray-500" />
                     <span className="flex-1 text-sm text-gray-900">{campaign.name}</span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDeleteConfirm({ type: "campaign", id: campaign.id, name: campaign.name });
-                      }}
-                      className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                      title="Delete campaign"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {canCreateDelete && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteConfirm({ type: "campaign", id: campaign.id, name: campaign.name });
+                        }}
+                        className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
+                        title="Delete campaign"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
 
                   {expandedCampaigns.has(campaign.id) && selectedCampaign?.id === campaign.id && (
@@ -559,7 +595,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                               </div>
                             </div>
                           )}
-                      {!showCreateProject && (
+                      {!showCreateProject && canCreateDelete && (
                         <button
                           onClick={() => setShowCreateProject(true)}
                           className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
@@ -585,16 +621,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                             )}
                             <Folder className="w-4 h-4 text-blue-500" />
                             <span className="flex-1 text-sm text-gray-700">{project.name}</span>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteConfirm({ type: "project", id: project.id, name: project.name });
-                              }}
-                              className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                              title="Delete project"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canCreateDelete && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeleteConfirm({ type: "project", id: project.id, name: project.name });
+                                }}
+                                className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
+                                title="Delete project"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
 
                           {expandedProjects.has(project.id) && selectedProject?.id === project.id && (
@@ -640,13 +678,15 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   </div>
                                 </div>
                               )}
-                              <button
-                                onClick={() => setShowCreateAssessment(true)}
-                                className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
-                              >
-                                <Plus className="w-4 h-4" />
-                                <span>New Assessment</span>
-                              </button>
+                              {canCreateDelete && (
+                                <button
+                                  onClick={() => setShowCreateAssessment(true)}
+                                  className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                                >
+                                  <Plus className="w-4 h-4" />
+                                  <span>New Assessment</span>
+                                </button>
+                              )}
 
                               {assessments.map((assessment) => (
                                 <div
@@ -676,16 +716,18 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   >
                                     <Settings className="w-4 h-4" />
                                   </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
-                                    }}
-                                    className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                                    title="Delete assessment"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  {canCreateDelete && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
+                                      }}
+                                      className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
+                                      title="Delete assessment"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  )}
                                 </div>
                               ))}
                             </div>
@@ -781,6 +823,16 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
             </div>
           </div>
         </div>
+      )}
+      
+      {/* Alert Modal */}
+      {alert && (
+        <AlertModal
+          isOpen={!!alert}
+          onClose={() => setAlert(null)}
+          message={alert.message}
+          variant={alert.variant || "error"}
+        />
       )}
     </div>
   );

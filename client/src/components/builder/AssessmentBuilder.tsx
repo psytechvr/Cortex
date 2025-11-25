@@ -4,6 +4,8 @@ import BuilderSidebar from "./BuilderSidebar";
 import BuilderCanvas from "./BuilderCanvas";
 import BlockConfigModal from "./BlockConfigModal";
 import { Block, Assessment } from "@shared/schema";
+import { useCurrentUser, useCanEditAssessment } from "../../hooks/useCurrentUser";
+import AlertModal from "../common/AlertModal";
 
 interface AssessmentBuilderProps {
   assessment: Assessment | null;
@@ -13,7 +15,12 @@ interface AssessmentBuilderProps {
 export default function AssessmentBuilder({ assessment, onClose }: AssessmentBuilderProps) {
   const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const queryClient = useQueryClient();
+  
+  // Check if user can edit this assessment
+  const { data: currentUser } = useCurrentUser();
+  const canEdit = useCanEditAssessment(assessment?.id);
 
   // Load blocks for the assessment
   const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
@@ -31,8 +38,20 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
       if (!res.ok) throw new Error("Failed to fetch blocks");
       return res.json();
     },
-    enabled: !!assessment?.id,
+    enabled: !!assessment?.id && canEdit,
   });
+
+  // Check permissions on mount
+  useEffect(() => {
+    if (assessment && currentUser) {
+      if (!canEdit) {
+        setAccessDenied(true);
+        if (onClose) {
+          setTimeout(() => onClose(), 2000);
+        }
+      }
+    }
+  }, [assessment, currentUser, canEdit, onClose]);
 
   // Create block mutation
   const createBlock = useMutation({
@@ -184,6 +203,23 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
           <p className="text-gray-500 text-lg">No assessment selected</p>
           <p className="text-gray-400 text-sm mt-2">Select an assessment from the sidebar to start building</p>
         </div>
+      </div>
+    );
+  }
+
+  if (accessDenied || (currentUser && !canEdit)) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-50">
+        <AlertModal
+          isOpen={true}
+          onClose={() => {
+            setAccessDenied(false);
+            if (onClose) onClose();
+          }}
+          title="Access Denied"
+          message="You do not have permission to edit this assessment. Only Editors with explicit access or Owners/Admins can edit assessments."
+          variant="error"
+        />
       </div>
     );
   }

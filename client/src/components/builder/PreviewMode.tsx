@@ -538,6 +538,79 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
                 </div>
               )}
 
+              {/* Comparison Block */}
+              {currentBlock.type === "comparison_block" && currentBlock.config?.comparisonItems && (
+                <div className="mb-6 space-y-6">
+                  <div className={`grid gap-4 ${
+                    currentBlock.config.comparisonItems.length === 1 ? 'grid-cols-1' :
+                    currentBlock.config.comparisonItems.length === 2 ? 'grid-cols-2' :
+                    currentBlock.config.comparisonItems.length === 3 ? 'grid-cols-3' :
+                    'grid-cols-4'
+                  }`}>
+                    {currentBlock.config.comparisonItems.map((item, itemIdx) => (
+                      <div key={item.id || itemIdx} className="space-y-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
+                        {/* Media Item */}
+                        <div className="space-y-2">
+                          {item.title && (
+                            <h4 className="text-sm font-semibold text-gray-900">{item.title}</h4>
+                          )}
+                          {!item.mediaUrl ? (
+                            <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg text-center text-gray-500 text-sm">
+                              No media uploaded
+                            </div>
+                          ) : item.mediaType === "image" ? (
+                            <img src={item.mediaUrl} alt={item.title || `Item ${itemIdx + 1}`} className="w-full rounded-lg border border-gray-300" />
+                          ) : item.mediaType === "video" ? (
+                            <video src={item.mediaUrl} controls className="w-full rounded-lg border border-gray-300" />
+                          ) : (
+                            <audio src={item.mediaUrl} controls className="w-full" />
+                          )}
+                        </div>
+                        
+                        {/* Questions Preview */}
+                        {item.questions && item.questions.length > 0 && (
+                          <div className="space-y-3 mt-4 pt-4 border-t border-gray-300">
+                            {item.questions.map((question, qIdx) => (
+                              <div key={question.id || qIdx} className="space-y-2">
+                                <p className="text-sm font-medium text-gray-700">{question.question}</p>
+                                {question.type === "multiple_choice" && (
+                                  <div className="space-y-1">
+                                    {question.options?.map((opt) => (
+                                      <div key={opt.id} className="text-xs text-gray-600 flex items-center gap-2">
+                                        <input type="radio" disabled className="w-3 h-3" />
+                                        <span>{opt.label}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {question.type === "multi_select" && (
+                                  <div className="space-y-1">
+                                    {question.options?.map((opt) => (
+                                      <div key={opt.id} className="text-xs text-gray-600 flex items-center gap-2">
+                                        <input type="checkbox" disabled className="w-3 h-3" />
+                                        <span>{opt.label}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {question.type === "free_text" && (
+                                  <textarea
+                                    disabled
+                                    placeholder={question.placeholder || "Response will appear here..."}
+                                    rows={3}
+                                    className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-gray-100"
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Media Block - Multiple Items */}
               {currentBlock.type === "media_stimulus" && (
                 <div className="mb-6">
