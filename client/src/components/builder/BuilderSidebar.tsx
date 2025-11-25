@@ -15,7 +15,7 @@ const blockTypes: Array<{ type: Block["type"]; label: string; icon: string; desc
   { type: "latex_block", label: "LaTeX Block", icon: "📐", description: "LaTeX equation and math notation editor" },
   { type: "audio_response", label: "Audio Response", icon: "🎤", description: "Record audio answer" },
   { type: "video_response", label: "Video Response", icon: "📹", description: "Record video answer" },
-  { type: "media_stimulus", label: "Media Stimulus", icon: "🖼️", description: "Image, video, or audio with questions" },
+  { type: "media_stimulus", label: "Media Block", icon: "🖼️", description: "Image, video, or audio with questions" },
 ];
 
 export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {

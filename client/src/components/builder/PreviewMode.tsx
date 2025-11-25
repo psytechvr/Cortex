@@ -418,11 +418,11 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
                       {block.instructions}
                     </p>
                   )}
-                  {/* Media Stimulus for grouped blocks */}
+                  {/* Media Block for grouped blocks */}
                   {block.type === "media_stimulus" && (
                     <div className="mb-6">
                       {(() => {
-                        console.log("[PreviewMode] Grouped Media Stimulus block config:", block.config);
+                        console.log("[PreviewMode] Grouped Media Block config:", block.config);
                         console.log("[PreviewMode] Grouped Media Items:", block.config?.mediaItems);
                         return null;
                       })()}
@@ -538,12 +538,12 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
                 </div>
               )}
 
-              {/* Media Stimulus - Multiple Items */}
+              {/* Media Block - Multiple Items */}
               {currentBlock.type === "media_stimulus" && (
                 <div className="mb-6">
                   {(() => {
                     // Debug logging
-                    console.log("[PreviewMode] Media Stimulus block config:", currentBlock.config);
+                    console.log("[PreviewMode] Media Block config:", currentBlock.config);
                     console.log("[PreviewMode] Media Items:", currentBlock.config?.mediaItems);
                     return null;
                   })()}

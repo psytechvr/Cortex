@@ -121,6 +121,8 @@ export const assessments = pgTable("assessments", {
     enableProctoring?: boolean; // Enable/disable video proctoring camera
     requireFullScreen?: boolean; // Require full screen mode during assessment
     requireSingleScreen?: boolean; // Require only one monitor/screen
+    passMark?: number; // Pass mark percentage (0-100)
+    enableAutomaticAIGrading?: boolean; // Enable/disable automatic AI grading for blocks with AI review configured
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -175,9 +177,17 @@ export const blocks = pgTable("blocks", {
     showLineNumbers?: boolean; // Show line numbers
     readOnly?: boolean; // Make editor read-only
     wrap?: boolean; // Enable word wrap
+    suggestedResponseCode?: string; // Code suggested response (with syntax highlighting) - for coding blocks
     // For LaTeX block
     latexExample?: string; // Example LaTeX to show test takers
     displayMode?: boolean; // Display LaTeX in display mode (centered, larger) vs inline mode
+    suggestedResponseLatex?: string; // LaTeX suggested response (with rendering) - for LaTeX blocks
+    // Suggested response (shared across coding and LaTeX blocks)
+    suggestedResponseText?: string; // Plain text suggested response (for coding blocks, LaTeX blocks, and free text blocks)
+    // AI Review configuration (for free_text, coding_block, latex_block, video_response, audio_response)
+    aiReviewProvider?: "openai" | "googleGemini" | "openRouter"; // AI provider to use for review
+    aiReviewModel?: string; // Specific AI model to use (e.g., "gpt-4", "gemini-pro")
+    aiReviewPrompt?: string; // Custom prompt/instructions for AI review (for free_text, audio_response, video_response)
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -261,10 +271,15 @@ export const blockResponses = pgTable("block_responses", {
     // For LaTeX block
     latex?: string; // LaTeX code written by the user
   }>().notNull(),
-  score: integer("score"), // Points awarded for this response
+  score: integer("score"), // Points awarded for this response (can be manually overridden)
   maxScore: integer("max_score"), // Maximum points possible for this block
   reviewerFeedback: text("reviewer_feedback"), // Feedback from admin reviewer
   autoGraded: boolean("auto_graded").notNull().default(false), // Whether score was auto-calculated
+  // AI Review results
+  aiReviewStatus: text("ai_review_status"), // AI review status: "correct" | "incorrect" | "partially_correct"
+  aiReviewFeedback: text("ai_review_feedback"), // AI-generated feedback
+  aiReviewScore: integer("ai_review_score"), // AI-suggested score (before manual override)
+  aiReviewOverridden: boolean("ai_review_overridden").notNull().default(false), // Whether score was manually overridden
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

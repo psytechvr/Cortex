@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Block } from "@shared/schema";
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Block, PlatformSettings } from "@shared/schema";
+import CodingBlock from "./CodingBlock";
+import LaTeXBlock from "./LaTeXBlock";
 
 interface BlockConfigFormProps {
   block: Block;
@@ -8,6 +11,181 @@ interface BlockConfigFormProps {
 }
 
 export default function BlockConfigForm({ block, allBlocks, onChange }: BlockConfigFormProps) {
+  const [codingSuggestedTab, setCodingSuggestedTab] = useState<"code" | "text">("code");
+  const [latexSuggestedTab, setLatexSuggestedTab] = useState<"latex" | "text">("latex");
+
+  // Fetch platform settings to get available AI providers
+  const { data: platformSettings } = useQuery<PlatformSettings>({
+    queryKey: ["platform-settings"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/platform-settings", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to fetch platform settings");
+      return res.json();
+    },
+  });
+
+  // Fetch available LLM models
+  const { data: llmModels } = useQuery<{
+    openai: Array<{ id: string; name: string; provider: string }>;
+    googleGemini: Array<{ id: string; name: string; provider: string }>;
+    openRouter: Array<{ id: string; name: string; provider: string }>;
+  }>({
+    queryKey: ["llm-models"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/llm-models", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to fetch LLM models");
+      return res.json();
+    },
+    enabled: !!platformSettings, // Only fetch when platform settings are loaded
+  });
+
+  // Get available AI providers (only those with enabled=true - API keys are encrypted so we check enabled flag)
+  const availableProviders = [];
+  if (platformSettings?.llmConfig?.openai?.enabled) {
+    availableProviders.push({ 
+      value: "openai", 
+      label: "OpenAI",
+      models: llmModels?.openai || []
+    });
+  }
+  if (platformSettings?.llmConfig?.googleGemini?.enabled) {
+    availableProviders.push({ 
+      value: "googleGemini", 
+      label: "Google Gemini",
+      models: llmModels?.googleGemini || []
+    });
+  }
+  if (platformSettings?.llmConfig?.openRouter?.enabled) {
+    availableProviders.push({ 
+      value: "openRouter", 
+      label: "OpenRouter",
+      models: llmModels?.openRouter || []
+    });
+  }
+
+  // Helper function to render AI Review section
+  const renderAIReviewSection = () => {
+    // Check if this block type supports custom prompts
+    const supportsCustomPrompt = block.type === "free_text" || block.type === "audio_response" || block.type === "video_response";
+    
+    return (
+      <div className="mt-6 pt-6 border-t border-gray-200">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          AI Review Configuration
+        </label>
+        <p className="text-xs text-gray-500 mb-3">
+          Configure AI to automatically review responses. Requires valid API keys in Platform Settings.
+        </p>
+        
+        {availableProviders.length === 0 ? (
+          <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <p className="text-xs text-yellow-800">
+              No AI providers available. Please configure API keys in Platform Settings.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">
+                AI Provider
+              </label>
+              <select
+                value={block.config?.aiReviewProvider || ""}
+                onChange={(e) => {
+                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
+                  const selectedProvider = availableProviders.find(p => p.value === provider);
+                  // Clear model when provider changes, user will select from dropdown
+                  updateConfig({ 
+                    aiReviewProvider: provider || undefined,
+                    aiReviewModel: undefined
+                  });
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              >
+                <option value="">None (Manual Review Only)</option>
+                {availableProviders.map(provider => (
+                  <option key={provider.value} value={provider.value}>
+                    {provider.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            
+            {block.config?.aiReviewProvider && (() => {
+              const selectedProvider = availableProviders.find(p => p.value === block.config?.aiReviewProvider);
+              const availableModels = selectedProvider?.models || [];
+              
+              return (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">
+                      AI Model
+                    </label>
+                    {availableModels.length > 0 ? (
+                      <select
+                        value={block.config?.aiReviewModel || ""}
+                        onChange={(e) => updateConfig({ aiReviewModel: e.target.value || undefined })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      >
+                        <option value="">Select a model...</option>
+                        {availableModels.map(model => (
+                          <option key={model.id} value={model.id}>
+                            {model.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={block.config?.aiReviewModel || ""}
+                        onChange={(e) => updateConfig({ aiReviewModel: e.target.value || undefined })}
+                        placeholder="Enter model name (e.g., gpt-4, gemini-pro)"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    )}
+                    {availableModels.length === 0 && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Enter the model ID manually (e.g., gpt-4, gemini-pro)
+                      </p>
+                    )}
+                  </div>
+                  
+                  {supportsCustomPrompt && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                        Custom Review Instructions (Optional)
+                      </label>
+                      <textarea
+                        value={block.config?.aiReviewPrompt || ""}
+                        onChange={(e) => updateConfig({ aiReviewPrompt: e.target.value || undefined })}
+                        placeholder="Enter specific instructions for how the AI should grade this block. For example: 'Focus on grammar and clarity. Award partial credit for minor errors.'"
+                        rows={4}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Provide specific grading criteria or instructions for this block. These will be combined with the general review prompt.
+                      </p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const updateBlock = (updates: Partial<Block>) => {
     onChange({ ...block, ...updates });
   };
@@ -264,6 +442,8 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               />
             </div>
           </div>
+
+          {renderAIReviewSection()}
         </div>
       )}
 
@@ -330,6 +510,8 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Recording functionality will be available in the assessment preview and delivery view
             </p>
           </div>
+          
+          {renderAIReviewSection()}
         </div>
       )}
 
@@ -384,10 +566,12 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Recording functionality will be available in the assessment preview and delivery view
             </p>
           </div>
+          
+          {renderAIReviewSection()}
         </div>
       )}
 
-      {/* Media Stimulus Configuration */}
+      {/* Media Block Configuration */}
       {block.type === "media_stimulus" && (
         <div className="space-y-4">
           <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
@@ -567,6 +751,13 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               <option value="php">PHP</option>
               <option value="golang">Go</option>
               <option value="rust">Rust</option>
+              <option value="cobol">COBOL</option>
+              <option value="fortran">Fortran</option>
+              <option value="kotlin">Kotlin</option>
+              <option value="sh">Bash</option>
+              <option value="lua">Lua</option>
+              <option value="r">R</option>
+              <option value="matlab">MATLAB</option>
             </select>
           </div>
 
@@ -648,6 +839,76 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               <span className="text-sm text-gray-700">Read Only</span>
             </div>
           </div>
+
+          {/* Suggested Response */}
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Suggested Response
+            </label>
+            <p className="text-xs text-gray-500 mb-3">
+              Enter a correct or example response. This will be used for LLM-based review and grading. If both tabs are completed, both will be stored.
+            </p>
+            
+            {/* Tabs */}
+            <div className="border-b border-gray-200 mb-4">
+              <nav className="-mb-px flex space-x-4">
+                <button
+                  type="button"
+                  onClick={() => setCodingSuggestedTab("code")}
+                  className={`border-b-2 py-2 px-1 text-sm font-medium ${
+                    codingSuggestedTab === "code"
+                      ? "border-blue-500 text-blue-600"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodingSuggestedTab("text")}
+                  className={`border-b-2 py-2 px-1 text-sm font-medium ${
+                    codingSuggestedTab === "text"
+                      ? "border-blue-500 text-blue-600"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  Plain Text
+                </button>
+              </nav>
+            </div>
+
+            {/* Code Tab Content */}
+            {codingSuggestedTab === "code" && (
+              <div className="mb-4">
+                <div style={{ height: '300px', border: '1px solid #d1d5db', borderRadius: '0.5rem', overflow: 'hidden' }}>
+                  <CodingBlock
+                    value={block.config?.suggestedResponseCode || ""}
+                    onChange={(value) => updateConfig({ suggestedResponseCode: value })}
+                    language={block.config?.language || "javascript"}
+                    theme={block.config?.theme || "monokai"}
+                    fontSize={block.config?.fontSize || 14}
+                    showLineNumbers={block.config?.showLineNumbers !== false}
+                    height="300px"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Plain Text Tab Content */}
+            {codingSuggestedTab === "text" && (
+              <div>
+                <textarea
+                  value={block.config?.suggestedResponseText || ""}
+                  onChange={(e) => updateConfig({ suggestedResponseText: e.target.value })}
+                  rows={6}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Enter suggested response in plain text..."
+                />
+              </div>
+            )}
+          </div>
+          
+          {renderAIReviewSection()}
         </div>
       )}
 
@@ -674,6 +935,71 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
             />
           </div>
 
+          {/* Suggested Response */}
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Suggested Response
+            </label>
+            <p className="text-xs text-gray-500 mb-3">
+              Enter a correct or example response. This will be used for LLM-based review and grading. If both tabs are completed, both will be stored.
+            </p>
+            
+            {/* Tabs */}
+            <div className="border-b border-gray-200 mb-4">
+              <nav className="-mb-px flex space-x-4">
+                <button
+                  type="button"
+                  onClick={() => setLatexSuggestedTab("latex")}
+                  className={`border-b-2 py-2 px-1 text-sm font-medium ${
+                    latexSuggestedTab === "latex"
+                      ? "border-blue-500 text-blue-600"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  LaTeX
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLatexSuggestedTab("text")}
+                  className={`border-b-2 py-2 px-1 text-sm font-medium ${
+                    latexSuggestedTab === "text"
+                      ? "border-blue-500 text-blue-600"
+                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
+                  }`}
+                >
+                  Plain Text
+                </button>
+              </nav>
+            </div>
+
+            {/* LaTeX Tab Content */}
+            {latexSuggestedTab === "latex" && (
+              <div className="mb-4">
+                <div style={{ height: '300px', border: '1px solid #d1d5db', borderRadius: '0.5rem', overflow: 'hidden' }}>
+                  <LaTeXBlock
+                    value={block.config?.suggestedResponseLatex || ""}
+                    onChange={(value) => updateConfig({ suggestedResponseLatex: value })}
+                    displayMode={block.config?.displayMode || false}
+                    height="300px"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Plain Text Tab Content */}
+            {latexSuggestedTab === "text" && (
+              <div>
+                <textarea
+                  value={block.config?.suggestedResponseText || ""}
+                  onChange={(e) => updateConfig({ suggestedResponseText: e.target.value })}
+                  rows={6}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Enter suggested response in plain text..."
+                />
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -685,6 +1011,8 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Display Mode - Render LaTeX in centered, larger format (for equations)
             </label>
           </div>
+          
+          {renderAIReviewSection()}
         </div>
       )}
 

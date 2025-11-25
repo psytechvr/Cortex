@@ -17,6 +17,13 @@ import "ace-builds/src-noconflict/mode-php";
 import "ace-builds/src-noconflict/mode-golang";
 import "ace-builds/src-noconflict/mode-rust";
 import "ace-builds/src-noconflict/mode-typescript";
+import "ace-builds/src-noconflict/mode-cobol";
+import "ace-builds/src-noconflict/mode-fortran";
+import "ace-builds/src-noconflict/mode-kotlin";
+import "ace-builds/src-noconflict/mode-sh";
+import "ace-builds/src-noconflict/mode-lua";
+import "ace-builds/src-noconflict/mode-r";
+import "ace-builds/src-noconflict/mode-matlab";
 import "ace-builds/src-noconflict/ext-language_tools";
 
 interface CodingBlockProps {

@@ -17,7 +17,7 @@ const blockTypeLabels: Record<Block["type"], string> = {
   latex_block: "LaTeX Block",
   audio_response: "Audio Response",
   video_response: "Video Response",
-  media_stimulus: "Media Stimulus",
+  media_stimulus: "Media Block",
 };
 
 export default function DraggableBlock({ block, onClick, onDelete }: DraggableBlockProps) {

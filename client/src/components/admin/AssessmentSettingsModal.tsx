@@ -40,6 +40,12 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
   const [requireSingleScreen, setRequireSingleScreen] = useState(
     currentAssessment?.settings?.requireSingleScreen ?? false
   );
+  const [passMark, setPassMark] = useState(
+    currentAssessment?.settings?.passMark?.toString() ?? ""
+  );
+  const [enableAutomaticAIGrading, setEnableAutomaticAIGrading] = useState(
+    currentAssessment?.settings?.enableAutomaticAIGrading ?? false
+  );
 
   // Update state when assessment data is fetched or changes
   useEffect(() => {
@@ -47,6 +53,8 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
       setEnableProctoring(currentAssessment.settings?.enableProctoring ?? false);
       setRequireFullScreen(currentAssessment.settings?.requireFullScreen ?? false);
       setRequireSingleScreen(currentAssessment.settings?.requireSingleScreen ?? false);
+      setPassMark(currentAssessment.settings?.passMark?.toString() ?? "");
+      setEnableAutomaticAIGrading(currentAssessment.settings?.enableAutomaticAIGrading ?? false);
     }
   }, [currentAssessment]);
 
@@ -87,11 +95,14 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
   });
 
   const handleSave = () => {
+    const passMarkValue = passMark.trim() ? parseInt(passMark, 10) : undefined;
     updateSettings.mutate({
       ...currentAssessment?.settings,
       enableProctoring,
       requireFullScreen,
       requireSingleScreen,
+      passMark: passMarkValue && !isNaN(passMarkValue) ? Math.max(0, Math.min(100, passMarkValue)) : undefined,
+      enableAutomaticAIGrading,
     });
   };
 
@@ -129,6 +140,31 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
           </div>
         ) : (
           <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-900 mb-2">
+                        Pass Mark
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={passMark}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            // Only allow numbers and max 3 characters
+                            if (value === "" || (/^\d{1,3}$/.test(value) && parseInt(value, 10) <= 100)) {
+                              setPassMark(value);
+                            }
+                          }}
+                          placeholder="0"
+                          maxLength={3}
+                          className="w-16 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        />
+                        <span className="text-sm text-gray-600">%</span>
+                        <span className="text-xs text-gray-600 ml-1">
+                          Set the minimum percentage score required to pass. Calculated from total possible points across all blocks.
+                        </span>
+                      </div>
+                    </div>
                     <div>
                       <label className="flex items-center gap-3 cursor-pointer">
                         <input
@@ -179,6 +215,24 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
                           </p>
                           <p className="text-xs text-gray-600 mt-1">
                             When enabled, users must disconnect any secondary monitors before starting the assessment. Connecting a second screen during the assessment will be flagged as a violation.
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+                    <div>
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enableAutomaticAIGrading}
+                          onChange={(e) => setEnableAutomaticAIGrading(e.target.checked)}
+                          className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                        />
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-gray-900">
+                            Enable Automatic AI Grading
+                          </p>
+                          <p className="text-xs text-gray-600 mt-1">
+                            When enabled, blocks configured with AI review will be automatically graded using AI when submissions are received. Manual override of scores is always available.
                           </p>
                         </div>
                       </label>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import katex from "katex";
+import * as katex from "katex";
 import "katex/dist/katex.min.css";
 
 interface LaTeXBlockProps {
@@ -32,10 +32,10 @@ export default function LaTeXBlock({
   // Check if KaTeX is available on mount
   useEffect(() => {
     try {
-      if (typeof katex !== 'undefined' && typeof katex.render === 'function') {
+      if (katex && typeof katex.render === 'function') {
         setIsReady(true);
       } else {
-        console.warn("[LaTeXBlock] KaTeX not available on mount");
+        console.warn("[LaTeXBlock] KaTeX not available on mount", { katex, hasRender: !!katex?.render });
         setIsReady(false);
       }
     } catch (error) {
@@ -73,7 +73,7 @@ export default function LaTeXBlock({
     const timeoutId = setTimeout(() => {
       try {
         // Double-check katex is available
-        if (typeof katex === 'undefined' || typeof katex.render !== 'function') {
+        if (!katex || typeof katex.render !== 'function') {
           console.error("[LaTeXBlock] KaTeX not available", { katex, hasRender: !!katex?.render });
           if (previewRef.current) {
             previewRef.current.innerHTML = '<div class="text-red-600 text-sm">Error: KaTeX library not loaded</div>';

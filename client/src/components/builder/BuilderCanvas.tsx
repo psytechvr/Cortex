@@ -167,15 +167,15 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
           <div className="flex gap-2">
             <button 
               onClick={() => setShowReview(true)}
-              className="px-4 py-2 text-sm font-medium rounded-lg text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 flex items-center gap-2"
+              className="px-3 py-1.5 text-xs font-medium rounded-lg text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 flex items-center gap-1.5"
             >
-              <Eye className="w-4 h-4" />
+              <Eye className="w-3.5 h-3.5" />
               Review
             </button>
             <button 
               onClick={() => setIsPreviewMode(true)}
               disabled={blocks.length === 0}
-              className={`px-4 py-2 text-sm font-medium rounded-lg ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
                 blocks.length === 0
                   ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                   : "text-gray-700 bg-white border border-gray-300 hover:bg-gray-50"
@@ -188,7 +188,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 <button 
                   onClick={handlePublish}
                   disabled={blocks.length === 0}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
                     blocks.length === 0
                       ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                       : "text-white bg-green-600 hover:bg-green-700"
@@ -199,7 +199,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 <button 
                   onClick={handleUnpublish}
                   disabled={unpublishAssessment.isPending}
-                  className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
                     unpublishAssessment.isPending
                       ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                       : "text-white bg-red-600 hover:bg-red-700"
@@ -212,7 +212,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
               <button 
                 onClick={handlePublish}
                 disabled={blocks.length === 0 || publishAssessment.isPending}
-                className={`px-4 py-2 text-sm font-medium rounded-lg ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg ${
                   blocks.length === 0 || publishAssessment.isPending
                     ? "bg-gray-100 text-gray-400 cursor-not-allowed"
                     : "text-white bg-blue-600 hover:bg-blue-700"

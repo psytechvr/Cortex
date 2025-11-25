@@ -6,7 +6,7 @@ import AudioRecorder, { type AudioRecording } from "../builder/AudioRecorder";
 import VideoRecorder from "../builder/VideoRecorder";
 import CodingBlock from "../builder/CodingBlock";
 import LaTeXBlock from "../builder/LaTeXBlock";
-import katex from "katex";
+import * as katex from "katex";
 import "katex/dist/katex.min.css";
 import { collectSystemInfo } from "../../utils/systemInfo";
 import ProctoringCamera from "./ProctoringCamera";
@@ -27,11 +27,46 @@ function LaTeXExamplePreview({ latex, displayMode }: { latex: string; displayMod
       // Clean up LaTeX input - remove display mode delimiters if present
       let cleanedInput = latex.trim();
       
+      // Check if this is full document LaTeX (not supported by KaTeX)
+      const isFullDocument = /\\documentclass|\\begin\{document\}|\\newcommand\{[^}]+\}/.test(cleanedInput);
+      
+      if (isFullDocument) {
+        // Try to extract math content from document LaTeX
+        // Extract content between \begin{document} and \end{document}
+        const documentMatch = cleanedInput.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
+        if (documentMatch) {
+          cleanedInput = documentMatch[1].trim();
+        }
+        
+        // Remove command definitions (KaTeX doesn't support \newcommand)
+        cleanedInput = cleanedInput.replace(/\\newcommand\{[^}]+\}\{[^}]*\}/g, '');
+        
+        // If still contains unsupported commands, show a helpful message
+        if (/\\documentclass|\\begin\{document\}|\\newcommand/.test(cleanedInput)) {
+          if (ref.current) {
+            ref.current.innerHTML = `
+              <div class="text-amber-600 text-sm p-2 bg-amber-50 border border-amber-200 rounded">
+                <p class="font-medium mb-1">Note: Full LaTeX document syntax is not supported.</p>
+                <p class="text-xs">KaTeX only supports math mode LaTeX. Use math expressions like: $x^2 + y^2 = r^2$</p>
+              </div>
+            `;
+          }
+          return;
+        }
+      }
+      
       // Remove \[ and \] delimiters
       cleanedInput = cleanedInput.replace(/^\\\[/, '').replace(/\\\]$/, '');
       // Remove $$ delimiters
       cleanedInput = cleanedInput.replace(/^\$\$/, '').replace(/\$\$$/, '');
       cleanedInput = cleanedInput.trim();
+      
+      if (!cleanedInput) {
+        if (ref.current) {
+          ref.current.innerHTML = '<div class="text-gray-400 italic">No renderable content</div>';
+        }
+        return;
+      }
       
       // Determine display mode from delimiters if not explicitly set
       let actualDisplayMode = displayMode;
@@ -48,7 +83,12 @@ function LaTeXExamplePreview({ latex, displayMode }: { latex: string; displayMod
       });
     } catch (error: any) {
       if (ref.current) {
-        ref.current.innerHTML = `<span class="text-red-600 text-sm">Error: ${error.message || "Invalid LaTeX"}</span>`;
+        ref.current.innerHTML = `
+          <div class="text-red-600 text-sm p-2 bg-red-50 border border-red-200 rounded">
+            <p class="font-medium mb-1">LaTeX Rendering Error</p>
+            <p class="text-xs">${error.message || "Invalid LaTeX syntax. KaTeX only supports math mode LaTeX."}</p>
+          </div>
+        `;
       }
     }
   }, [latex, displayMode]);
@@ -284,9 +324,23 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       });
 
       if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ error: "Failed to submit assessment" }));
-        console.error("[AssessmentTaker] Submission error:", errorData);
-        throw new Error(errorData.error || `Failed to submit assessment: ${res.status}`);
+        let errorMessage = `Failed to submit assessment (HTTP ${res.status})`;
+        try {
+          const errorData = await res.json();
+          console.error("[AssessmentTaker] Submission error response:", errorData);
+          errorMessage = errorData.error || errorData.details?.message || errorData.message || errorMessage;
+          if (errorData.details && typeof errorData.details === 'object') {
+            console.error("[AssessmentTaker] Error details:", errorData.details);
+          }
+        } catch (parseError) {
+          console.error("[AssessmentTaker] Failed to parse error response:", parseError);
+          const errorText = await res.text().catch(() => "");
+          if (errorText) {
+            console.error("[AssessmentTaker] Raw error response:", errorText);
+            errorMessage = errorText || errorMessage;
+          }
+        }
+        throw new Error(errorMessage);
       }
 
       const result = await res.json();

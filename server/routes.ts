@@ -9,6 +9,8 @@ import { webhookService } from "./services/webhookService";
 import { encryptApiKey, isEncrypted } from "./utils/encryption";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
+import { reviewBlockResponse } from "./services/aiReviewService";
+import { getAvailableLLMModels } from "./services/llmModelService";
 
 export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
@@ -173,7 +175,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
       
       // Create submission with status "to_review" instead of "completed"
-      const submission = await storage.createAssessmentSubmission({
+      let submission;
+      try {
+        submission = await storage.createAssessmentSubmission({
         assessmentId: assessment.id,
         clientId: assessment.clientId,
         email: email || null,
@@ -183,11 +187,20 @@ export async function registerRoutes(app: Express): Promise<void> {
         status: "to_review",
         progress: 100,
         submittedAt: new Date(),
-        integrityViolations: integrityViolations || { copyAttempts: 0, pasteAttempts: [] },
-        systemInfo: systemInfo || undefined,
+          integrityViolations: integrityViolations || { copyAttempts: 0, pasteAttempts: [] },
+          systemInfo: systemInfo || undefined,
       });
-
       console.log("[Routes] Submission created:", submission.id);
+      } catch (submissionError: any) {
+        console.error("[Routes] Error creating submission:", submissionError);
+        console.error("[Routes] Submission error details:", {
+          message: submissionError?.message,
+          code: submissionError?.code,
+          constraint: submissionError?.constraint,
+          detail: submissionError?.detail,
+        });
+        throw new Error(`Failed to create submission: ${submissionError?.message || "Unknown error"}`);
+      }
 
       // Create responses
       let totalScore = 0;
@@ -255,15 +268,26 @@ export async function registerRoutes(app: Express): Promise<void> {
           }
         }
         
-        const blockResponse = await storage.createBlockResponse({
+        let blockResponse;
+        try {
+          blockResponse = await storage.createBlockResponse({
           submissionId: submission.id,
           blockId: response.blockId,
-          responseData,
+            responseData,
           score: response.score || null,
           maxScore: block.config?.points || null,
         });
-        
         console.log("[Routes] Block response created:", blockResponse.id);
+        } catch (blockResponseError: any) {
+          console.error(`[Routes] Error creating block response for block ${response.blockId}:`, blockResponseError);
+          console.error("[Routes] Block response error details:", {
+            message: blockResponseError?.message,
+            code: blockResponseError?.code,
+            constraint: blockResponseError?.constraint,
+            detail: blockResponseError?.detail,
+          });
+          throw new Error(`Failed to create block response for block ${response.blockId}: ${blockResponseError?.message || "Unknown error"}`);
+        }
         
         if (blockResponse.score !== null) totalScore += blockResponse.score;
         if (blockResponse.maxScore !== null) maxScore += blockResponse.maxScore;
@@ -278,6 +302,151 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
 
       console.log("[Routes] Submission completed successfully:", submission.id);
+
+      // Automatic AI Grading (if enabled)
+      if (assessment.settings?.enableAutomaticAIGrading) {
+        try {
+          const blockResponses = await storage.getBlockResponses(submission.id);
+          const allBlocks = await storage.getBlocks(assessment.id);
+          let aiGradedTotalScore = totalScore;
+          let aiGradedMaxScore = maxScore;
+          
+          for (const blockResponse of blockResponses) {
+            const block = await storage.getBlock(blockResponse.blockId);
+            if (block && block.config?.aiReviewProvider) {
+              // Only review blocks with AI configured
+              const blockMaxScore = block.config?.points || 1;
+              try {
+                const reviewResult = await reviewBlockResponse(assessment.clientId, {
+                  block,
+                  blockResponse,
+                  maxScore: blockMaxScore,
+                });
+                
+                // Update score (subtract old score, add new score)
+                if (blockResponse.score !== null) {
+                  aiGradedTotalScore -= blockResponse.score;
+                }
+                aiGradedTotalScore += reviewResult.score;
+                
+                await storage.updateBlockResponse(blockResponse.id, {
+                  aiReviewStatus: reviewResult.status,
+                  aiReviewFeedback: reviewResult.feedback,
+                  aiReviewScore: reviewResult.score,
+                  score: reviewResult.score,
+                  aiReviewOverridden: false,
+                });
+                
+                console.log(`[Routes] AI review completed for block ${block.id}: ${reviewResult.status}`);
+              } catch (reviewError) {
+                // Don't fail submission if AI review fails for one block
+                console.error(`[Routes] AI review failed for block ${block.id}:`, reviewError);
+              }
+            }
+          }
+          
+          // Update submission with AI-graded scores
+          if (aiGradedTotalScore !== totalScore) {
+            await storage.updateAssessmentSubmission(submission.id, {
+              totalScore: aiGradedTotalScore,
+              maxScore: aiGradedMaxScore,
+            });
+          }
+        } catch (aiGradingError) {
+          // Don't fail submission if AI grading fails
+          console.error("[Routes] Error in automatic AI grading:", aiGradingError);
+        }
+      }
+
+      // Determine if submission should be marked as "reviewed" or "to_review"
+      // A submission is "reviewed" if all blocks with points have been scored
+      // (either through auto-grading, AI grading, or manual review)
+      // Fetch fresh responses after AI grading to ensure we have the latest scores
+      const allResponses = await storage.getBlockResponses(submission.id);
+      const allBlocks = await storage.getBlocks(assessment.id);
+      let allBlocksGraded = true;
+      const blocksNeedingReview: string[] = [];
+      
+      console.log("[Routes] Checking if all blocks are graded:", {
+        totalBlocks: allBlocks.length,
+        totalResponses: allResponses.length,
+        aiGradingEnabled: assessment.settings?.enableAutomaticAIGrading
+      });
+      
+      for (const block of allBlocks) {
+        // Only check blocks that have points assigned
+        if (block.config?.points && block.config.points > 0) {
+          const response = allResponses.find(r => r.blockId === block.id);
+          const hasScore = response && response.score !== null;
+          const hasAIReview = !!block.config?.aiReviewProvider;
+          const isAutoGraded = block.type === "multiple_choice" || block.type === "multi_select";
+          
+          console.log(`[Routes] Block ${block.id} (${block.type}):`, {
+            hasPoints: block.config.points,
+            hasResponse: !!response,
+            hasScore,
+            hasAIReview,
+            isAutoGraded,
+            score: response?.score,
+            aiReviewStatus: response?.aiReviewStatus
+          });
+          
+          // A block is graded if:
+          // 1. It has a response with a non-null score, OR
+          // 2. It's auto-graded (multiple choice/multi-select) and has a response, OR
+          // 3. It has AI review configured and has been AI-graded (has aiReviewStatus)
+          if (!response) {
+            // No response at all - might be optional or not answered
+            // If it's required and has points, it should have a response
+            if (block.required) {
+              allBlocksGraded = false;
+              blocksNeedingReview.push(block.id);
+              console.log(`[Routes] Block ${block.id} is required but has no response`);
+            }
+          } else if (response.score === null) {
+            // Has response but no score
+            // Check if it should have been auto-graded or AI-graded
+            if (isAutoGraded) {
+              // Auto-graded blocks should have scores - this is an issue
+              allBlocksGraded = false;
+              blocksNeedingReview.push(block.id);
+              console.log(`[Routes] Block ${block.id} is auto-graded but has no score`);
+            } else if (hasAIReview && assessment.settings?.enableAutomaticAIGrading) {
+              // AI-graded blocks should have scores after AI grading
+              // Check if AI grading actually ran (has aiReviewStatus)
+              if (!response.aiReviewStatus) {
+                allBlocksGraded = false;
+                blocksNeedingReview.push(block.id);
+                console.log(`[Routes] Block ${block.id} has AI review configured but was not AI-graded`);
+              } else {
+                // AI grading ran but score is still null - this shouldn't happen, but mark as needing review
+                allBlocksGraded = false;
+                blocksNeedingReview.push(block.id);
+                console.log(`[Routes] Block ${block.id} was AI-graded but score is null`);
+              }
+            } else {
+              // Not auto-graded and no AI review - needs manual review
+              allBlocksGraded = false;
+              blocksNeedingReview.push(block.id);
+              console.log(`[Routes] Block ${block.id} needs manual review`);
+            }
+          }
+          // If we get here, the block has a score, so it's graded
+        }
+      }
+      
+      // Update status based on whether all blocks are graded
+      if (allBlocksGraded) {
+        await storage.updateAssessmentSubmission(submission.id, {
+          status: "reviewed",
+        });
+        console.log("[Routes] Submission marked as reviewed (all blocks graded)");
+      } else {
+        // Keep as "to_review" - will be updated when manual review is completed
+        console.log("[Routes] Submission marked as to_review (needs manual review)", {
+          blocksNeedingReview
+        });
+      }
 
       // Trigger webhooks for all active API keys with webhook URLs
       try {
@@ -303,11 +472,22 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.error("[Routes] Error details:", {
         message: error?.message,
         stack: error?.stack,
-        name: error?.name
+        name: error?.name,
+        code: error?.code,
       });
+      
+      const errorDetails = process.env.NODE_ENV === "development" 
+        ? {
+            message: error?.message,
+            name: error?.name,
+            code: error?.code,
+            stack: error?.stack,
+          }
+        : { message: error?.message };
+      
       res.status(500).json({ 
         error: "Failed to submit assessment",
-        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+        details: errorDetails
       });
     }
   });
@@ -906,23 +1086,85 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.get("/submissions/:id", async (req: any, res) => {
     try {
       const submissionId = req.params.id;
-      const clientId = req.user.clientId;
+      const clientId = req.user?.clientId;
+      
+      console.log("[Routes] Fetching submission:", { 
+        submissionId, 
+        clientId, 
+        hasUser: !!req.user,
+        user: req.user,
+        nodeEnv: process.env.NODE_ENV
+      });
+      
+      if (!clientId) {
+        console.error("[Routes] No clientId found in request", { user: req.user });
+        return res.status(401).json({ error: "Unauthorized - no client ID" });
+      }
+      
       const submission = await storage.getSubmission(submissionId, clientId);
       if (!submission) {
+        console.log("[Routes] Submission not found:", { submissionId, clientId });
+        // Try without clientId check in development to see if it's a clientId mismatch
+        if (process.env.NODE_ENV === "development") {
+          console.log("[Routes] Development mode: trying to fetch without clientId filter");
+          // This won't work with current storage method, but let's log what we have
+        }
         return res.status(404).json({ error: "Submission not found" });
       }
-      const responses = await storage.getBlockResponses(submissionId);
+      
+      console.log("[Routes] Submission found, fetching responses");
+      let responses: any[] = [];
+      try {
+        responses = await storage.getBlockResponses(submissionId);
+        console.log("[Routes] Fetched", responses.length, "block responses");
+      } catch (responseError: any) {
+        console.error("[Routes] Error fetching block responses:", responseError);
+        // Continue without responses rather than failing completely
+        responses = [];
+      }
       
       // Debug: Log integrity violations
       console.log("[Routes] Submission integrityViolations:", submission.integrityViolations);
       console.log("[Routes] Submission integrityViolations type:", typeof submission.integrityViolations);
       
-      res.json({ ...submission, responses });
+      // Safely serialize the response, handling any JSON fields
+      try {
+        const responseData = {
+          ...submission,
+          responses,
+        };
+        res.json(responseData);
+      } catch (jsonError: any) {
+        console.error("[Routes] Error serializing response:", jsonError);
+        // Try to return a minimal response
+        res.json({
+          id: submission.id,
+          assessmentId: submission.assessmentId,
+          email: submission.email,
+          name: submission.name,
+          status: submission.status,
+          responses: [],
+          error: "Error serializing submission data",
+        });
+      }
     } catch (error: any) {
       console.error("[Routes] Error fetching submission:", error);
+      console.error("[Routes] Error stack:", error?.stack);
+      console.error("[Routes] Error name:", error?.name);
+      console.error("[Routes] Error code:", error?.code);
+      
+      const errorDetails = process.env.NODE_ENV === "development" 
+        ? {
+            message: error?.message,
+            name: error?.name,
+            code: error?.code,
+            stack: error?.stack,
+          }
+        : { message: error?.message };
+      
       res.status(500).json({ 
         error: "Failed to fetch submission",
-        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+        details: errorDetails
       });
     }
   });
@@ -951,11 +1193,12 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/block-responses/:id", async (req: any, res) => {
     try {
       const responseId = req.params.id;
-      const { score, reviewerFeedback } = req.body;
+      const { score, reviewerFeedback, aiReviewOverridden } = req.body;
       
       const response = await storage.updateBlockResponse(responseId, {
         score,
         reviewerFeedback,
+        aiReviewOverridden: aiReviewOverridden !== undefined ? aiReviewOverridden : undefined,
       });
       res.json(response);
     } catch (error: any) {
@@ -970,41 +1213,136 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.delete("/submissions/:id", async (req: any, res) => {
     try {
       const submissionId = req.params.id;
-      const clientId = req.user.clientId;
+      const clientId = req.user?.clientId;
+      
+      console.log("[Routes] Deleting submission:", { submissionId, clientId, hasUser: !!req.user });
+      
+      if (!clientId) {
+        console.error("[Routes] No clientId found in request", { user: req.user });
+        return res.status(401).json({ error: "Unauthorized - no client ID" });
+      }
       
       // Get all block responses to delete associated files from storage
-      const blockResponses = await storage.getBlockResponses(submissionId);
-      const storageService = getStorageService();
+      let blockResponses: any[] = [];
+      try {
+        blockResponses = await storage.getBlockResponses(submissionId);
+        console.log(`[Routes] Found ${blockResponses.length} block responses to clean up`);
+      } catch (responseError: any) {
+        console.error("[Routes] Error fetching block responses for cleanup:", responseError);
+        // Continue with deletion even if we can't fetch responses
+      }
       
       // Delete files from storage if using GCS
-      for (const blockResponse of blockResponses) {
-        const responseData = blockResponse.responseData as any;
-        if (responseData?.mediaGcsKey && responseData?.mediaStorageProvider === "gcs") {
-          try {
-            await storageService.deleteFile(responseData.mediaGcsKey);
-            console.log(`[Routes] Deleted GCS file: ${responseData.mediaGcsKey}`);
-          } catch (deleteError) {
-            console.error(`[Routes] Failed to delete GCS file ${responseData.mediaGcsKey}:`, deleteError);
-            // Continue even if file deletion fails
+      try {
+        const storageService = getStorageService();
+        for (const blockResponse of blockResponses) {
+          const responseData = blockResponse.responseData as any;
+          if (responseData?.mediaGcsKey && responseData?.mediaStorageProvider === "gcs") {
+            try {
+              await storageService.deleteFile(responseData.mediaGcsKey);
+              console.log(`[Routes] Deleted GCS file: ${responseData.mediaGcsKey}`);
+            } catch (deleteError) {
+              console.error(`[Routes] Failed to delete GCS file ${responseData.mediaGcsKey}:`, deleteError);
+              // Continue even if file deletion fails
+            }
+          }
+          if (responseData?.fileGcsKey && responseData?.fileStorageProvider === "gcs") {
+            try {
+              await storageService.deleteFile(responseData.fileGcsKey);
+              console.log(`[Routes] Deleted GCS file: ${responseData.fileGcsKey}`);
+            } catch (deleteError) {
+              console.error(`[Routes] Failed to delete GCS file ${responseData.fileGcsKey}:`, deleteError);
+              // Continue even if file deletion fails
+            }
           }
         }
-        if (responseData?.fileGcsKey && responseData?.fileStorageProvider === "gcs") {
-          try {
-            await storageService.deleteFile(responseData.fileGcsKey);
-            console.log(`[Routes] Deleted GCS file: ${responseData.fileGcsKey}`);
-          } catch (deleteError) {
-            console.error(`[Routes] Failed to delete GCS file ${responseData.fileGcsKey}:`, deleteError);
-            // Continue even if file deletion fails
-          }
-        }
+      } catch (storageError: any) {
+        console.error("[Routes] Error accessing storage service:", storageError);
+        // Continue with database deletion even if storage cleanup fails
       }
       
       await storage.deleteAssessmentSubmission(submissionId, clientId);
+      console.log("[Routes] Successfully deleted submission:", submissionId);
       res.json({ success: true });
     } catch (error: any) {
       console.error("[Routes] Error deleting submission:", error);
+      console.error("[Routes] Error stack:", error?.stack);
+      console.error("[Routes] Error name:", error?.name);
+      console.error("[Routes] Error code:", error?.code);
+      
+      const errorDetails = process.env.NODE_ENV === "development" 
+        ? {
+            message: error?.message,
+            name: error?.name,
+            code: error?.code,
+            stack: error?.stack,
+          }
+        : { message: error?.message };
+      
       res.status(500).json({ 
         error: "Failed to delete submission",
+        details: errorDetails
+      });
+    }
+  });
+
+  // AI Review endpoint
+  adminRouter.post("/submissions/:submissionId/blocks/:blockId/review", async (req: any, res) => {
+    try {
+      const { submissionId, blockId } = req.params;
+      const clientId = req.user.clientId;
+      
+      // Get submission and verify ownership
+      const submission = await storage.getAssessmentSubmission(submissionId, clientId);
+      if (!submission) {
+        return res.status(404).json({ error: "Submission not found" });
+      }
+      
+      // Get block response
+      const blockResponses = await storage.getBlockResponses(submissionId);
+      const blockResponse = blockResponses.find(br => br.blockId === blockId);
+      if (!blockResponse) {
+        return res.status(404).json({ error: "Block response not found" });
+      }
+      
+      // Get block
+      const block = await storage.getBlock(blockId);
+      if (!block) {
+        return res.status(404).json({ error: "Block not found" });
+      }
+      
+      // Check if block has AI review configured
+      if (!block.config?.aiReviewProvider) {
+        return res.status(400).json({ error: "AI review not configured for this block" });
+      }
+      
+      // Get max score from block config
+      const maxScore = block.config?.points || 1;
+      
+      // Call AI review service
+      const reviewResult = await reviewBlockResponse(clientId, {
+        block,
+        blockResponse,
+        maxScore,
+      });
+      
+      // Update block response with AI review results
+      await storage.updateBlockResponse(blockResponse.id, {
+        aiReviewStatus: reviewResult.status,
+        aiReviewFeedback: reviewResult.feedback,
+        aiReviewScore: reviewResult.score,
+        score: reviewResult.score, // Set initial score (can be overridden manually)
+        aiReviewOverridden: false,
+      });
+      
+      res.json({
+        success: true,
+        review: reviewResult,
+      });
+    } catch (error: any) {
+      console.error("[Routes] Error reviewing block with AI:", error);
+      res.status(500).json({ 
+        error: "Failed to review block with AI",
         details: process.env.NODE_ENV === "development" ? error?.message : undefined
       });
     }
@@ -1182,6 +1520,21 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.error("[Routes] Error updating platform settings:", error);
       res.status(500).json({ 
         error: "Failed to update platform settings",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
+  // Get available LLM models
+  adminRouter.get("/llm-models", async (req: any, res) => {
+    try {
+      const clientId = req.user.clientId;
+      const models = await getAvailableLLMModels(clientId);
+      res.json(models);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching LLM models:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch LLM models",
         details: process.env.NODE_ENV === "development" ? error?.message : undefined
       });
     }

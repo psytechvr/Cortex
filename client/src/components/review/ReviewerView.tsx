@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, Save, ChevronDown, ChevronRight, CheckCircle, XCircle } from "lucide-react";
+import { X, Save, ChevronDown, ChevronRight, CheckCircle, XCircle, Sparkles, RefreshCw } from "lucide-react";
 import { AssessmentSubmission, BlockResponse, Block } from "@shared/schema";
 // @ts-ignore - katex types
 import * as katex from "katex";
@@ -62,6 +62,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const [aiReviewing, setAiReviewing] = useState<Record<string, boolean>>({});
   const queryClient = useQueryClient();
   
   const toggleSection = (blockId: string) => {
@@ -69,7 +70,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
   };
 
   // Fetch submission with responses
-  const { data: submissionData, isLoading } = useQuery<AssessmentSubmission & { responses: BlockResponse[] }>({
+  const { data: submissionData, isLoading, error: submissionError } = useQuery<AssessmentSubmission & { responses: BlockResponse[] }>({
     queryKey: ["submission", submission.id],
     queryFn: async () => {
       const token = localStorage.getItem("token");
@@ -79,10 +80,47 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
-      const res = await fetch(`/api/admin/submissions/${submission.id}`, { headers });
-      if (!res.ok) throw new Error("Failed to fetch submission");
-      return res.json();
+      
+      try {
+        const res = await fetch(`/api/admin/submissions/${submission.id}`, { headers });
+        
+        if (!res.ok) {
+          let errorMessage = "Failed to fetch submission";
+          try {
+            const errorData = await res.json();
+            errorMessage = errorData.error || errorData.details || errorMessage;
+            console.error("[ReviewerView] Submission fetch error:", errorData);
+            
+            // If it's an auth error, provide a more helpful message
+            if (res.status === 401 || res.status === 403) {
+              errorMessage = "Authentication required. Please log in to view submissions.";
+            }
+          } catch (parseError) {
+            console.error("[ReviewerView] Failed to parse error response:", parseError);
+            errorMessage = `HTTP ${res.status}: ${res.statusText}`;
+            if (res.status === 401 || res.status === 403) {
+              errorMessage = "Authentication required. Please log in to view submissions.";
+            }
+          }
+          throw new Error(errorMessage);
+        }
+        
+        const data = await res.json();
+        console.log("[ReviewerView] Submission data fetched:", { 
+          id: data.id, 
+          hasResponses: !!data.responses,
+          responseCount: data.responses?.length || 0,
+          responses: data.responses,
+          fullData: data
+        });
+        return data;
+      } catch (fetchError: any) {
+        console.error("[ReviewerView] Fetch error:", fetchError);
+        throw fetchError;
+      }
     },
+    retry: 1,
+    retryDelay: 1000,
   });
 
   // Fetch blocks to get question details
@@ -102,13 +140,32 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
     },
   });
 
+  // Use submissionData if available, otherwise fall back to the submission prop
+  const displaySubmission = submissionData || submission;
+  const displayResponses = (displaySubmission as any)?.responses || [];
+  
+  // Debug logging
+  useEffect(() => {
+    console.log("[ReviewerView] Display submission:", {
+      hasSubmission: !!displaySubmission,
+      submissionId: displaySubmission?.id,
+      hasResponses: !!(displaySubmission as any)?.responses,
+      responseCount: displayResponses.length,
+      responses: displayResponses,
+      blocksCount: blocks.length
+    });
+  }, [displaySubmission, displayResponses, blocks.length]);
+
   // Initialize scores and feedback from existing responses
   useEffect(() => {
-    if (submissionData?.responses) {
+    if (displayResponses.length > 0) {
       const initialScores: Record<string, number> = {};
       const initialFeedback: Record<string, string> = {};
-      submissionData.responses.forEach((response) => {
-        if (response.score !== null) {
+      displayResponses.forEach((response: BlockResponse) => {
+        // Use AI review score if available and not overridden, otherwise use manual score
+        if (response.aiReviewScore !== null && !response.aiReviewOverridden) {
+          initialScores[response.blockId] = response.aiReviewScore;
+        } else if (response.score !== null) {
           initialScores[response.blockId] = response.score;
         }
         if (response.reviewerFeedback) {
@@ -118,7 +175,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
       setScores(initialScores);
       setFeedback(initialFeedback);
     }
-  }, [submissionData]);
+  }, [displayResponses]);
 
   // Update submission mutation
   const updateSubmission = useMutation({
@@ -147,12 +204,21 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
 
       // Update each block response
       for (const [blockId, score] of Object.entries(scores)) {
-        await fetch(`/api/admin/block-responses/${submissionData?.responses.find(r => r.blockId === blockId)?.id}`, {
+        const blockResponse = displayResponses.find((r: BlockResponse) => r.blockId === blockId);
+        if (!blockResponse) continue;
+        
+        const block = blocks.find(b => b.id === blockId);
+        const isOverridden = block?.config?.aiReviewProvider && 
+                            blockResponse.aiReviewScore !== null && 
+                            score !== blockResponse.aiReviewScore;
+        
+        await fetch(`/api/admin/block-responses/${blockResponse.id}`, {
           method: "PUT",
           headers,
           body: JSON.stringify({
             score,
             reviewerFeedback: feedback[blockId] || null,
+            aiReviewOverridden: isOverridden || false,
           }),
         });
       }
@@ -166,18 +232,67 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
     },
   });
 
+  // AI Review mutation
+  const runAIReview = useMutation({
+    mutationFn: async (blockId: string) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/submissions/${submission.id}/blocks/${blockId}/review`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({ error: "Failed to run AI review" }));
+        throw new Error(error.error || "Failed to run AI review");
+      }
+      return res.json();
+    },
+    onSuccess: (_, blockId) => {
+      queryClient.invalidateQueries({ queryKey: ["submission", submission.id] });
+      queryClient.invalidateQueries({ queryKey: ["submissions", assessmentId] });
+      setAiReviewing(prev => ({ ...prev, [blockId]: false }));
+    },
+    onError: (error, blockId) => {
+      setAiReviewing(prev => ({ ...prev, [blockId]: false }));
+      alert(`Failed to run AI review: ${error instanceof Error ? error.message : "Unknown error"}`);
+    },
+  });
+
+  const handleRunAIReview = (blockId: string) => {
+    setAiReviewing(prev => ({ ...prev, [blockId]: true }));
+    runAIReview.mutate(blockId);
+  };
+
   if (isLoading) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
         <div className="bg-white rounded-lg p-6">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-sm text-gray-600">Loading submission data...</p>
         </div>
       </div>
     );
   }
 
-  if (!submissionData) {
-    return null;
+  if (submissionError) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg p-6 max-w-md">
+          <h3 className="text-lg font-semibold text-red-600 mb-2">Error Loading Submission</h3>
+          <p className="text-sm text-gray-600 mb-4">
+            {submissionError instanceof Error ? submissionError.message : "Failed to load submission data"}
+          </p>
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const getBlock = (blockId: string) => blocks.find(b => b.id === blockId);
@@ -186,7 +301,22 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
 
   const renderResponse = (response: BlockResponse) => {
     const block = getBlock(response.blockId);
-    if (!block) return null;
+    if (!block) {
+      console.warn("[ReviewerView] Block not found for response:", {
+        blockId: response.blockId,
+        responseId: response.id,
+        availableBlocks: blocks.map(b => ({ id: b.id, title: b.title })),
+        responseData: response.responseData
+      });
+      return (
+        <div key={response.id} className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+          <p className="text-sm text-yellow-800">
+            <strong>Warning:</strong> Block not found for response (Block ID: {response.blockId})
+          </p>
+          <p className="text-xs text-yellow-600 mt-2">Response Data: {JSON.stringify(response.responseData, null, 2)}</p>
+        </div>
+      );
+    }
 
     const responseData = response.responseData as any;
     const isExpandedState = isExpanded(response.blockId);
@@ -207,8 +337,8 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
         const selectedIds = responseData.selectedOptionIds || [];
         const correctIds = correctOptions.map((opt: any) => opt.value);
         const isCorrect = correctIds.length === selectedIds.length && 
-          correctIds.every(id => selectedIds.includes(id)) &&
-          selectedIds.every(id => correctIds.includes(id));
+          correctIds.every((id: string) => selectedIds.includes(id)) &&
+          selectedIds.every((id: string) => correctIds.includes(id));
         return {
           isCorrect,
           correctAnswers: correctOptions,
@@ -308,8 +438,8 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-gray-700">Selected Answers:</p>
                   <div className="space-y-2">
-                    {correctness?.selectedAnswers.map((opt: any) => {
-                      const isCorrect = correctness.correctAnswers.some((c: any) => c.value === opt.value);
+                    {correctness?.selectedAnswers?.map((opt: any) => {
+                      const isCorrect = correctness?.correctAnswers?.some((c: any) => c.value === opt.value) || false;
                       return (
                         <div
                           key={opt.value}
@@ -329,7 +459,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                       );
                     })}
                   </div>
-                  {correctness && correctness.correctAnswers.length > 0 && (
+                  {correctness && correctness.correctAnswers && correctness.correctAnswers.length > 0 && (
                     <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <p className="text-xs text-gray-600 mb-2">All Correct Answers:</p>
                       <div className="space-y-1">
@@ -455,12 +585,83 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
               )}
             </div>
 
+            {/* AI Review Section */}
+            {block.config?.aiReviewProvider && (
+              <div className="space-y-3 border-t pt-4 bg-blue-50 p-4 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-blue-600" />
+                    <label className="block text-sm font-medium text-gray-700">
+                      AI Review
+                    </label>
+                  </div>
+                  <button
+                    onClick={() => handleRunAIReview(response.blockId)}
+                    disabled={aiReviewing[response.blockId]}
+                    className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-blue-600 bg-white border border-blue-300 rounded hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${aiReviewing[response.blockId] ? "animate-spin" : ""}`} />
+                    {response.aiReviewStatus ? "Re-run AI Review" : "Run AI Review"}
+                  </button>
+                </div>
+                
+                {response.aiReviewStatus ? (
+                  <>
+                    {/* AI Review Status */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-gray-600">Status:</span>
+                      <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded ${
+                        response.aiReviewStatus === "correct"
+                          ? "bg-green-100 text-green-800"
+                          : response.aiReviewStatus === "partially_correct"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-red-100 text-red-800"
+                      }`}>
+                        {response.aiReviewStatus === "correct" ? "Correct" :
+                         response.aiReviewStatus === "partially_correct" ? "Partially Correct" :
+                         "Incorrect"}
+                      </span>
+                      {response.aiReviewScore !== null && (
+                        <span className="text-xs text-gray-600">
+                          (Suggested Score: {response.aiReviewScore} / {block.config.points || 0})
+                        </span>
+                      )}
+                    </div>
+                    
+                    {/* AI Review Feedback */}
+                    {response.aiReviewFeedback && (
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">
+                          AI Feedback
+                        </label>
+                        <textarea
+                          value={response.aiReviewFeedback}
+                          readOnly
+                          rows={3}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-sm text-gray-700"
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-gray-600">AI review not yet run. Click "Run AI Review" to grade this response.</p>
+                )}
+              </div>
+            )}
+
             {/* Scoring */}
             {block.config?.points && (
               <div className="space-y-2 border-t pt-4">
-                <label className="block text-sm font-medium text-gray-700">
-                  Score (out of {block.config.points})
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Score (out of {block.config.points})
+                  </label>
+                  {block.config?.aiReviewProvider && response.aiReviewStatus && (
+                    <span className="text-xs text-gray-500">
+                      {response.aiReviewOverridden ? "Manually overridden" : "AI graded"}
+                    </span>
+                  )}
+                </div>
                 <input
                   type="number"
                   min={0}
@@ -505,10 +706,10 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Review Submission</h2>
               <p className="text-sm text-gray-600 mt-1">
-                {(submission as any).firstName && (submission as any).lastName 
-                  ? `${(submission as any).firstName} ${(submission as any).lastName}`
-                  : submission.name || "Anonymous"
-                } {submission.email && `• ${submission.email}`}
+                {(displaySubmission as any).firstName && (displaySubmission as any).lastName 
+                  ? `${(displaySubmission as any).firstName} ${(displaySubmission as any).lastName}`
+                  : displaySubmission.name || "Anonymous"
+                } {displaySubmission.email && `• ${displaySubmission.email}`}
               </p>
             </div>
             <button
@@ -567,16 +768,16 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
           {/* Responses */}
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Responses</h3>
-            {submissionData.responses.length === 0 ? (
+            {displayResponses.length === 0 ? (
               <p className="text-gray-500">No responses yet</p>
             ) : (
-              submissionData.responses.map(renderResponse)
+              displayResponses.map(renderResponse)
             )}
           </div>
 
           {/* Integrity Violations */}
           {(() => {
-            const violations = submissionData.integrityViolations;
+            const violations = displaySubmission.integrityViolations;
             const hasCopyAttempts = violations && (violations.copyAttempts ?? 0) > 0;
             const hasPasteAttempts = violations && violations.pasteAttempts && Array.isArray(violations.pasteAttempts) && violations.pasteAttempts.length > 0;
             const hasProctoringViolations = violations && violations.proctoring && (
@@ -592,7 +793,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
             console.log('[ReviewerView] Integrity violations data:', violations);
             console.log('[ReviewerView] Has violations:', hasViolations);
             console.log('[ReviewerView] Has violations data:', hasViolationsData);
-            console.log('[ReviewerView] Full submission data:', submissionData);
+            console.log('[ReviewerView] Full submission data:', displaySubmission);
             
             // Always show the section
             return (
@@ -621,7 +822,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                   )}
 
                   {/* Paste Attempts */}
-                  {hasPasteAttempts && violations && (
+                  {hasPasteAttempts && violations && violations.pasteAttempts && (
                     <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <XCircle className="w-5 h-5 text-red-600" />
@@ -817,7 +1018,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
           })()}
 
           {/* System Information */}
-          {submissionData.systemInfo && (
+          {displaySubmission.systemInfo && (
             <div className="mt-6">
               <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-5">
                 <div className="flex items-center gap-2 mb-4">
@@ -827,55 +1028,55 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                   <h3 className="text-lg font-semibold text-gray-900">System Information</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {submissionData.systemInfo.browser && (
+                  {displaySubmission.systemInfo.browser && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Browser</p>
                       <p className="text-sm font-medium text-gray-900">
-                        {submissionData.systemInfo.browser}
-                        {submissionData.systemInfo.browserVersion && ` ${submissionData.systemInfo.browserVersion}`}
+                        {displaySubmission.systemInfo.browser}
+                        {displaySubmission.systemInfo.browserVersion && ` ${displaySubmission.systemInfo.browserVersion}`}
                       </p>
                     </div>
                   )}
-                  {submissionData.systemInfo.os && (
+                  {displaySubmission.systemInfo.os && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Operating System</p>
-                      <p className="text-sm font-medium text-gray-900">{submissionData.systemInfo.os}</p>
+                      <p className="text-sm font-medium text-gray-900">{displaySubmission.systemInfo.os}</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.device && (
+                  {displaySubmission.systemInfo.device && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Device Type</p>
-                      <p className="text-sm font-medium text-gray-900 capitalize">{submissionData.systemInfo.device}</p>
+                      <p className="text-sm font-medium text-gray-900 capitalize">{displaySubmission.systemInfo.device}</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.vendor && (
+                  {displaySubmission.systemInfo.vendor && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Vendor</p>
-                      <p className="text-sm font-medium text-gray-900">{submissionData.systemInfo.vendor}</p>
+                      <p className="text-sm font-medium text-gray-900">{displaySubmission.systemInfo.vendor}</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.model && (
+                  {displaySubmission.systemInfo.model && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Model</p>
-                      <p className="text-sm font-medium text-gray-900">{submissionData.systemInfo.model}</p>
+                      <p className="text-sm font-medium text-gray-900">{displaySubmission.systemInfo.model}</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.memory && (
+                  {displaySubmission.systemInfo.memory && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Memory (RAM)</p>
-                      <p className="text-sm font-medium text-gray-900">{submissionData.systemInfo.memory} GB</p>
+                      <p className="text-sm font-medium text-gray-900">{displaySubmission.systemInfo.memory} GB</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.screenResolution && (
+                  {displaySubmission.systemInfo.screenResolution && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">Screen Resolution</p>
-                      <p className="text-sm font-medium text-gray-900">{submissionData.systemInfo.screenResolution}</p>
+                      <p className="text-sm font-medium text-gray-900">{displaySubmission.systemInfo.screenResolution}</p>
                     </div>
                   )}
-                  {submissionData.systemInfo.ipAddress && (
+                  {displaySubmission.systemInfo.ipAddress && (
                     <div className="bg-white rounded-lg p-3 border border-blue-100">
                       <p className="text-xs text-gray-500 mb-1">IP Address</p>
-                      <p className="text-sm font-medium text-gray-900 font-mono">{submissionData.systemInfo.ipAddress}</p>
+                      <p className="text-sm font-medium text-gray-900 font-mono">{displaySubmission.systemInfo.ipAddress}</p>
                     </div>
                   )}
                 </div>
