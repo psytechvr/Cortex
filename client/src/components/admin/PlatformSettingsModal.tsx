@@ -25,10 +25,12 @@ interface LLMConfig {
 
 export default function PlatformSettingsModal({ onClose }: PlatformSettingsModalProps) {
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
-    openai: { apiKey: "", enabled: false, model: "gpt-4" },
-    googleGemini: { apiKey: "", enabled: false, model: "gemini-pro" },
-    openRouter: { apiKey: "", enabled: false, defaultModel: "openai/gpt-4" },
+    openai: { apiKey: "", enabled: false },
+    googleGemini: { apiKey: "", enabled: false },
+    openRouter: { apiKey: "", enabled: false },
+    visionModel: "",
   });
+  const [availableVisionModels, setAvailableVisionModels] = useState<Array<{ id: string; name: string; provider: string }>>([]);
   const [showKeys, setShowKeys] = useState({
     openai: false,
     googleGemini: false,
@@ -53,6 +55,27 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     },
   });
 
+  // Fetch available vision models
+  const { data: visionModels } = useQuery({
+    queryKey: ["vision-models"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/llm-models", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      // Filter for vision-capable models (Gemini models that support vision)
+      const visionModels: Array<{ id: string; name: string; provider: string }> = [];
+      if (data.googleGemini) {
+        visionModels.push(...data.googleGemini.map((m: any) => ({ ...m, provider: "googleGemini" })));
+      }
+      return visionModels;
+    },
+  });
+
   // Update settings when loaded
   useEffect(() => {
     if (settings?.llmConfig) {
@@ -60,21 +83,25 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
         openai: {
           apiKey: "", // Don't show existing keys for security
           enabled: settings.llmConfig.openai?.enabled || false,
-          model: (settings.llmConfig.openai?.model || "gpt-4") as string,
         },
         googleGemini: {
           apiKey: "",
           enabled: settings.llmConfig.googleGemini?.enabled || false,
-          model: (settings.llmConfig.googleGemini?.model || "gemini-pro") as string,
         },
         openRouter: {
           apiKey: "",
           enabled: settings.llmConfig.openRouter?.enabled || false,
-          defaultModel: (settings.llmConfig.openRouter?.defaultModel || "openai/gpt-4") as string,
         },
+        visionModel: settings.llmConfig.visionModel || "",
       });
     }
   }, [settings]);
+
+  useEffect(() => {
+    if (visionModels) {
+      setAvailableVisionModels(visionModels);
+    }
+  }, [visionModels]);
 
   const updateSettings = useMutation({
     mutationFn: async (config: LLMConfig) => {
@@ -124,6 +151,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
         ...llmConfig.openRouter,
         apiKey: llmConfig.openRouter.apiKey || undefined,
       },
+      visionModel: llmConfig.visionModel || undefined,
     };
     updateSettings.mutate(configToSave);
   };
@@ -339,6 +367,42 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
             </div>
           </div>
         )}
+
+        {/* Vision Model for Identity Verification */}
+        <div className="border-t border-gray-200 pt-6 mt-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Vision Model for Identity Verification</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Vision Model
+              </label>
+              <select
+                value={llmConfig.visionModel || ""}
+                onChange={(e) =>
+                  setLlmConfig({
+                    ...llmConfig,
+                    visionModel: e.target.value,
+                  })
+                }
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                disabled={availableVisionModels.length === 0}
+              >
+                <option value="">Select a vision model...</option>
+                {availableVisionModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name} ({model.provider})
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Used for comparing screenshots (countdown vs 2-minute) and extracting names from Photo IDs during liveness verification.
+                {availableVisionModels.length === 0 && (
+                  <span className="text-yellow-600"> Configure Google Gemini API key above to see available vision models.</span>
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
 
         <div className="flex gap-3 justify-end mt-6">
           <button
