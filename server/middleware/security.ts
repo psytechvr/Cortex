@@ -10,8 +10,9 @@ export function configureHelmet() {
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
         imgSrc: ["'self'", "data:", "https:"],
-        connectSrc: ["'self'", "ws:", "wss:", "http://localhost:*"],
+        connectSrc: ["'self'", "ws:", "wss:", "http://localhost:*", "https://accounts.google.com"],
         fontSrc: ["'self'", "data:"],
+        formAction: ["'self'", "https://accounts.google.com"], // Allow OAuth redirects
       },
     },
     // Disable CSP in development for Vite HMR

@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield, LogOut } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
@@ -39,6 +40,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [showUserManagement, setShowUserManagement] = useState(false);
 
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   
   // Get current user and permissions
   const { data: currentUser } = useCurrentUser();
@@ -759,6 +761,39 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
             >
               <Settings className="w-5 h-5 text-gray-600" />
               <span>Platform Settings</span>
+            </button>
+            <button
+              onClick={async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                console.log("[ProjectManager] Logout button clicked");
+                
+                try {
+                  // Try to call logout endpoint (non-blocking)
+                  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {
+                    // Ignore errors, we'll logout locally anyway
+                  });
+                } catch (error) {
+                  console.error("[ProjectManager] Logout API error:", error);
+                }
+                
+                // Clear token
+                localStorage.removeItem("token");
+                console.log("[ProjectManager] Token cleared from localStorage");
+                
+                // Invalidate all queries to clear cached user data
+                queryClient.clear();
+                console.log("[ProjectManager] Query cache cleared");
+                
+                // Redirect to login
+                setLocation("/login");
+                console.log("[ProjectManager] Redirecting to login");
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 hover:border-red-400 transition-colors mt-2"
+            >
+              <LogOut className="w-5 h-5 text-red-600" />
+              <span>Logout</span>
             </button>
           </div>
         )}

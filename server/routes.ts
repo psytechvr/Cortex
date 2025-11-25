@@ -27,28 +27,89 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.log('[BOOT] Registered routes:', routes.filter(r => r.includes('/api/admin')));
   };
 
-  // Apply security middleware
-  // In development, use relaxed security for Vite HMR
-  if (process.env.NODE_ENV === "development") {
-    // Minimal security headers in development
-    app.use((req, res, next) => {
-      res.setHeader("X-Content-Type-Options", "nosniff");
+  // Google OAuth routes - MUST be defined BEFORE security middleware
+  // to avoid CORS/Helmet blocking the OAuth callback
+  const passport = await import("./config/passport");
+  const defaultPassport = passport.default;
+
+  app.get("/api/auth/google", defaultPassport.authenticate("google", { scope: ["profile", "email"] }));
+
+  app.get(
+    "/api/auth/google/callback",
+    (req: any, res, next) => {
+      // Log callback attempt for debugging
+      console.log("[OAuth] Callback received:", {
+        query: req.query,
+        params: req.params,
+        url: req.url,
+      });
       next();
-    });
-  } else {
-    // Full security in production
-    app.use(configureHelmet());
-  }
-  
-  app.use(configureCORS());
+    },
+    defaultPassport.authenticate("google", { 
+      failureRedirect: "/login?error=auth_failed",
+      session: false, // Don't use sessions, we'll generate JWT instead
+    }),
+    async (req: any, res) => {
+      try {
+        console.log("[OAuth] Callback successful, user:", req.user?.email);
+        const user = req.user;
+        if (!user) {
+          console.error("[OAuth] No user in request after authentication");
+          return res.redirect("/login?error=no_user");
+        }
 
-  // Rate limiting
-  app.use("/api", publicRateLimit);
-  app.use("/api/admin", adminRateLimit);
+        // Get client role
+        const clientUsers = await storage.getUsersForClient(user.clientId || "");
+        const clientUser = clientUsers.find((u) => u.id === user.id);
+        const clientRole = clientUser?.clientRole || user.role;
 
-  // Health check
-  app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", timestamp: new Date().toISOString() });
+        // Generate JWT token
+        const { generateToken } = await import("./middleware/auth");
+        const token = generateToken({
+          id: user.id,
+          email: user.email,
+          clientId: user.clientId || "",
+          role: clientRole,
+        });
+
+        console.log("[OAuth] Token generated, redirecting to frontend");
+
+        // Redirect to frontend with token
+        const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+        res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
+      } catch (error: any) {
+        console.error("[Routes] Error in Google OAuth callback:", error);
+        console.error("[Routes] Error stack:", error?.stack);
+        res.redirect("/login?error=server_error");
+      }
+    }
+  );
+
+  // Logout route
+  app.post("/api/auth/logout", (req: any, res) => {
+    try {
+      // Destroy session if it exists (for OAuth flow)
+      if (req.session) {
+        req.logout((err: any) => {
+          if (err) {
+            console.error("[Routes] Logout error:", err);
+          }
+          req.session.destroy((err: any) => {
+            if (err) {
+              console.error("[Routes] Session destroy error:", err);
+            }
+            res.json({ success: true });
+          });
+        });
+      } else {
+        // No session (JWT-based auth), just return success
+        res.json({ success: true });
+      }
+    } catch (error: any) {
+      console.error("[Routes] Logout error:", error);
+      // Still return success to allow client-side cleanup
+      res.json({ success: true });
+    }
   });
 
   // Development: Initialize dev client if needed

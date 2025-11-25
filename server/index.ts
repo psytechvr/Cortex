@@ -1,8 +1,10 @@
 import * as dotenv from "dotenv";
 import express, { type Request, Response, NextFunction } from "express";
 import { createServer } from "http";
+import session from "express-session";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import passport from "./config/passport";
 
 // Load environment variables from .env file
 dotenv.config();
@@ -11,6 +13,24 @@ const app = express();
 
 // Trust proxy
 app.set('trust proxy', true);
+
+// Session configuration
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "change-me-in-production",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === "production", // HTTPS only in production
+      httpOnly: true,
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    },
+  })
+);
+
+// Initialize Passport
+app.use(passport.initialize());
+app.use(passport.session());
 
 // Body parsing middleware
 const limit = process.env.MAX_BODY_MB ? `${process.env.MAX_BODY_MB}mb` : '50mb';
