@@ -250,6 +250,69 @@ export class Storage {
     await db.delete(assessments).where(and(eq(assessments.id, id), eq(assessments.clientId, clientId)));
   }
 
+  async cloneAssessment(assessmentId: string, clientId: string, targetProjectId: string, newName?: string): Promise<Assessment> {
+    // Get the original assessment
+    const originalAssessment = await this.getAssessment(assessmentId, clientId);
+    if (!originalAssessment) {
+      throw new Error("Assessment not found");
+    }
+
+    // Get all blocks for the original assessment
+    const originalBlocks = await this.getBlocks(assessmentId);
+
+    // Create new assessment with copied data
+    const clonedAssessment = await this.createAssessment({
+      name: newName || `${originalAssessment.name} (Copy)`,
+      description: originalAssessment.description,
+      projectId: targetProjectId,
+      clientId: clientId,
+      status: "draft", // Always clone as draft
+      archived: false,
+      tags: originalAssessment.tags ? [...originalAssessment.tags] : [],
+      settings: originalAssessment.settings ? JSON.parse(JSON.stringify(originalAssessment.settings)) : {},
+      // Don't copy publicUrl, publishedAt, version - these are unique to the original
+      publicUrl: null,
+      publishedAt: null,
+      version: 1,
+    });
+
+    // Clone all blocks
+    for (const originalBlock of originalBlocks) {
+      await this.createBlock({
+        assessmentId: clonedAssessment.id,
+        type: originalBlock.type,
+        title: originalBlock.title,
+        instructions: originalBlock.instructions,
+        required: originalBlock.required,
+        timeLimitSeconds: originalBlock.timeLimitSeconds,
+        order: originalBlock.order,
+        groupId: originalBlock.groupId,
+        config: originalBlock.config ? JSON.parse(JSON.stringify(originalBlock.config)) : {},
+      });
+    }
+
+    return clonedAssessment;
+  }
+
+  async moveAssessment(assessmentId: string, clientId: string, targetProjectId: string): Promise<Assessment> {
+    const assessment = await this.getAssessment(assessmentId, clientId);
+    if (!assessment) {
+      throw new Error("Assessment not found");
+    }
+
+    // Update the projectId
+    const [updated] = await db
+      .update(assessments)
+      .set({
+        projectId: targetProjectId,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(assessments.id, assessmentId), eq(assessments.clientId, clientId)))
+      .returning();
+    
+    return updated;
+  }
+
   async publishAssessment(id: string, clientId: string): Promise<Assessment> {
     const assessment = await this.getAssessment(id, clientId);
     if (!assessment) throw new Error("Assessment not found");

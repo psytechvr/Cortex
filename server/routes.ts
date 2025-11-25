@@ -1138,6 +1138,62 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Clone assessment - MUST come before /assessments/:id route
+  adminRouter.post("/assessments/:id/clone", async (req: any, res) => {
+    try {
+      const assessmentId = req.params.id;
+      const clientId = req.user.clientId;
+      const { targetProjectId, newName } = req.body;
+
+      if (!targetProjectId) {
+        return res.status(400).json({ error: "targetProjectId is required" });
+      }
+
+      // Verify target project belongs to the same client
+      const targetProject = await storage.getProject(targetProjectId, clientId);
+      if (!targetProject) {
+        return res.status(404).json({ error: "Target project not found" });
+      }
+
+      const clonedAssessment = await storage.cloneAssessment(assessmentId, clientId, targetProjectId, newName);
+      res.json(clonedAssessment);
+    } catch (error: any) {
+      console.error("[Routes] Error cloning assessment:", error);
+      res.status(500).json({
+        error: "Failed to clone assessment",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
+  // Move assessment to different project - MUST come before /assessments/:id route
+  adminRouter.post("/assessments/:id/move", async (req: any, res) => {
+    try {
+      const assessmentId = req.params.id;
+      const clientId = req.user.clientId;
+      const { targetProjectId } = req.body;
+
+      if (!targetProjectId) {
+        return res.status(400).json({ error: "targetProjectId is required" });
+      }
+
+      // Verify target project belongs to the same client
+      const targetProject = await storage.getProject(targetProjectId, clientId);
+      if (!targetProject) {
+        return res.status(404).json({ error: "Target project not found" });
+      }
+
+      const movedAssessment = await storage.moveAssessment(assessmentId, clientId, targetProjectId);
+      res.json(movedAssessment);
+    } catch (error: any) {
+      console.error("[Routes] Error moving assessment:", error);
+      res.status(500).json({
+        error: "Failed to move assessment",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   // Get single assessment with blocks
   adminRouter.get("/assessments/:id", async (req: any, res) => {
     try {

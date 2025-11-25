@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield, LogOut } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield, LogOut, Copy, Move } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import UserManagementModal from "./UserManagementModal";
+import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 
 interface DeleteConfirmState {
@@ -38,6 +39,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [showUserManagement, setShowUserManagement] = useState(false);
+  const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
+  const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
 
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
@@ -360,6 +363,70 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       deleteAssessment.mutate(deleteConfirm.id);
     }
   };
+
+  // Clone assessment mutation
+  const cloneAssessmentMutation = useMutation({
+    mutationFn: async ({ assessmentId, targetProjectId, newName }: { assessmentId: string; targetProjectId: string; newName?: string }) => {
+      const token = localStorage.getItem("token");
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`/api/admin/assessments/${assessmentId}/clone`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ targetProjectId, newName }),
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ error: "Failed to clone assessment" }));
+        throw new Error(errorData.error || "Failed to clone assessment");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["assessments"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setCloneAssessment(null);
+      setAlert({ message: "Assessment cloned successfully", variant: "success" });
+    },
+    onError: (error) => {
+      setAlert({ message: error instanceof Error ? error.message : "Failed to clone assessment", variant: "error" });
+    },
+  });
+
+  // Move assessment mutation
+  const moveAssessmentMutation = useMutation({
+    mutationFn: async ({ assessmentId, targetProjectId }: { assessmentId: string; targetProjectId: string }) => {
+      const token = localStorage.getItem("token");
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`/api/admin/assessments/${assessmentId}/move`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ targetProjectId }),
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ error: "Failed to move assessment" }));
+        throw new Error(errorData.error || "Failed to move assessment");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["assessments"] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      setMoveAssessment(null);
+      setAlert({ message: "Assessment moved successfully", variant: "success" });
+    },
+    onError: (error) => {
+      setAlert({ message: error instanceof Error ? error.message : "Failed to move assessment", variant: "error" });
+    },
+  });
 
   const toggleCampaign = (campaignId: string) => {
     setExpandedCampaigns(prev => {
@@ -708,28 +775,50 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   }`}>
                                     {assessment.status}
                                   </span>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSettingsAssessment(assessment);
-                                    }}
-                                    className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700 transition-opacity"
-                                    title="Assessment settings"
-                                  >
-                                    <Settings className="w-4 h-4" />
-                                  </button>
-                                  {canCreateDelete && (
+                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
+                                        setCloneAssessment(assessment);
                                       }}
-                                      className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                                      title="Delete assessment"
+                                      className="p-1 hover:bg-blue-50 rounded text-blue-600 hover:text-blue-700"
+                                      title="Clone assessment"
                                     >
-                                      <Trash2 className="w-4 h-4" />
+                                      <Copy className="w-4 h-4" />
                                     </button>
-                                  )}
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setMoveAssessment(assessment);
+                                      }}
+                                      className="p-1 hover:bg-purple-50 rounded text-purple-600 hover:text-purple-700"
+                                      title="Move assessment"
+                                    >
+                                      <Move className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSettingsAssessment(assessment);
+                                      }}
+                                      className="p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
+                                      title="Assessment settings"
+                                    >
+                                      <Settings className="w-4 h-4" />
+                                    </button>
+                                    {canCreateDelete && (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
+                                        }}
+                                        className="delete-btn p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700"
+                                        title="Delete assessment"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                               ))}
                             </div>
@@ -860,6 +949,41 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         </div>
       )}
       
+      {/* Clone Assessment Modal */}
+      {cloneAssessment && (
+        <CloneMoveAssessmentModal
+          isOpen={!!cloneAssessment}
+          onClose={() => setCloneAssessment(null)}
+          assessment={cloneAssessment}
+          mode="clone"
+          onConfirm={(targetProjectId, newName) => {
+            cloneAssessmentMutation.mutate({
+              assessmentId: cloneAssessment.id,
+              targetProjectId,
+              newName,
+            });
+          }}
+          isLoading={cloneAssessmentMutation.isPending}
+        />
+      )}
+
+      {/* Move Assessment Modal */}
+      {moveAssessment && (
+        <CloneMoveAssessmentModal
+          isOpen={!!moveAssessment}
+          onClose={() => setMoveAssessment(null)}
+          assessment={moveAssessment}
+          mode="move"
+          onConfirm={(targetProjectId) => {
+            moveAssessmentMutation.mutate({
+              assessmentId: moveAssessment.id,
+              targetProjectId,
+            });
+          }}
+          isLoading={moveAssessmentMutation.isPending}
+        />
+      )}
+
       {/* Alert Modal */}
       {alert && (
         <AlertModal
