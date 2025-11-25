@@ -1290,11 +1290,19 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.post("/submissions/:submissionId/blocks/:blockId/review", async (req: any, res) => {
     try {
       const { submissionId, blockId } = req.params;
-      const clientId = req.user.clientId;
+      const clientId = req.user?.clientId;
+      
+      console.log("[Routes] Manual AI review requested:", { submissionId, blockId, clientId });
+      
+      if (!clientId) {
+        console.error("[Routes] No clientId found in request", { user: req.user });
+        return res.status(401).json({ error: "Unauthorized - no client ID" });
+      }
       
       // Get submission and verify ownership
-      const submission = await storage.getAssessmentSubmission(submissionId, clientId);
+      const submission = await storage.getSubmission(submissionId, clientId);
       if (!submission) {
+        console.log("[Routes] Submission not found:", { submissionId, clientId });
         return res.status(404).json({ error: "Submission not found" });
       }
       
@@ -1302,28 +1310,55 @@ export async function registerRoutes(app: Express): Promise<void> {
       const blockResponses = await storage.getBlockResponses(submissionId);
       const blockResponse = blockResponses.find(br => br.blockId === blockId);
       if (!blockResponse) {
+        console.log("[Routes] Block response not found:", { submissionId, blockId });
         return res.status(404).json({ error: "Block response not found" });
       }
       
       // Get block
       const block = await storage.getBlock(blockId);
       if (!block) {
+        console.log("[Routes] Block not found:", { blockId });
         return res.status(404).json({ error: "Block not found" });
       }
       
       // Check if block has AI review configured
       if (!block.config?.aiReviewProvider) {
+        console.log("[Routes] AI review not configured for block:", { blockId, config: block.config });
         return res.status(400).json({ error: "AI review not configured for this block" });
       }
       
       // Get max score from block config
       const maxScore = block.config?.points || 1;
       
+      console.log("[Routes] Calling AI review service:", {
+        provider: block.config.aiReviewProvider,
+        model: block.config.aiReviewModel,
+        maxScore
+      });
+      
       // Call AI review service
-      const reviewResult = await reviewBlockResponse(clientId, {
-        block,
-        blockResponse,
-        maxScore,
+      let reviewResult;
+      try {
+        reviewResult = await reviewBlockResponse(clientId, {
+          block,
+          blockResponse,
+          maxScore,
+        });
+      } catch (reviewError: any) {
+        console.error("[Routes] Error in reviewBlockResponse:", reviewError);
+        console.error("[Routes] Review error details:", {
+          message: reviewError?.message,
+          stack: reviewError?.stack,
+          name: reviewError?.name,
+          toString: reviewError?.toString(),
+        });
+        throw reviewError; // Re-throw to be caught by outer catch
+      }
+      
+      console.log("[Routes] AI review completed:", {
+        status: reviewResult.status,
+        score: reviewResult.score,
+        hasFeedback: !!reviewResult.feedback
       });
       
       // Update block response with AI review results
@@ -1341,9 +1376,26 @@ export async function registerRoutes(app: Express): Promise<void> {
       });
     } catch (error: any) {
       console.error("[Routes] Error reviewing block with AI:", error);
+      console.error("[Routes] Error details:", {
+        message: error?.message,
+        stack: error?.stack,
+        name: error?.name,
+        code: error?.code,
+        toString: error?.toString(),
+      });
+      
+      // Ensure full error message is included
+      const errorMessage = error?.message || error?.toString() || "Unknown error";
+      const errorStack = error?.stack || "No stack trace available";
+      
       res.status(500).json({ 
         error: "Failed to review block with AI",
-        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+        details: process.env.NODE_ENV === "development" ? {
+          message: errorMessage,
+          stack: errorStack,
+          name: error?.name,
+          code: error?.code,
+        } : { message: errorMessage }
       });
     }
   });
