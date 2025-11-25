@@ -788,6 +788,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   }, [consentGiven, showStartScreen, showConsentScreen, currentBlockIndex, firstBlockStartTime]);
 
   const renderBlockContent = (block: Block) => {
+    // NOTE: suggestedResponseCode, suggestedResponseText, and suggestedResponseLatex
+    // are for AI grading only and should NEVER be displayed to test takers
     return (
       <div className="space-y-4">
         {/* Multiple Choice */}
