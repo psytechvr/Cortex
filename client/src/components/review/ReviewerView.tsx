@@ -1183,6 +1183,187 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
             );
           })()}
 
+          {/* Identity Verification Section */}
+          {(() => {
+            const identityVerification = displaySubmission.identityVerification;
+            const hasScreenshots = displaySubmission.countdownScreenshot || displaySubmission.twoMinuteScreenshot || displaySubmission.photoIdScreenshot;
+            const hasVerificationResults = identityVerification && (
+              identityVerification.screenshotComparison || 
+              identityVerification.photoIdVerification
+            );
+
+            if (!hasScreenshots && !hasVerificationResults) {
+              return null;
+            }
+
+            return (
+              <div className="mt-6 border-t border-gray-200 pt-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  Identity Verification
+                </h3>
+
+                <div className="space-y-6">
+                  {/* Screenshot Comparison */}
+                  {identityVerification?.screenshotComparison && (
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-3">
+                        <CheckCircle className={`w-5 h-5 ${identityVerification.screenshotComparison.certainty >= 70 ? 'text-green-600' : identityVerification.screenshotComparison.certainty >= 50 ? 'text-yellow-600' : 'text-red-600'}`} />
+                        <span className="font-medium text-blue-900">Face Comparison (Countdown vs 2-Minute Screenshot)</span>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-sm text-blue-800">
+                          <strong>Certainty:</strong> {identityVerification.screenshotComparison.certainty}%
+                        </p>
+                        <p className="text-xs text-blue-700">
+                          Model: {identityVerification.screenshotComparison.model} | 
+                          Timestamp: {new Date(identityVerification.screenshotComparison.timestamp).toLocaleString()}
+                        </p>
+                        {identityVerification.screenshotComparison.certainty < 70 && (
+                          <p className="text-xs text-red-700 font-medium">
+                            ⚠️ Low certainty - possible identity mismatch detected
+                          </p>
+                        )}
+                      </div>
+                      
+                      {/* Screenshot Gallery */}
+                      <div className="mt-4 grid grid-cols-2 gap-4">
+                        {displaySubmission.countdownScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">Countdown Screenshot</p>
+                            <img 
+                              src={displaySubmission.countdownScreenshot} 
+                              alt="Countdown screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.twoMinuteScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">2-Minute Screenshot</p>
+                            <img 
+                              src={displaySubmission.twoMinuteScreenshot} 
+                              alt="2-minute screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Photo ID Verification */}
+                  {identityVerification?.photoIdVerification && (
+                    <div className={`border rounded-lg p-4 ${
+                      identityVerification.photoIdVerification.matches 
+                        ? 'bg-green-50 border-green-200' 
+                        : 'bg-red-50 border-red-200'
+                    }`}>
+                      <div className="flex items-center gap-2 mb-3">
+                        {identityVerification.photoIdVerification.matches ? (
+                          <CheckCircle className="w-5 h-5 text-green-600" />
+                        ) : (
+                          <XCircle className="w-5 h-5 text-red-600" />
+                        )}
+                        <span className={`font-medium ${
+                          identityVerification.photoIdVerification.matches 
+                            ? 'text-green-900' 
+                            : 'text-red-900'
+                        }`}>
+                          Photo ID Verification
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <p className={`text-sm ${
+                          identityVerification.photoIdVerification.matches 
+                            ? 'text-green-800' 
+                            : 'text-red-800'
+                        }`}>
+                          <strong>Extracted Name:</strong> {identityVerification.photoIdVerification.extractedName}
+                        </p>
+                        <p className={`text-sm ${
+                          identityVerification.photoIdVerification.matches 
+                            ? 'text-green-800' 
+                            : 'text-red-800'
+                        }`}>
+                          <strong>Entered Name:</strong> {displaySubmission.firstName} {displaySubmission.lastName}
+                        </p>
+                        <p className={`text-sm font-medium ${
+                          identityVerification.photoIdVerification.matches 
+                            ? 'text-green-800' 
+                            : 'text-red-800'
+                        }`}>
+                          <strong>Status:</strong> {identityVerification.photoIdVerification.matches ? '✅ Match' : '❌ Mismatch'}
+                        </p>
+                        {!identityVerification.photoIdVerification.matches && (
+                          <p className="text-xs text-red-700 font-medium">
+                            ⚠️ Photo ID name does not match entered name - violation flagged
+                          </p>
+                        )}
+                        <p className="text-xs text-gray-600">
+                          Model: {identityVerification.photoIdVerification.model} | 
+                          Timestamp: {new Date(identityVerification.photoIdVerification.timestamp).toLocaleString()}
+                        </p>
+                      </div>
+
+                      {/* Photo ID Screenshot */}
+                      {displaySubmission.photoIdScreenshot && (
+                        <div className="mt-4">
+                          <p className="text-xs font-medium text-gray-900 mb-2">Photo ID Screenshot</p>
+                          <img 
+                            src={displaySubmission.photoIdScreenshot} 
+                            alt="Photo ID" 
+                            className="w-full rounded border border-gray-300 max-h-64 object-contain bg-gray-100"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Screenshots without verification results */}
+                  {hasScreenshots && !hasVerificationResults && (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                      <p className="text-sm text-yellow-800 mb-3">
+                        Screenshots captured but identity verification not yet processed.
+                      </p>
+                      <div className="grid grid-cols-3 gap-4">
+                        {displaySubmission.countdownScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-yellow-900 mb-2">Countdown</p>
+                            <img 
+                              src={displaySubmission.countdownScreenshot} 
+                              alt="Countdown screenshot" 
+                              className="w-full rounded border border-yellow-300 max-h-32 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.twoMinuteScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-yellow-900 mb-2">2-Minute</p>
+                            <img 
+                              src={displaySubmission.twoMinuteScreenshot} 
+                              alt="2-minute screenshot" 
+                              className="w-full rounded border border-yellow-300 max-h-32 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.photoIdScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-yellow-900 mb-2">Photo ID</p>
+                            <img 
+                              src={displaySubmission.photoIdScreenshot} 
+                              alt="Photo ID" 
+                              className="w-full rounded border border-yellow-300 max-h-32 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* System Information */}
           {displaySubmission.systemInfo && (
             <div className="mt-6">
