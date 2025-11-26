@@ -12,6 +12,7 @@ import { collectSystemInfo } from "../../utils/systemInfo";
 import ProctoringCamera from "./ProctoringCamera";
 import LivenessCheck from "./LivenessCheck";
 import type { LivenessResult } from "../../utils/liveness/runLiveness";
+import ArkanoidGameModal from "./ArkanoidGameModal";
 
 // Helper component for displaying LaTeX example preview
 function LaTeXExamplePreview({ latex, displayMode }: { latex: string; displayMode: boolean }) {
@@ -1072,7 +1073,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 handleCopyPrevention(block, e.nativeEvent as ClipboardEvent);
               }
             }}
-            placeholder={block.config?.placeholder || "Enter your response..."}
+            placeholder="Enter your response..."
             rows={6}
             maxLength={block.config?.maxLength}
             minLength={block.config?.minLength}
@@ -1958,7 +1959,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                             comparisonResponses: updatedComparisonResponses
                                           });
                                         }}
-                                        placeholder={question.placeholder || "Enter your response..."}
+                                        placeholder="Enter your response..."
                                         minLength={question.minLength}
                                         maxLength={question.maxLength}
                                         rows={4}
@@ -2050,6 +2051,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           )}
         </div>
       </div>
+
+      {/* Arkanoid Game Modal - Show during submission */}
+      <ArkanoidGameModal isOpen={submitAssessment.isPending} />
 
       {/* Proctoring Camera - Only show if enabled in assessment settings */}
       {!showStartScreen && !showConsentScreen && !submitted && currentBlock?.type !== "video_response" && 
