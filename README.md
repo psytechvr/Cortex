@@ -158,6 +158,8 @@ The application will be available at `http://localhost:5000` (or your configured
 - `npm run db:reset` - Reset database (removes all data)
 - `npm run db:studio` - Open Drizzle Studio (database GUI)
 - `npm run db:clear` - Clear all data (keeps tables)
+- `npm run db:generate` - Generate migration files from schema changes
+- `npm run db:push` - Push schema changes directly to database (development)
 
 ### Using a Different Database
 
@@ -364,6 +366,24 @@ The platform uses a multi-tenant architecture with the following main entities:
 - **api_keys** - API keys for external integrations with permissions
 - **webhook_events** - Log of webhook triggers with retry tracking
 - **platform_settings** - Platform-wide settings including LLM API keys
+- **liveness_checks** - Liveness verification attempts with scores and face embeddings
+
+### Database Performance Optimization
+
+The schema includes **50+ performance indexes** optimized for Google Cloud SQL PostgreSQL, covering:
+- Foreign key relationships
+- Status and archived filters
+- Date-based queries (created_at, submitted_at, published_at)
+- Composite queries (client + status, assessment + status)
+- Email and token lookups
+- AI review status and auto-grading filters
+
+**See `GOOGLE_CLOUD_SQL_MIGRATION.md`** for:
+- Complete list of all indexes
+- Migration options (Drizzle migrations, direct push, or manual SQL)
+- Performance considerations
+- Verification queries
+- Rollback instructions
 
 ## 🤝 Contributing
 
@@ -452,7 +472,8 @@ The platform is designed for deployment on Google Cloud. **See `GOOGLE_CLOUD_DEP
 The platform is designed for deployment on Google Cloud:
 
 - **Cloud Run**: Containerized deployment
-- **Cloud SQL**: Managed PostgreSQL
+- **Cloud SQL**: Managed PostgreSQL with optimized indexes for production performance
+  - **See `GOOGLE_CLOUD_SQL_MIGRATION.md`** for database migration guide with performance indexes
 - **Secret Manager**: Secure storage for encryption keys
 - **Cloud Storage**: Media file storage (abstraction layer ready, see `STORAGE_SETUP.md`)
 

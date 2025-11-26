@@ -68,6 +68,12 @@ We'll deploy using:
 3. Name: `alchemist` (or `alchemist_db`)
 4. Click "Create"
 
+**Apply Database Schema:**
+After creating the database, you'll need to apply the schema with performance indexes. See `GOOGLE_CLOUD_SQL_MIGRATION.md` for detailed instructions on:
+- Applying the optimized schema with 50+ performance indexes
+- Migration options (Drizzle migrations, direct push, or manual SQL)
+- Performance considerations for Cloud SQL
+
 ### Step 4: Set Up Secret Manager
 
 1. Go to "Secret Manager" in Cloud Console
@@ -296,6 +302,8 @@ postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/assessmentbuilder
 
 ### Step 12: Run Database Migrations
 
+**Important:** The schema includes 50+ performance indexes optimized for Cloud SQL. **See `GOOGLE_CLOUD_SQL_MIGRATION.md` for complete migration instructions and all available options.**
+
 **Option A: Using Cloud Shell**
 
 1. Go to Cloud Console > Cloud Shell (icon in top right)
@@ -312,17 +320,19 @@ postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/assessmentbuilder
    ```bash
    export DATABASE_URL="postgresql://postgres:PASSWORD@PUBLIC_IP:5432/assessmentbuilder"
    ```
-5. Run migrations:
+5. Apply schema with performance indexes:
    ```bash
    npm run db:push
    ```
 
-**Option B: Using Cloud Run Job (Recommended)**
+**Option B: Using Cloud Run Job (Recommended for Production)**
 
 1. Create a Cloud Run Job for migrations
 2. Use the same container image
 3. Set command: `npm run db:push`
 4. Run the job
+
+**For Production:** Consider using Drizzle migrations (see `GOOGLE_CLOUD_SQL_MIGRATION.md` Option 1) for better control and rollback capabilities.
 
 ### Step 13: Access Your Application
 
