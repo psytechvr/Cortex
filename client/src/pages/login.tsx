@@ -17,6 +17,8 @@ export default function Login() {
       setError("User not found. Please contact an administrator.");
     } else if (errorParam === "server_error") {
       setError("Server error. Please try again later.");
+    } else if (errorParam === "domain_not_allowed") {
+      setError("Your email domain is not authorized to access this platform. Please contact an administrator.");
     }
   }, []);
 

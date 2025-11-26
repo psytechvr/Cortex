@@ -151,7 +151,10 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
           sub.firstName || "",
           sub.lastName || "",
           sub.email || "",
-          sub.status === "to_review" ? "To Review" : sub.status === "reviewed" ? "Reviewed" : sub.status,
+          sub.status === "to_review" ? "To Review" : 
+          sub.status === "ai_graded" ? "AI Graded" :
+          sub.status === "auto_graded" ? "Auto-Graded" :
+          sub.status === "reviewed" ? "Reviewed" : sub.status,
           sub.totalScore ?? "",
           sub.maxScore ?? "",
           sub.submittedAt ? new Date(sub.submittedAt).toISOString() : "",
@@ -203,6 +206,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
       // Invalidate and refetch submissions
       queryClient.invalidateQueries({ queryKey: assessmentId ? ["submissions", assessmentId] : ["submissions", "all"] });
       setDeletingId(null);
+      setDeleteConfirm(null); // Close the confirmation modal
     },
     onError: (error) => {
       console.error("[SubmissionsTable] Error deleting submission:", error);
@@ -333,6 +337,8 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
             >
               <option value="all">All Status</option>
               <option value="to_review">To Review</option>
+              <option value="ai_graded">AI Graded</option>
+              <option value="auto_graded">Auto-Graded</option>
               <option value="reviewed">Reviewed</option>
               <option value="in_progress">In Progress</option>
               <option value="abandoned">Abandoned</option>
@@ -415,6 +421,10 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                     <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                       submission.status === "reviewed"
                         ? "bg-purple-100 text-purple-800"
+                        : submission.status === "ai_graded"
+                        ? "bg-green-100 text-green-800"
+                        : submission.status === "auto_graded"
+                        ? "bg-blue-100 text-blue-800"
                         : submission.status === "to_review"
                         ? "bg-yellow-100 text-yellow-800"
                         : submission.status === "in_progress"
@@ -422,6 +432,8 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                         : "bg-gray-100 text-gray-800"
                     }`}>
                       {submission.status === "to_review" ? "To Review" :
+                       submission.status === "ai_graded" ? "AI Graded" :
+                       submission.status === "auto_graded" ? "Auto-Graded" :
                        submission.status === "reviewed" ? "Reviewed" :
                        submission.status}
                     </span>
@@ -446,6 +458,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                       count += (violations.fullScreenExits?.length || 0);
                       count += (violations.multipleScreens?.length || 0);
                       count += (violations.differentPerson?.length || 0);
+                      count += (violations.photoIdMismatch?.length || 0);
                       return count > 0 ? (
                         <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
                           {count}

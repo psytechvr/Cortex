@@ -617,11 +617,35 @@ export default function LivenessCheck({
     
     // Capture countdown screenshot (after countdown, before prompts start)
     // Capture from video element directly (exclude face mesh overlay)
-    if (videoRef.current && onCountdownScreenshot) {
+    // Use retry logic to ensure we capture it
+    const captureCountdownScreenshot = (retries = 10) => {
+      if (!videoRef.current || !onCountdownScreenshot) {
+        if (retries > 0) {
+          console.log(`[LivenessCheck] Video ref or callback not ready, retrying countdown screenshot (${retries} retries left)`);
+          setTimeout(() => captureCountdownScreenshot(retries - 1), 200);
+        } else {
+          console.warn("[LivenessCheck] Failed to capture countdown screenshot - video ref or callback not available");
+        }
+        return;
+      }
+
+      const video = videoRef.current;
+      const videoWidth = video.videoWidth;
+      const videoHeight = video.videoHeight;
+      const readyState = video.readyState;
+
+      if (readyState < 2 || videoWidth === 0 || videoHeight === 0) {
+        if (retries > 0) {
+          console.log(`[LivenessCheck] Video not ready for countdown screenshot (readyState: ${readyState}, dimensions: ${videoWidth}x${videoHeight}), retrying... (${retries} retries left)`);
+          setTimeout(() => captureCountdownScreenshot(retries - 1), 200);
+        } else {
+          console.warn("[LivenessCheck] Failed to capture countdown screenshot - video not ready after retries");
+        }
+        return;
+      }
+
       try {
         const captureCanvas = document.createElement("canvas");
-        const videoWidth = videoRef.current.videoWidth || 1280;
-        const videoHeight = videoRef.current.videoHeight || 720;
         
         // Calculate dimensions (max 640p - maintain aspect ratio)
         const maxWidth = 640;
@@ -646,15 +670,37 @@ export default function LivenessCheck({
         
         if (ctx) {
           // Draw video frame directly (no mesh overlay)
-          ctx.drawImage(videoRef.current, 0, 0, width, height);
+          ctx.drawImage(video, 0, 0, width, height);
           const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
           onCountdownScreenshot(screenshot);
-          console.log("[LivenessCheck] Countdown screenshot captured");
+          console.log("[LivenessCheck] ✅ Countdown screenshot captured successfully", {
+            width,
+            height,
+            screenshotLength: screenshot.length
+          });
+        } else {
+          if (retries > 0) {
+            console.warn(`[LivenessCheck] Failed to get canvas context for countdown screenshot, retrying... (${retries} retries left)`);
+            setTimeout(() => captureCountdownScreenshot(retries - 1), 200);
+          } else {
+            console.error("[LivenessCheck] Failed to capture countdown screenshot - canvas context creation failed");
+          }
         }
       } catch (error) {
         console.error("[LivenessCheck] Error capturing countdown screenshot:", error);
+        if (retries > 0) {
+          console.log(`[LivenessCheck] Retrying countdown screenshot after error (${retries} retries left)`);
+          setTimeout(() => captureCountdownScreenshot(retries - 1), 200);
+        }
       }
-    }
+    };
+
+    // Start capturing countdown screenshot with retries
+    // Capture BEFORE changing state to "recording" to ensure video is still available
+    captureCountdownScreenshot();
+    
+    // Small delay to ensure screenshot capture starts before state change
+    await new Promise((resolve) => setTimeout(resolve, 100));
 
     setState("recording");
     

@@ -141,6 +141,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   const [showTimeUpModal, setShowTimeUpModal] = useState(false);
   const [timeUpIsLastBlock, setTimeUpIsLastBlock] = useState(false);
   const [countdownScreenshot, setCountdownScreenshot] = useState<string | null>(null);
+  const [oneMinuteScreenshot, setOneMinuteScreenshot] = useState<string | null>(null);
   const [twoMinuteScreenshot, setTwoMinuteScreenshot] = useState<string | null>(null);
   const [photoIdScreenshot, setPhotoIdScreenshot] = useState<string | null>(null);
   const [showPhotoIdCapture, setShowPhotoIdCapture] = useState(false);
@@ -322,6 +323,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
         },
         faceEmbedding,
         countdownScreenshot,
+        oneMinuteScreenshot,
         twoMinuteScreenshot,
         photoIdScreenshot,
       };
@@ -357,10 +359,20 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           integrityViolations: (hasViolations || hasProctoringViolations || hasFullScreenViolations || hasMultipleScreenViolations) ? integrityViolationsData : undefined,
           systemInfo,
           faceEmbedding: faceEmbedding || undefined,
-          countdownScreenshot: countdownScreenshot || undefined,
-          twoMinuteScreenshot: twoMinuteScreenshot || undefined,
-          photoIdScreenshot: photoIdScreenshot || undefined,
+          countdownScreenshot: countdownScreenshot || null,
+          oneMinuteScreenshot: oneMinuteScreenshot || null,
+          twoMinuteScreenshot: twoMinuteScreenshot || null,
+          photoIdScreenshot: photoIdScreenshot || null,
         }),
+      });
+      
+      console.log("[AssessmentTaker] Submission sent with screenshots:", {
+        hasCountdown: !!countdownScreenshot,
+        hasOneMinute: !!oneMinuteScreenshot,
+        hasTwoMinute: !!twoMinuteScreenshot,
+        hasPhotoId: !!photoIdScreenshot,
+        firstName,
+        lastName,
       });
 
       if (!res.ok) {
@@ -766,60 +778,180 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     }
   };
 
-  // Track first block start time and capture 2-minute screenshot
+  // Track first block start time and capture 1-minute and 2-minute screenshots
   useEffect(() => {
     if (consentGiven && !showStartScreen && !showConsentScreen && currentBlockIndex === 0 && !firstBlockStartTime) {
       // First block just started
       const startTime = Date.now();
       setFirstBlockStartTime(startTime);
       
-      // Set timer to capture screenshot 2 minutes after first block starts
-      const twoMinuteTimer = setTimeout(() => {
-        // Capture screenshot from proctoring camera if available
-        if (proctoringVideoRef.current && proctoringVideoRef.current.readyState >= 2) {
-          try {
-            const captureCanvas = document.createElement("canvas");
-            const videoWidth = proctoringVideoRef.current.videoWidth || 1280;
-            const videoHeight = proctoringVideoRef.current.videoHeight || 720;
-
-            // Calculate dimensions (max 640p - maintain aspect ratio)
-            const maxWidth = 640;
-            const maxHeight = 640;
-            let width = videoWidth;
-            let height = videoHeight;
-
-            if (width > maxWidth || height > maxHeight) {
-              const aspectRatio = width / height;
-              if (width > height) {
-                width = maxWidth;
-                height = Math.round(maxWidth / aspectRatio);
-              } else {
-                height = maxHeight;
-                width = Math.round(maxHeight * aspectRatio);
-              }
-            }
-
-            captureCanvas.width = width;
-            captureCanvas.height = height;
-            const ctx = captureCanvas.getContext("2d");
-
-            if (ctx) {
-              // Draw video frame directly (no mesh overlay)
-              ctx.drawImage(proctoringVideoRef.current, 0, 0, width, height);
-              const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
-              setTwoMinuteScreenshot(screenshot);
-              console.log("[AssessmentTaker] 2-minute screenshot captured");
-            }
-          } catch (error) {
-            console.error("[AssessmentTaker] Error capturing 2-minute screenshot:", error);
+      // Helper function to capture screenshot from proctoring camera
+      const captureScreenshot = (label: string, setScreenshot: (s: string) => void, retries = 30) => {
+        console.log(`[AssessmentTaker] Attempting ${label} screenshot capture (retries left: ${retries})`);
+        
+        const video = proctoringVideoRef.current;
+        if (!video) {
+          if (retries > 0) {
+            console.log(`[AssessmentTaker] Video ref not available for ${label}, retrying... (${retries} retries left)`);
+            setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+            return;
+          } else {
+            console.warn(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot - video ref not available`);
+            return;
           }
-        } else {
-          console.warn("[AssessmentTaker] Proctoring camera not ready for 2-minute screenshot");
         }
-      }, 2 * 60 * 1000); // 2 minutes
+
+        const readyState = video.readyState;
+        const videoWidth = video.videoWidth;
+        const videoHeight = video.videoHeight;
+
+        if (readyState < 2) {
+          if (retries > 0) {
+            console.log(`[AssessmentTaker] Video not ready for ${label} (readyState: ${readyState}), retrying... (${retries} retries left)`);
+            setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+            return;
+          } else {
+            console.warn(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot - video not ready (readyState: ${readyState})`);
+            return;
+          }
+        }
+
+        if (videoWidth === 0 || videoHeight === 0) {
+          if (retries > 0) {
+            console.log(`[AssessmentTaker] Video dimensions not ready for ${label} (${videoWidth}x${videoHeight}), retrying... (${retries} retries left)`);
+            setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+            return;
+          } else {
+            console.warn(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot - invalid video dimensions (${videoWidth}x${videoHeight})`);
+            return;
+          }
+        }
+
+        try {
+          const captureCanvas = document.createElement("canvas");
+          
+          // Calculate dimensions (max 640p - maintain aspect ratio)
+          const maxWidth = 640;
+          const maxHeight = 640;
+          let width = videoWidth;
+          let height = videoHeight;
+
+          if (width > maxWidth || height > maxHeight) {
+            const aspectRatio = width / height;
+            if (width > height) {
+              width = maxWidth;
+              height = Math.round(maxWidth / aspectRatio);
+            } else {
+              height = maxHeight;
+              width = Math.round(maxHeight * aspectRatio);
+            }
+          }
+
+          captureCanvas.width = width;
+          captureCanvas.height = height;
+          const ctx = captureCanvas.getContext("2d");
+
+          if (!ctx) {
+            if (retries > 0) {
+              console.warn(`[AssessmentTaker] Failed to get canvas context for ${label}, retrying... (${retries} retries left)`);
+              setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+              return;
+            } else {
+              console.error(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot - canvas context creation failed`);
+              return;
+            }
+          }
+
+          // Draw video frame directly (no mesh overlay)
+          ctx.drawImage(video, 0, 0, width, height);
+          const screenshot = captureCanvas.toDataURL("image/jpeg", 0.85);
+          
+          if (screenshot && screenshot.length > 0) {
+            setScreenshot(screenshot);
+            console.log(`[AssessmentTaker] ✅ ${label} screenshot captured successfully`, {
+              width,
+              height,
+              screenshotLength: screenshot.length,
+              readyState,
+              videoWidth,
+              videoHeight
+            });
+          } else {
+            if (retries > 0) {
+              console.warn(`[AssessmentTaker] Screenshot data empty for ${label}, retrying... (${retries} retries left)`);
+              setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+            } else {
+              console.error(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot - empty screenshot data`);
+            }
+          }
+        } catch (error) {
+          console.error(`[AssessmentTaker] Error capturing ${label} screenshot:`, error);
+          if (retries > 0) {
+            console.log(`[AssessmentTaker] Retrying ${label} after error (${retries} retries left)`);
+            setTimeout(() => captureScreenshot(label, setScreenshot, retries - 1), 500);
+          } else {
+            console.error(`[AssessmentTaker] ❌ Failed to capture ${label} screenshot after all retries`);
+          }
+        }
+      };
+      
+      // Wait for video to be ready before setting timers
+      let oneMinuteTimer: NodeJS.Timeout | null = null;
+      let twoMinuteTimer: NodeJS.Timeout | null = null;
+      const maxWaitTime = 30000; // 30 seconds max wait
+      const startWaitTime = Date.now();
+      
+      const checkVideoAndSetTimers = () => {
+        if (proctoringVideoRef.current && proctoringVideoRef.current.readyState >= 2) {
+          // Video is ready, set up timers
+          console.log("[AssessmentTaker] Video is ready, setting up screenshot timers");
+          
+          // Set timer to capture screenshot 1 minute after first block starts
+          console.log("[AssessmentTaker] Setting 1-minute screenshot timer");
+          oneMinuteTimer = setTimeout(() => {
+            console.log("[AssessmentTaker] 1-minute timer fired. Video ref:", {
+              hasRef: !!proctoringVideoRef.current,
+              readyState: proctoringVideoRef.current?.readyState,
+              videoWidth: proctoringVideoRef.current?.videoWidth,
+              videoHeight: proctoringVideoRef.current?.videoHeight,
+            });
+            captureScreenshot("1-minute", setOneMinuteScreenshot);
+          }, 60 * 1000); // 1 minute
+          
+          // Set timer to capture screenshot 2 minutes after first block starts
+          console.log("[AssessmentTaker] Setting 2-minute screenshot timer");
+          twoMinuteTimer = setTimeout(() => {
+            console.log("[AssessmentTaker] 2-minute timer fired. Video ref:", {
+              hasRef: !!proctoringVideoRef.current,
+              readyState: proctoringVideoRef.current?.readyState,
+              videoWidth: proctoringVideoRef.current?.videoWidth,
+              videoHeight: proctoringVideoRef.current?.videoHeight,
+            });
+            captureScreenshot("2-minute", setTwoMinuteScreenshot);
+          }, 2 * 60 * 1000); // 2 minutes
+        } else if (Date.now() - startWaitTime < maxWaitTime) {
+          // Video not ready yet, check again in 500ms
+          setTimeout(checkVideoAndSetTimers, 500);
+        } else {
+          // Timeout waiting for video - set up timers anyway (they'll retry when they fire)
+          console.warn("[AssessmentTaker] Timeout waiting for video to be ready, setting up timers anyway");
+          
+          oneMinuteTimer = setTimeout(() => {
+            captureScreenshot("1-minute", setOneMinuteScreenshot);
+          }, 60 * 1000);
+          
+          twoMinuteTimer = setTimeout(() => {
+            captureScreenshot("2-minute", setTwoMinuteScreenshot);
+          }, 2 * 60 * 1000);
+        }
+      };
+      
+      // Start checking for video
+      checkVideoAndSetTimers();
 
       return () => {
-        clearTimeout(twoMinuteTimer);
+        if (oneMinuteTimer) clearTimeout(oneMinuteTimer);
+        if (twoMinuteTimer) clearTimeout(twoMinuteTimer);
       };
     }
   }, [consentGiven, showStartScreen, showConsentScreen, currentBlockIndex, firstBlockStartTime]);
@@ -1094,7 +1226,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
 
   // Show liveness check if enabled
   if (showLivenessCheck && assessmentData?.settings?.enableLivenessCheck === true) {
-    const maxAttempts = assessmentData.settings.livenessMaxAttempts || 3;
+    const maxAttempts = assessmentData.settings.livenessMaxAttempts || 5;
     const passThreshold = assessmentData.settings.livenessPassThreshold || 0.6;
     
     return (
@@ -1938,6 +2070,12 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           blockId={currentBlock?.id}
           consentGiven={consentGiven}
           onVideoReady={(videoElement) => {
+            console.log("[AssessmentTaker] Proctoring camera video ready callback", {
+              hasElement: !!videoElement,
+              readyState: videoElement?.readyState,
+              videoWidth: videoElement?.videoWidth,
+              videoHeight: videoElement?.videoHeight,
+            });
             proctoringVideoRef.current = videoElement;
           }}
           onViolation={(type, timestamp, screenshot) => {

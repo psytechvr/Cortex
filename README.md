@@ -43,19 +43,27 @@ A comprehensive web platform for building and delivering modular assessments. Ad
     - Face embedding extraction for identity verification during assessment
     - Configurable attempts and pass threshold per assessment
   - **Identity Verification**:
-    - Screenshot capture during liveness countdown and 2 minutes after first block
-    - Photo ID capture and OCR using vision LLMs (Google Gemini Vision)
-    - Automatic face comparison between countdown and 2-minute screenshots
-    - Name matching between Photo ID and entered name
+    - Screenshot capture during liveness countdown (640p max resolution)
+    - Screenshot capture 1 minute after first block starts (primary comparison)
+    - Screenshot capture 2 minutes after first block starts (fallback comparison)
+    - Photo ID capture and OCR using vision LLMs (Google Gemini Vision or OpenAI Vision)
+    - Automatic face comparison between countdown and 1-minute screenshots (with fallback to 2-minute)
+    - Multi-language Photo ID name extraction with transliteration support
+    - Name matching with permutation handling (handles different name orders, middle names)
     - Violation flagging for identity mismatches
+    - All screenshots displayed in review section with comparison results
 
 ### Admin Dashboard
 - **Project Management**: Hierarchical organization (Campaigns → Projects → Assessments)
 - **Assessment Management**: Clone and move assessments between projects/campaigns
 - **Submission Review**: Review and grade user submissions with integrity violation tracking
+- **Auto-Grading**: Automatic scoring for multiple-choice and multi-select questions
+- **AI Grading**: AI-powered grading for free-text, coding, and LaTeX blocks
+- **Status Management**: Clear status labels (AI Graded, Auto-Graded, To Review, Reviewed)
 - **Media Playback**: Playback audio and video responses
 - **System Information**: View detailed system info for each submission (browser, OS, device, RAM, screen resolution, IP)
 - **Submission Management**: Delete individual submissions with confirmation
+- **Violations Tracking**: View integrity violations count and details in submissions table
 - **Export**: Export submission data (CSV/JSON)
 - **User Management**: 
   - User creation and management
@@ -69,6 +77,7 @@ A comprehensive web platform for building and delivering modular assessments. Ad
   - LLM API key management (OpenAI, Google Gemini, OpenRouter)
   - Vision model selection for liveness/identity verification
   - Secure encryption for API keys
+  - **Domain Whitelisting**: Restrict login to authorized email domains
   - Future-ready for AI features
 
 ### API & Integration
@@ -284,17 +293,31 @@ AssessmentBuilder/
 - ✅ Landmark-based motion checks and depth-from-motion analysis
 - ✅ Face embedding extraction and storage
 - ✅ Random 3-step prompt system for liveness verification
-- ✅ Configurable liveness settings per assessment (enable, max attempts, threshold)
-- ✅ Screenshot capture during liveness countdown (640p max)
-- ✅ Screenshot capture 2 minutes after first block starts
+- ✅ Configurable liveness settings per assessment (enable, max attempts: default 5, threshold)
+- ✅ Screenshot capture during liveness countdown (640p max, with retry logic)
+- ✅ Screenshot capture 1 minute after first block starts (primary for comparison)
+- ✅ Screenshot capture 2 minutes after first block starts (fallback for comparison)
 - ✅ Photo ID capture screen with camera integration
-- ✅ Vision LLM integration (Google Gemini Vision) for face comparison
+- ✅ Vision LLM integration (Google Gemini Vision or OpenAI Vision) for face comparison
 - ✅ Vision LLM integration for Photo ID OCR and name extraction
+- ✅ Multi-language Photo ID support with transliteration
+- ✅ Name matching with permutation handling (handles different name orders, middle names)
 - ✅ Automatic identity verification on assessment submission
-- ✅ Face comparison certainty percentage calculation
+- ✅ Face comparison certainty percentage calculation (0-100)
 - ✅ Photo ID name matching with violation flagging
 - ✅ Platform settings UI for vision model selection
 - ✅ Vision-capable model filtering in LLM service
+- ✅ Screenshot display in review section with comparison results
+
+### ✅ Phase 8: Auto-Grading & Enhanced Review - COMPLETED
+- ✅ Automatic scoring for multiple-choice questions
+- ✅ Automatic scoring for multi-select questions
+- ✅ AI-powered grading for free-text, coding, and LaTeX blocks
+- ✅ Status labels: AI Graded, Auto-Graded, To Review, Reviewed
+- ✅ Score display in review interface with AI suggestions
+- ✅ Violations count column in submissions table
+- ✅ Domain whitelisting for login access control
+- ✅ Enhanced screenshot capture reliability with retry logic
 
 ## 🔧 Available Scripts
 
@@ -385,6 +408,8 @@ npm run db:push
 
 ### User Authentication
 - JWT-based authentication
+- Google OAuth integration
+- Domain whitelisting (restrict login to authorized email domains)
 - Role-based access control (Owner, Admin, Editor, Viewer)
 - Multi-tenant isolation via client IDs
 
@@ -406,14 +431,18 @@ npm run db:push
   - Face embedding extraction for identity verification during assessment
   - Configurable attempts and pass threshold per assessment
 - **Identity Verification**:
-  - Screenshot capture during liveness countdown (640p max resolution)
-  - Screenshot capture 2 minutes after first block starts
+  - Screenshot capture during liveness countdown (640p max resolution, with retry logic)
+  - Screenshot capture 1 minute after first block starts (primary comparison)
+  - Screenshot capture 2 minutes after first block starts (fallback comparison)
   - Photo ID capture with camera integration
-  - Vision LLM integration (Google Gemini Vision) for face comparison
+  - Vision LLM integration (Google Gemini Vision or OpenAI Vision) for face comparison
   - Vision LLM integration for Photo ID OCR and name extraction
+  - Multi-language Photo ID support with transliteration
+  - Name matching with permutation handling (handles different name orders, middle names)
   - Automatic identity verification on assessment submission
   - Face comparison certainty percentage (0-100)
   - Photo ID name matching with violation flagging for mismatches
+  - All screenshots displayed in review section with comparison results
 
 ## 🚀 Deployment
 

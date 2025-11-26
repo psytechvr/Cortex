@@ -624,6 +624,46 @@ export default function ProctoringCamera({ isActive: propIsActive = true, blockI
         await cameraUtilsRef.current.start();
         console.log("[ProctoringCamera] Camera started successfully!");
         
+        // Set up event listeners to notify parent when video is actually ready
+        // The video may not be ready immediately after camera.start(), so we listen for events
+        const notifyVideoReady = () => {
+          if (videoElement.readyState >= 2 && onVideoReady) {
+            console.log("[ProctoringCamera] Video ready, notifying parent component", {
+              readyState: videoElement.readyState,
+              videoWidth: videoElement.videoWidth,
+              videoHeight: videoElement.videoHeight,
+            });
+            onVideoReady(videoElement);
+            // Remove listeners after notifying
+            videoElement.removeEventListener("loadedmetadata", notifyVideoReady);
+            videoElement.removeEventListener("canplay", notifyVideoReady);
+            videoElement.removeEventListener("playing", notifyVideoReady);
+          }
+        };
+        
+        // Check if already ready
+        if (videoElement.readyState >= 2 && onVideoReady) {
+          console.log("[ProctoringCamera] Video already ready, notifying parent component");
+          onVideoReady(videoElement);
+        } else {
+          // Wait for video to be ready via event listeners
+          console.log("[ProctoringCamera] Video not ready yet (readyState:", videoElement.readyState, "), setting up event listeners");
+          videoElement.addEventListener("loadedmetadata", notifyVideoReady);
+          videoElement.addEventListener("canplay", notifyVideoReady);
+          videoElement.addEventListener("playing", notifyVideoReady);
+          
+          // Also check periodically as a fallback (in case events don't fire)
+          const checkInterval = setInterval(() => {
+            if (videoElement.readyState >= 2) {
+              clearInterval(checkInterval);
+              notifyVideoReady();
+            }
+          }, 100);
+          
+          // Clear interval after 10 seconds (shouldn't take that long)
+          setTimeout(() => clearInterval(checkInterval), 10000);
+        }
+        
         if (audioCtx && audioCtx.state === "suspended") {
           try {
             await audioCtx.resume();

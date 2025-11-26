@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2 } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 
 interface PlatformSettingsModalProps {
@@ -37,6 +37,14 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     openRouter: false,
   });
   const [showSuccess, setShowSuccess] = useState(false);
+  const [domainWhitelist, setDomainWhitelist] = useState<{
+    enabled: boolean;
+    domains: string[];
+  }>({
+    enabled: false,
+    domains: [],
+  });
+  const [newDomain, setNewDomain] = useState("");
 
   const queryClient = useQueryClient();
 
@@ -95,6 +103,12 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
         visionModel: settings.llmConfig.visionModel || "",
       });
     }
+    if (settings?.domainWhitelist) {
+      setDomainWhitelist({
+        enabled: settings.domainWhitelist.enabled || false,
+        domains: settings.domainWhitelist.domains || [],
+      });
+    }
   }, [settings]);
 
   useEffect(() => {
@@ -104,7 +118,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
   }, [visionModels]);
 
   const updateSettings = useMutation({
-    mutationFn: async (config: LLMConfig) => {
+    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] } }) => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/platform-settings", {
         method: "PUT",
@@ -112,7 +126,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ llmConfig: config }),
+        body: JSON.stringify(data),
       });
 
       if (!res.ok) {
@@ -153,7 +167,34 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
       },
       visionModel: llmConfig.visionModel || undefined,
     };
-    updateSettings.mutate(configToSave);
+    updateSettings.mutate({
+      llmConfig: configToSave,
+      domainWhitelist: domainWhitelist,
+    });
+  };
+
+  const addDomain = () => {
+    const domain = newDomain.trim().toLowerCase();
+    if (domain && !domainWhitelist.domains.includes(domain)) {
+      // Validate domain format (basic validation)
+      const domainRegex = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$/i;
+      if (domainRegex.test(domain)) {
+        setDomainWhitelist({
+          ...domainWhitelist,
+          domains: [...domainWhitelist.domains, domain],
+        });
+        setNewDomain("");
+      } else {
+        alert("Please enter a valid domain (e.g., example.com)");
+      }
+    }
+  };
+
+  const removeDomain = (domainToRemove: string) => {
+    setDomainWhitelist({
+      ...domainWhitelist,
+      domains: domainWhitelist.domains.filter((d) => d !== domainToRemove),
+    });
   };
 
   if (isLoading) {
@@ -401,6 +442,89 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                 )}
               </p>
             </div>
+          </div>
+        </div>
+
+        {/* Domain Whitelisting Section */}
+        <div className="border-t border-gray-200 pt-6 mt-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Shield className="w-5 h-5 text-gray-600" />
+            <h3 className="text-lg font-semibold text-gray-900">Domain Whitelisting</h3>
+          </div>
+          <p className="text-sm text-gray-600 mb-4">
+            Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Google OAuth.
+          </p>
+
+          <div className="space-y-4">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={domainWhitelist.enabled}
+                onChange={(e) =>
+                  setDomainWhitelist({
+                    ...domainWhitelist,
+                    enabled: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 text-blue-600 border-gray-300 rounded"
+              />
+              <span className="font-medium text-gray-900">Enable Domain Whitelisting</span>
+            </label>
+
+            {domainWhitelist.enabled && (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Allowed Domains
+                  </label>
+                  <div className="flex gap-2 mb-3">
+                    <input
+                      type="text"
+                      value={newDomain}
+                      onChange={(e) => setNewDomain(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addDomain();
+                        }
+                      }}
+                      placeholder="example.com"
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={addDomain}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add
+                    </button>
+                  </div>
+
+                  {domainWhitelist.domains.length > 0 ? (
+                    <div className="space-y-2">
+                      {domainWhitelist.domains.map((domain) => (
+                        <div
+                          key={domain}
+                          className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg"
+                        >
+                          <span className="text-sm font-medium text-gray-900">{domain}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeDomain(domain)}
+                            className="text-red-600 hover:text-red-800"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic">No domains added yet. Add domains to restrict login access.</p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

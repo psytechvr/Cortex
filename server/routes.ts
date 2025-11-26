@@ -56,7 +56,25 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (!user) {
           console.error("[OAuth] No user in request after authentication");
           return res.redirect("/login?error=no_user");
-  }
+        }
+
+        // Check domain whitelist if enabled
+        const settings = await storage.getPlatformSettings(user.clientId || "");
+        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains?.length > 0) {
+          const userEmail = user.email || "";
+          const userDomain = userEmail.split("@")[1]?.toLowerCase();
+          
+          if (!userDomain || !settings.domainWhitelist.domains.includes(userDomain)) {
+            console.log("[OAuth] Domain whitelist check failed:", {
+              userEmail,
+              userDomain,
+              allowedDomains: settings.domainWhitelist.domains,
+            });
+            return res.redirect("/login?error=domain_not_allowed");
+          }
+          
+          console.log("[OAuth] Domain whitelist check passed:", userDomain);
+        }
   
         // Get client role
         const clientUsers = await storage.getUsersForClient(user.clientId || "");
@@ -294,6 +312,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Submit assessment response
   app.post("/api/assessment/:publicUrl/submit", async (req, res) => {
     try {
+      console.log("[Routes] ========== SUBMISSION START ==========");
       console.log("[Routes] Submitting assessment for publicUrl:", req.params.publicUrl);
       console.log("[Routes] Request body:", JSON.stringify(req.body, null, 2));
       
@@ -307,7 +326,26 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(403).json({ error: "Assessment is not published" });
       }
 
-      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding, countdownScreenshot, twoMinuteScreenshot, photoIdScreenshot } = req.body;
+      const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding, countdownScreenshot, oneMinuteScreenshot, twoMinuteScreenshot, photoIdScreenshot } = req.body;
+      
+      console.log("[Routes] Screenshot data received:", {
+        hasOneMinuteScreenshot: !!oneMinuteScreenshot,
+        oneMinuteScreenshotLength: oneMinuteScreenshot?.length || 0,
+        oneMinuteScreenshotPreview: oneMinuteScreenshot?.substring(0, 100) || "none",
+        hasTwoMinuteScreenshot: !!twoMinuteScreenshot,
+        hasCountdownScreenshot: !!countdownScreenshot,
+      });
+      
+      // Process and validate integrity violations
+      const processedViolations = integrityViolations || {};
+      const violationCount = 
+        (processedViolations.copyAttempts || 0) +
+        (processedViolations.pasteAttempts?.length || 0) +
+        (processedViolations.proctoring?.lookAway?.length || 0) +
+        (processedViolations.proctoring?.multipleFaces?.length || 0) +
+        (processedViolations.fullScreenExits?.length || 0) +
+        (processedViolations.multipleScreens?.length || 0) +
+        (processedViolations.differentPerson?.length || 0);
       
       console.log("[Routes] Creating submission with:", {
         assessmentId: assessment.id,
@@ -317,7 +355,9 @@ export async function registerRoutes(app: Express): Promise<void> {
         lastName,
         name,
         responseCount: responses?.length || 0,
-        hasIntegrityViolations: !!integrityViolations
+        hasIntegrityViolations: !!integrityViolations,
+        violationCount,
+        integrityViolations: integrityViolations ? JSON.stringify(integrityViolations) : "none"
       });
       
       // Create submission with status "to_review" instead of "completed"
@@ -333,14 +373,20 @@ export async function registerRoutes(app: Express): Promise<void> {
         status: "to_review",
         progress: 100,
         submittedAt: new Date(),
-          integrityViolations: integrityViolations || { copyAttempts: 0, pasteAttempts: [] },
+          integrityViolations: processedViolations,
           systemInfo: systemInfo || undefined,
           faceEmbedding: faceEmbedding || undefined,
-          countdownScreenshot: countdownScreenshot || undefined,
-          twoMinuteScreenshot: twoMinuteScreenshot || undefined,
-          photoIdScreenshot: photoIdScreenshot || undefined,
+          countdownScreenshot: countdownScreenshot ? countdownScreenshot : null,
+          oneMinuteScreenshot: oneMinuteScreenshot ? oneMinuteScreenshot : null,
+          twoMinuteScreenshot: twoMinuteScreenshot ? twoMinuteScreenshot : null,
+          photoIdScreenshot: photoIdScreenshot ? photoIdScreenshot : null,
         });
-      console.log("[Routes] Submission created:", submission.id);
+      console.log("[Routes] Submission created:", submission.id, {
+        hasOneMinuteScreenshot: !!submission.oneMinuteScreenshot,
+        oneMinuteScreenshotLength: submission.oneMinuteScreenshot?.length || 0,
+        hasTwoMinuteScreenshot: !!submission.twoMinuteScreenshot,
+        hasCountdownScreenshot: !!submission.countdownScreenshot,
+      });
       } catch (submissionError: any) {
         console.error("[Routes] Error creating submission:", submissionError);
         console.error("[Routes] Submission error details:", {
@@ -373,14 +419,87 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
         
         console.log("[Routes] Creating block response for block:", response.blockId, "type:", block.type);
+        console.log("[Routes] Full response object:", JSON.stringify(response, null, 2));
         
         let responseData = response.responseData || {};
         
-        // Calculate score for comparison blocks
+        // Debug: Log responseData structure for multiple-choice
+        if (block.type === "multiple_choice") {
+          console.log("[Routes] 🔍 Multiple-choice block DEBUG:", {
+            responseData,
+            selectedOptionId: responseData.selectedOptionId,
+            responseObjectKeys: Object.keys(response),
+            hasResponseData: !!response.responseData,
+          });
+        }
+        
+        // Calculate score for auto-graded blocks (multiple choice, multi-select, and comparison blocks)
         let calculatedScore: number | null = null;
         let calculatedMaxScore: number | null = null;
         
-        if (block.type === "comparison_block" && block.config?.comparisonItems && responseData.comparisonResponses) {
+        // Auto-grade regular multiple-choice blocks
+        // IMPORTANT: Check both responseData.selectedOptionId AND response.selectedOptionId (client might send it at top level)
+        const selectedOptionId = responseData.selectedOptionId || (response as any).selectedOptionId;
+        
+        if (block.type === "multiple_choice" && block.config?.options && selectedOptionId) {
+          console.log(`[Routes] Auto-grading multiple-choice block ${block.id}:`, {
+            selectedOptionId: selectedOptionId,
+            fromResponseData: responseData.selectedOptionId,
+            fromResponseTopLevel: (response as any).selectedOptionId,
+            availableOptions: block.config.options.map((opt: any) => ({ value: opt.value, correct: opt.correct })),
+            blockPoints: block.config?.points || 1,
+          });
+          
+          const selectedOption = block.config.options.find((opt: any) => opt.value === selectedOptionId);
+          const blockPoints = block.config?.points || 1;
+          
+          console.log(`[Routes] Found selected option:`, selectedOption);
+          
+          if (selectedOption?.correct) {
+            calculatedScore = blockPoints;
+            calculatedMaxScore = blockPoints;
+            console.log(`[Routes] ✅ Auto-graded multiple-choice block ${block.id}: CORRECT answer, score = ${calculatedScore}/${calculatedMaxScore}`);
+          } else {
+            calculatedScore = 0;
+            calculatedMaxScore = blockPoints;
+            console.log(`[Routes] ❌ Auto-graded multiple-choice block ${block.id}: INCORRECT answer, score = 0/${calculatedMaxScore}`);
+          }
+        } else if (block.type === "multiple_choice") {
+          console.log(`[Routes] ⚠️ Cannot auto-grade multiple-choice block ${block.id}:`, {
+            hasOptions: !!block.config?.options,
+            hasSelectedOptionIdInResponseData: !!responseData.selectedOptionId,
+            hasSelectedOptionIdInResponse: !!(response as any).selectedOptionId,
+            selectedOptionIdInResponseData: responseData.selectedOptionId,
+            selectedOptionIdInResponse: (response as any).selectedOptionId,
+            optionsCount: block.config?.options?.length || 0,
+            responseDataKeys: Object.keys(responseData),
+            responseKeys: Object.keys(response),
+          });
+        }
+        // Auto-grade regular multi-select blocks
+        else if (block.type === "multi_select" && block.config?.options && responseData.selectedOptionIds) {
+          const correctOptions = block.config.options.filter((opt: any) => opt.correct) || [];
+          const selectedIds = responseData.selectedOptionIds;
+          const correctIds = correctOptions.map((opt: any) => opt.value);
+          const blockPoints = block.config?.points || 1;
+          
+          // Check if all correct options are selected and no incorrect options are selected
+          const isCorrect = correctIds.length === selectedIds.length && 
+            correctIds.every((id: string) => selectedIds.includes(id)) &&
+            selectedIds.every((id: string) => correctIds.includes(id));
+          
+          if (isCorrect) {
+            calculatedScore = blockPoints;
+            calculatedMaxScore = blockPoints;
+            console.log(`[Routes] Auto-graded multi-select block ${block.id}: correct answer, score = ${calculatedScore}`);
+          } else {
+            calculatedScore = 0;
+            calculatedMaxScore = blockPoints;
+            console.log(`[Routes] Auto-graded multi-select block ${block.id}: incorrect answer, score = 0`);
+          }
+        }
+        // Calculate score for comparison blocks
+        else if (block.type === "comparison_block" && block.config?.comparisonItems && responseData.comparisonResponses) {
           let blockTotalScore = 0;
           let blockMaxScore = 0;
           
@@ -423,6 +542,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           
           calculatedScore = blockTotalScore;
           calculatedMaxScore = blockMaxScore;
+          console.log(`[Routes] Auto-graded comparison block ${block.id}: score = ${calculatedScore} / ${calculatedMaxScore}`);
         }
         
         // Handle media uploads (audio/video) - upload to storage if blob is provided
@@ -473,6 +593,15 @@ export async function registerRoutes(app: Express): Promise<void> {
           const finalScore = calculatedScore !== null ? calculatedScore : (response.score || null);
           const finalMaxScore = calculatedMaxScore !== null ? calculatedMaxScore : (block.config?.points || null);
           
+          console.log(`[Routes] Creating block response for ${block.type} block ${block.id}:`, {
+            calculatedScore,
+            calculatedMaxScore,
+            finalScore,
+            finalMaxScore,
+            providedScore: response.score,
+            blockPoints: block.config?.points,
+          });
+          
           blockResponse = await storage.createBlockResponse({
           submissionId: submission.id,
           blockId: response.blockId,
@@ -480,7 +609,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             score: finalScore,
             maxScore: finalMaxScore,
         });
-        console.log("[Routes] Block response created:", blockResponse.id);
+        console.log("[Routes] Block response created:", blockResponse.id, "with score:", blockResponse.score, "/", blockResponse.maxScore);
         } catch (blockResponseError: any) {
           console.error(`[Routes] Error creating block response for block ${response.blockId}:`, blockResponseError);
           console.error("[Routes] Block response error details:", {
@@ -506,70 +635,267 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       console.log("[Routes] Submission completed successfully:", submission.id);
 
-      // Identity verification (if screenshots are available)
-      if (countdownScreenshot && twoMinuteScreenshot) {
-        try {
-          const { compareFaceImages, extractNameFromPhotoId } = await import("./services/visionService");
-          
-          // Compare countdown and 2-minute screenshots
-          const comparisonResult = await compareFaceImages(
-            countdownScreenshot,
-            twoMinuteScreenshot,
-            assessment.clientId
-          );
-          
-          // Extract name from Photo ID if available
-          let photoIdVerification: any = undefined;
-          if (photoIdScreenshot && firstName && lastName) {
-            try {
-              const extractionResult = await extractNameFromPhotoId(photoIdScreenshot, assessment.clientId);
-              const extractedName = extractionResult.extractedName.toLowerCase().trim();
-              const enteredName = `${firstName} ${lastName}`.toLowerCase().trim();
-              
-              // Simple name matching (check if extracted name contains entered name or vice versa)
-              const matches = extractedName.includes(enteredName) || enteredName.includes(extractedName);
-              
-              photoIdVerification = {
-                extractedName: extractionResult.extractedName,
-                matches,
-                model: extractionResult.model,
-                timestamp: extractionResult.timestamp,
+      // Identity verification (run independently for screenshot comparison and Photo ID)
+      console.log("[Routes] Starting identity verification", {
+        hasCountdownScreenshot: !!countdownScreenshot,
+        hasOneMinuteScreenshot: !!oneMinuteScreenshot,
+        hasTwoMinuteScreenshot: !!twoMinuteScreenshot,
+        hasPhotoIdScreenshot: !!photoIdScreenshot,
+        hasFirstName: !!firstName,
+        hasLastName: !!lastName,
+      });
+      
+      try {
+        const { compareFaceImages, extractNameFromPhotoId } = await import("./services/visionService");
+        const identityVerification: any = {};
+        
+        // Compare screenshots for face verification
+        // Priority: countdown vs 1-minute, then countdown vs 2-minute if 1-minute not available
+        if (countdownScreenshot && oneMinuteScreenshot) {
+          console.log("[Routes] Comparing countdown and 1-minute screenshots...");
+          try {
+            const comparisonResult = await compareFaceImages(
+              countdownScreenshot,
+              oneMinuteScreenshot,
+              assessment.clientId
+            );
+            identityVerification.screenshotComparison = {
+              ...comparisonResult,
+              comparisonType: "countdown_vs_1minute"
+            };
+            console.log("[Routes] ✅ Screenshot comparison (countdown vs 1-minute) completed:", comparisonResult);
+          } catch (comparisonError: any) {
+            console.error("[Routes] ❌ Error comparing countdown vs 1-minute screenshots:", comparisonError?.message || comparisonError);
+            identityVerification.screenshotComparison = {
+              error: comparisonError?.message || "Failed to compare screenshots",
+              comparisonType: "countdown_vs_1minute",
+              timestamp: new Date().toISOString(),
+            };
+            // Continue with Photo ID verification even if screenshot comparison fails
+          }
+        } else if (countdownScreenshot && twoMinuteScreenshot) {
+          // Fallback to 2-minute if 1-minute not available
+          console.log("[Routes] Comparing countdown and 2-minute screenshots (1-minute not available)...");
+          try {
+            const comparisonResult = await compareFaceImages(
+              countdownScreenshot,
+              twoMinuteScreenshot,
+              assessment.clientId
+            );
+            identityVerification.screenshotComparison = {
+              ...comparisonResult,
+              comparisonType: "countdown_vs_2minute"
+            };
+            console.log("[Routes] ✅ Screenshot comparison (countdown vs 2-minute) completed:", comparisonResult);
+          } catch (comparisonError: any) {
+            console.error("[Routes] ❌ Error comparing countdown vs 2-minute screenshots:", comparisonError?.message || comparisonError);
+            identityVerification.screenshotComparison = {
+              error: comparisonError?.message || "Failed to compare screenshots",
+              comparisonType: "countdown_vs_2minute",
+              timestamp: new Date().toISOString(),
+            };
+            // Continue with Photo ID verification even if screenshot comparison fails
+          }
+        } else {
+          console.log("[Routes] Skipping screenshot comparison - missing screenshots:", {
+            hasCountdown: !!countdownScreenshot,
+            hasOneMinute: !!oneMinuteScreenshot,
+            hasTwoMinute: !!twoMinuteScreenshot,
+          });
+        }
+        
+        // Extract name from Photo ID if available (runs independently)
+        // ALWAYS run Photo ID verification if screenshot is present, even if name fields are missing
+        if (photoIdScreenshot) {
+          console.log("[Routes] Extracting name from Photo ID...", {
+            hasPhotoId: true,
+            hasFirstName: !!firstName,
+            hasLastName: !!lastName,
+          });
+          try {
+            const extractionResult = await extractNameFromPhotoId(photoIdScreenshot, assessment.clientId);
+            const extractedNameRaw = extractionResult.extractedName.trim();
+            
+            console.log("[Routes] Photo ID extraction result:", {
+              extractedName: extractedNameRaw,
+            });
+            
+            // Only compare names if both firstName and lastName are provided
+            let matches: boolean | null = null;
+            let extractedFirstName: string | null = null;
+            let extractedLastName: string | null = null;
+            
+            if (firstName && lastName) {
+              // Normalize names for comparison (lowercase, remove extra spaces, remove punctuation)
+              const normalizeName = (name: string) => {
+                return name
+                  .toLowerCase()
+                  .trim()
+                  .replace(/[.,;:]/g, "") // Remove common punctuation
+                  .replace(/\s+/g, " "); // Normalize whitespace
               };
               
-              // Flag violation if name doesn't match
-              if (!matches) {
-                const currentViolations = submission.integrityViolations || {};
-                await storage.updateAssessmentSubmission(submission.id, {
-                  integrityViolations: {
-                    ...currentViolations,
-                    photoIdMismatch: [
-                      ...(currentViolations.photoIdMismatch || []),
-                      {
-                        timestamp: new Date().toISOString(),
-                        extractedName: extractionResult.extractedName,
-                        enteredName: `${firstName} ${lastName}`,
-                      },
-                    ],
-                  },
-                });
+              const normalizedExtracted = normalizeName(extractedNameRaw);
+              const normalizedEnteredFirst = normalizeName(firstName);
+              const normalizedEnteredLast = normalizeName(lastName);
+              const normalizedEnteredFull = `${normalizedEnteredFirst} ${normalizedEnteredLast}`;
+              const normalizedEnteredReversed = `${normalizedEnteredLast} ${normalizedEnteredFirst}`;
+              
+              // Try to extract first and last name from Photo ID for better matching
+              // Split by common separators (comma, space)
+              const nameParts = extractedNameRaw
+                .split(/[,;]/)
+                .map(part => part.trim())
+                .filter(part => part.length > 0);
+              
+              // If comma-separated, likely "Last, First" format
+              if (nameParts.length >= 2 && extractedNameRaw.includes(",")) {
+                extractedLastName = nameParts[0].trim();
+                extractedFirstName = nameParts.slice(1).join(" ").trim();
+              } else {
+                // Try to split by spaces - assume last word is last name, rest is first/middle names
+                const spaceParts = extractedNameRaw.trim().split(/\s+/);
+                if (spaceParts.length >= 2) {
+                  // Last word is likely last name
+                  extractedLastName = spaceParts[spaceParts.length - 1];
+                  extractedFirstName = spaceParts.slice(0, -1).join(" ");
+                } else {
+                  // Single word - can't determine, use full name
+                  extractedFirstName = extractedNameRaw;
+                }
               }
-            } catch (photoIdError) {
-              console.error("[Routes] Error extracting name from Photo ID:", photoIdError);
-              // Don't fail submission if Photo ID extraction fails
+              
+              console.log("[Routes] Parsed Photo ID name:", {
+                extractedFirstName,
+                extractedLastName,
+                fullExtracted: extractedNameRaw,
+              });
+              
+              // Multiple matching strategies to handle permutations:
+              // 1. Direct match: "John Smith" matches "John Smith"
+              // 2. Reversed match: "Smith John" matches "John Smith"
+              // 3. Contains match: "John Michael Smith" contains "John Smith"
+              // 4. Individual name match: Both first and last names appear (in any order)
+              // 5. Partial match: At least one name matches
+              
+              const normalizedExtractedFirst = extractedFirstName ? normalizeName(extractedFirstName) : "";
+              const normalizedExtractedLast = extractedLastName ? normalizeName(extractedLastName) : "";
+              const normalizedExtractedFull = normalizedExtracted;
+              const normalizedExtractedReversed = extractedLastName && extractedFirstName 
+                ? `${normalizeName(extractedLastName)} ${normalizeName(extractedFirstName)}`
+                : "";
+              
+              // Strategy 1: Direct full name match (forward or reversed)
+              const directMatch = 
+                normalizedExtractedFull === normalizedEnteredFull ||
+                normalizedExtractedFull === normalizedEnteredReversed ||
+                normalizedExtractedReversed === normalizedEnteredFull ||
+                normalizedExtractedReversed === normalizedEnteredReversed;
+              
+              // Strategy 2: Contains match (handles middle names)
+              const containsMatch =
+                normalizedExtractedFull.includes(normalizedEnteredFull) ||
+                normalizedExtractedFull.includes(normalizedEnteredReversed) ||
+                normalizedEnteredFull.includes(normalizedExtractedFull) ||
+                normalizedEnteredReversed.includes(normalizedExtractedFull);
+              
+              // Strategy 3: Individual name matching (both first and last appear, in any order)
+              let individualMatch = false;
+              if (extractedFirstName && extractedLastName) {
+                const hasFirst = normalizedExtractedFirst.includes(normalizedEnteredFirst) || 
+                                normalizedEnteredFirst.includes(normalizedExtractedFirst);
+                const hasLast = normalizedExtractedLast.includes(normalizedEnteredLast) || 
+                               normalizedEnteredLast.includes(normalizedExtractedLast);
+                individualMatch = hasFirst && hasLast;
+              }
+              
+              // Strategy 4: Word-by-word matching (handles permutations and middle names)
+              const extractedWords = new Set(normalizedExtractedFull.split(/\s+/).filter(w => w.length > 1));
+              const enteredWords = new Set([normalizedEnteredFirst, normalizedEnteredLast].filter(w => w.length > 0));
+              const allEnteredWordsPresent = Array.from(enteredWords).every(word => 
+                Array.from(extractedWords).some(extractedWord => 
+                  extractedWord.includes(word) || word.includes(extractedWord)
+                )
+              );
+              
+              // Match if any strategy succeeds
+              matches = directMatch || containsMatch || individualMatch || allEnteredWordsPresent;
+              
+              console.log("[Routes] Name comparison results:", {
+                extractedName: extractedNameRaw,
+                enteredName: `${firstName} ${lastName}`,
+                extractedFirstName,
+                extractedLastName,
+                directMatch,
+                containsMatch,
+                individualMatch,
+                allEnteredWordsPresent,
+                finalMatch: matches,
+              });
+            } else {
+              console.log("[Routes] Name fields missing, cannot compare Photo ID name");
             }
+            
+            identityVerification.photoIdVerification = {
+              extractedName: extractionResult.extractedName,
+              extractedFirstName: extractedFirstName || null,
+              extractedLastName: extractedLastName || null,
+              matches, // null if names not provided, boolean if they are
+              model: extractionResult.model,
+              timestamp: extractionResult.timestamp,
+            };
+            
+            console.log("[Routes] ✅ Photo ID verification completed:", {
+              matches: firstName && lastName ? matches : "N/A (names not provided)",
+              extractedName: extractionResult.extractedName,
+            });
+            
+            // Flag violation if name doesn't match (only if names were provided)
+            if (firstName && lastName && matches === false) {
+              const currentViolations = submission.integrityViolations || {};
+              const updatedViolations = {
+                ...currentViolations,
+                photoIdMismatch: [
+                  ...(currentViolations.photoIdMismatch || []),
+                  {
+                    timestamp: new Date().toISOString(),
+                    extractedName: extractionResult.extractedName,
+                    enteredName: `${firstName} ${lastName}`,
+                  },
+                ],
+              };
+              await storage.updateAssessmentSubmission(submission.id, {
+                integrityViolations: updatedViolations,
+              });
+              console.log("[Routes] ⚠️ Photo ID mismatch violation flagged", {
+                violationCount: updatedViolations.photoIdMismatch?.length || 0,
+                allViolations: Object.keys(updatedViolations)
+              });
+            }
+          } catch (photoIdError: any) {
+            console.error("[Routes] ❌ Error extracting name from Photo ID:", photoIdError?.message || photoIdError);
+            identityVerification.photoIdVerification = {
+              error: photoIdError?.message || "Failed to extract name from Photo ID",
+              timestamp: new Date().toISOString(),
+            };
+            // Don't fail submission if Photo ID extraction fails
           }
-          
-          // Update submission with identity verification results
-          await storage.updateAssessmentSubmission(submission.id, {
-            identityVerification: {
-              screenshotComparison: comparisonResult,
-              photoIdVerification,
-            },
-          });
-        } catch (visionError) {
-          console.error("[Routes] Error in identity verification:", visionError);
-          // Don't fail submission if vision verification fails
+        } else {
+          console.log("[Routes] Skipping Photo ID verification - no Photo ID screenshot");
         }
+        
+        // Update submission with identity verification results (if any)
+        if (Object.keys(identityVerification).length > 0) {
+          await storage.updateAssessmentSubmission(submission.id, {
+            identityVerification,
+          });
+          console.log("[Routes] ✅ Identity verification results saved to submission");
+        } else {
+          console.log("[Routes] ⚠️ No identity verification results to save");
+        }
+      } catch (visionError: any) {
+        console.error("[Routes] ❌ Fatal error in identity verification:", visionError?.message || visionError);
+        // Don't fail submission if vision verification fails
       }
 
       // Automatic AI Grading (if enabled)
@@ -774,14 +1100,16 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       }
 
-      // Determine if submission should be marked as "reviewed" or "to_review"
-      // A submission is "reviewed" if all blocks with points have been scored
-      // (either through auto-grading, AI grading, or manual review)
+      // Determine submission status based on how blocks were graded
+      // Status can be: "ai_graded", "auto_graded", "to_review", or "reviewed" (manual)
       // Fetch fresh responses after AI grading to ensure we have the latest scores
       const allResponses = await storage.getBlockResponses(submission.id);
       const allBlocks = await storage.getBlocks(assessment.id);
       let allBlocksGraded = true;
       const blocksNeedingReview: string[] = [];
+      let hasAIGradedBlocks = false;
+      let hasAutoGradedBlocks = false;
+      let hasManuallyGradedBlocks = false;
       
       console.log("[Routes] Checking if all blocks are graded:", {
         totalBlocks: allBlocks.length,
@@ -810,7 +1138,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           // A block is graded if:
           // 1. It has a response with a non-null score, OR
           // 2. It's auto-graded (multiple choice/multi-select) and has a response, OR
-          // 3. It has AI review configured and has been AI-graded (has aiReviewStatus)
+          // 3. It has AI review configured and has been successfully AI-graded (has aiReviewStatus AND score is set)
           if (!response) {
             // No response at all - might be optional or not answered
             // If it's required and has points, it should have a response
@@ -819,44 +1147,70 @@ export async function registerRoutes(app: Express): Promise<void> {
               blocksNeedingReview.push(block.id);
               console.log(`[Routes] Block ${block.id} is required but has no response`);
             }
-          } else if (response.score === null) {
-            // Has response but no score
-            // Check if it should have been auto-graded or AI-graded
-            if (isAutoGraded) {
-              // Auto-graded blocks should have scores - this is an issue
-              allBlocksGraded = false;
-              blocksNeedingReview.push(block.id);
-              console.log(`[Routes] Block ${block.id} is auto-graded but has no score`);
-            } else if (hasAIReview && assessment.settings?.enableAutomaticAIGrading) {
-              // AI-graded blocks should have scores after AI grading
-              // Check if AI grading actually ran (has aiReviewStatus)
-              if (!response.aiReviewStatus) {
-                allBlocksGraded = false;
-                blocksNeedingReview.push(block.id);
-                console.log(`[Routes] Block ${block.id} has AI review configured but was not AI-graded`);
-              } else {
-                // AI grading ran but score is still null - this shouldn't happen, but mark as needing review
-                allBlocksGraded = false;
-                blocksNeedingReview.push(block.id);
-                console.log(`[Routes] Block ${block.id} was AI-graded but score is null`);
-              }
+          } else if (response.score !== null && response.score !== undefined) {
+            // Has response with a score - block is graded
+            // Determine how it was graded
+            if (hasAIReview && response.aiReviewStatus && assessment.settings?.enableAutomaticAIGrading) {
+              // AI-graded block
+              hasAIGradedBlocks = true;
+              console.log(`[Routes] Block ${block.id} was AI-graded (status: ${response.aiReviewStatus}, score: ${response.score})`);
+            } else if (isAutoGraded) {
+              // Auto-graded block (multiple choice/multi-select)
+              hasAutoGradedBlocks = true;
+              console.log(`[Routes] Block ${block.id} was auto-graded (score: ${response.score})`);
             } else {
-              // Not auto-graded and no AI review - needs manual review
+              // Manually graded block (or AI-graded but not through automatic AI grading)
+              hasManuallyGradedBlocks = true;
+              console.log(`[Routes] Block ${block.id} was manually graded (score: ${response.score})`);
+            }
+          } else if (isAutoGraded) {
+            // Auto-graded blocks should have scores - this is an issue
+            allBlocksGraded = false;
+            blocksNeedingReview.push(block.id);
+            console.log(`[Routes] Block ${block.id} is auto-graded but has no score`);
+          } else if (hasAIReview && assessment.settings?.enableAutomaticAIGrading) {
+            // AI review configured and automatic AI grading is enabled
+            if (response.aiReviewStatus) {
+              // AI grading ran but didn't set a score - needs review
               allBlocksGraded = false;
               blocksNeedingReview.push(block.id);
-              console.log(`[Routes] Block ${block.id} needs manual review`);
+              console.log(`[Routes] Block ${block.id} was AI-graded but has no score - needs review`);
+            } else {
+              // AI review configured but not run yet (no aiReviewStatus)
+              allBlocksGraded = false;
+              blocksNeedingReview.push(block.id);
+              console.log(`[Routes] Block ${block.id} has AI review configured but was not AI-graded`);
             }
+          } else {
+            // Not auto-graded and no AI review - needs manual review
+            allBlocksGraded = false;
+            blocksNeedingReview.push(block.id);
+            console.log(`[Routes] Block ${block.id} needs manual review`);
           }
-          // If we get here, the block has a score, so it's graded
         }
       }
       
-      // Update status based on whether all blocks are graded
+      // Update status based on how blocks were graded
       if (allBlocksGraded) {
+        // Determine the appropriate status based on grading method
+        let finalStatus: string;
+        if (hasAIGradedBlocks && !hasManuallyGradedBlocks) {
+          // All blocks were AI-graded (may also have auto-graded blocks)
+          finalStatus = "ai_graded";
+          console.log("[Routes] Submission marked as ai_graded (all blocks AI-graded)");
+        } else if (hasAutoGradedBlocks && !hasAIGradedBlocks && !hasManuallyGradedBlocks) {
+          // All blocks were auto-graded (no AI or manual grading)
+          finalStatus = "auto_graded";
+          console.log("[Routes] Submission marked as auto_graded (all blocks auto-graded)");
+        } else {
+          // Mixed grading or manually reviewed - use "reviewed"
+          finalStatus = "reviewed";
+          console.log("[Routes] Submission marked as reviewed (mixed or manual grading)");
+        }
+        
         await storage.updateAssessmentSubmission(submission.id, {
-          status: "reviewed",
+          status: finalStatus,
         });
-        console.log("[Routes] Submission marked as reviewed (all blocks graded)");
       } else {
         // Keep as "to_review" - will be updated when manual review is completed
         console.log("[Routes] Submission marked as to_review (needs manual review)", {
@@ -1998,6 +2352,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             googleGemini: { enabled: false, model: "gemini-pro" },
             openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
           },
+          domainWhitelist: defaultSettings.domainWhitelist || { enabled: false, domains: [] },
         });
       }
       
@@ -2022,7 +2377,11 @@ export async function registerRoutes(app: Express): Promise<void> {
         openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
       };
       
-      res.json({ ...rest, llmConfig: safeLlmConfig });
+      res.json({ 
+        ...rest, 
+        llmConfig: safeLlmConfig,
+        domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
+      });
     } catch (error: any) {
       console.error("[Routes] Error fetching platform settings:", error);
       res.status(500).json({ 
@@ -2035,7 +2394,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
-      const { llmConfig, ...otherSettings } = req.body;
+      const { llmConfig, domainWhitelist, ...otherSettings } = req.body;
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
@@ -2071,11 +2430,16 @@ export async function registerRoutes(app: Express): Promise<void> {
                 : encryptApiKey(llmConfig.openRouter.apiKey))
             : currentLlmConfig.openRouter?.apiKey,
         } : currentLlmConfig.openRouter,
+        // Save vision model if provided
+        visionModel: llmConfig.visionModel !== undefined 
+          ? llmConfig.visionModel 
+          : currentLlmConfig.visionModel,
       } : currentLlmConfig;
       
       const settings = await storage.upsertPlatformSettings(clientId, {
         ...otherSettings,
         llmConfig: encryptedLlmConfig,
+        domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
       });
       
       // Return safe version (without API keys)
@@ -2093,10 +2457,12 @@ export async function registerRoutes(app: Express): Promise<void> {
           enabled: returnedLlmConfig.openRouter?.enabled || false,
           defaultModel: returnedLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
         },
+        visionModel: returnedLlmConfig.visionModel || "",
       } : {
         openai: { enabled: false, model: "gpt-4" },
         googleGemini: { enabled: false, model: "gemini-pro" },
         openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        visionModel: "",
       };
       
       res.json({ ...rest, llmConfig: safeLlmConfig });

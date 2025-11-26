@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { GoogleGenAI } from "@google/genai";
 
 /**
  * Compare two images using a vision LLM to determine if they show the same person
@@ -61,56 +62,54 @@ async function compareWithGemini(
   model: string,
   apiKey: string
 ): Promise<{ certainty: number; model: string; timestamp: string }> {
-  const modelName = model.includes("/") ? model.split("/").pop() : model;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            {
-              text: "Compare the 2 screenshots and output a certainty percentage that both pictures are of the same person. Respond with ONLY a number between 0 and 100, where 100 means definitely the same person and 0 means definitely different people.",
-            },
-            {
-              inline_data: {
-                mime_type: "image/jpeg",
-                data: image1Base64,
-              },
-            },
-            {
-              inline_data: {
-                mime_type: "image/jpeg",
-                data: image2Base64,
-              },
-            },
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => response.statusText);
-    throw new Error(`Gemini API error: ${response.status} ${errorText}`);
+  // Extract model name (handle formats like "models/gemini-1.5-pro" or just "gemini-1.5-pro")
+  let modelName = model;
+  if (model.includes("/")) {
+    modelName = model.split("/").pop() || model;
   }
-
-  const data = await response.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  // Remove "models/" prefix if present
+  modelName = modelName.replace(/^models\//, "");
   
-  // Extract number from response
-  const match = text.match(/\d+/);
-  const certainty = match ? Math.min(100, Math.max(0, parseInt(match[0], 10))) : 50;
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    
+    const contents = [
+      {
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: image1Base64,
+        },
+      },
+      {
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: image2Base64,
+        },
+      },
+      {
+        text: "Compare the 2 screenshots and output a certainty percentage that both pictures are of the same person. Respond with ONLY a number between 0 and 100, where 100 means definitely the same person and 0 means definitely different people.",
+      },
+    ];
 
-  return {
-    certainty,
-    model,
-    timestamp: new Date().toISOString(),
-  };
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: contents,
+    });
+
+    const text = response.text || "";
+    
+    // Extract number from response
+    const match = text.match(/\d+/);
+    const certainty = match ? Math.min(100, Math.max(0, parseInt(match[0], 10))) : 50;
+
+    return {
+      certainty,
+      model,
+      timestamp: new Date().toISOString(),
+    };
+  } catch (error: any) {
+    throw new Error(`Gemini API error: ${error?.message || error}`);
+  }
 }
 
 /**
@@ -226,53 +225,60 @@ export async function extractNameFromPhotoId(
 }
 
 /**
- * Extract name from Photo ID using Google Gemini Vision
+ * Extract name from Photo ID using Google Gemini Vision (using new @google/genai SDK)
  */
 async function extractNameWithGemini(
   imageBase64: string,
   model: string,
   apiKey: string
 ): Promise<{ extractedName: string; model: string; timestamp: string }> {
-  const modelName = model.includes("/") ? model.split("/").pop() : model;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            {
-              text: "Extract the full name (first name and last name) from this Photo ID. Respond with ONLY the name, no additional text or explanation.",
-            },
-            {
-              inline_data: {
-                mime_type: "image/jpeg",
-                data: imageBase64,
-              },
-            },
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text().catch(() => response.statusText);
-    throw new Error(`Gemini API error: ${response.status} ${errorText}`);
+  // Extract model name (handle formats like "models/gemini-1.5-pro" or just "gemini-1.5-pro")
+  let modelName = model;
+  if (model.includes("/")) {
+    modelName = model.split("/").pop() || model;
   }
+  // Remove "models/" prefix if present
+  modelName = modelName.replace(/^models\//, "");
+  
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    
+    const contents = [
+      {
+        inlineData: {
+          mimeType: "image/jpeg",
+          data: imageBase64,
+        },
+      },
+      {
+        text: `Extract the full name from this Photo ID. The ID may be in any language (English, Spanish, French, Arabic, Chinese, etc.).
 
-  const data = await response.json();
-  const extractedName = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+Important instructions:
+1. Extract the complete name as it appears on the ID (this may include first name, middle name(s), and last name)
+2. The name order may vary by country/culture (e.g., last name first in some countries)
+3. Return the name exactly as it appears on the ID, preserving the original order
+4. If the ID is in a non-Latin script (e.g., Arabic, Chinese, Japanese), transliterate it to Latin characters if possible, or return it as-is
+5. Respond with ONLY the full name as a single string, no additional text or explanation
 
-  return {
-    extractedName,
-    model,
-    timestamp: new Date().toISOString(),
-  };
+Format: Return the complete name as one string, for example: "John Michael Smith" or "Smith, John Michael" or "محمد أحمد" (transliterated if possible)`,
+      },
+    ];
+
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: contents,
+    });
+
+    const extractedName = response.text?.trim() || "";
+
+    return {
+      extractedName,
+      model,
+      timestamp: new Date().toISOString(),
+    };
+  } catch (error: any) {
+    throw new Error(`Gemini API error: ${error?.message || error}`);
+  }
 }
 
 /**
@@ -297,7 +303,16 @@ async function extractNameWithOpenAI(
           content: [
             {
               type: "text",
-              text: "Extract the full name (first name and last name) from this Photo ID. Respond with ONLY the name, no additional text or explanation.",
+              text: `Extract the full name from this Photo ID. The ID may be in any language (English, Spanish, French, Arabic, Chinese, etc.).
+
+Important instructions:
+1. Extract the complete name as it appears on the ID (this may include first name, middle name(s), and last name)
+2. The name order may vary by country/culture (e.g., last name first in some countries)
+3. Return the name exactly as it appears on the ID, preserving the original order
+4. If the ID is in a non-Latin script (e.g., Arabic, Chinese, Japanese), transliterate it to Latin characters if possible, or return it as-is
+5. Respond with ONLY the full name as a single string, no additional text or explanation
+
+Format: Return the complete name as one string, for example: "John Michael Smith" or "Smith, John Michael" or "محمد أحمد" (transliterated if possible)`,
             },
             {
               type: "image_url",

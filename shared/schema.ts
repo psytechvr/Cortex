@@ -123,7 +123,7 @@ export const assessments = pgTable("assessments", {
     passMark?: number; // Pass mark percentage (0-100)
     enableAutomaticAIGrading?: boolean; // Enable/disable automatic AI grading for blocks with AI review configured
     enableLivenessCheck?: boolean; // Enable liveness verification before assessment
-    livenessMaxAttempts?: number; // Maximum liveness check attempts (default: 3)
+    livenessMaxAttempts?: number; // Maximum liveness check attempts (default: 5)
     livenessPassThreshold?: number; // Pass threshold for liveness check (0-1, default: 0.6)
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
@@ -251,6 +251,7 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
     fullScreenExits?: Array<{ timestamp: string; reason: string }>; // Full screen exit violations: "exit", "visibility", "blur"
     multipleScreens?: Array<{ timestamp: string }>; // Multiple screen/monitor violations
     differentPerson?: Array<{ timestamp: string; screenshot?: string }>; // Different person detected than who passed liveness check
+    photoIdMismatch?: Array<{ timestamp: string; extractedName: string; enteredName: string }>; // Photo ID name mismatch violations
   }>().notNull().default({}),
   systemInfo: json("system_info").$type<{
     browser?: string; // Browser type (Chrome, Firefox, Safari, etc.)
@@ -265,6 +266,7 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
   }>(),
   faceEmbedding: json("face_embedding").$type<number[]>(), // Face embedding from liveness check for comparison during assessment
   countdownScreenshot: text("countdown_screenshot"), // Base64 data URL (local) or GCS path (production)
+  oneMinuteScreenshot: text("one_minute_screenshot"), // Base64 data URL (local) or GCS path (production)
   twoMinuteScreenshot: text("two_minute_screenshot"), // Base64 data URL (local) or GCS path (production)
   photoIdScreenshot: text("photo_id_screenshot"), // Base64 data URL (local) or GCS path (production)
   identityVerification: json("identity_verification").$type<{
@@ -272,10 +274,14 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
       certainty: number; // 0-100 percentage
       model: string; // Vision model used
       timestamp: string; // ISO timestamp
+      comparisonType?: string; // "countdown_vs_1minute" or "countdown_vs_2minute"
+      error?: string; // Error message if comparison failed
     };
     photoIdVerification?: {
-      extractedName: string; // Name extracted from Photo ID
-      matches: boolean; // Whether name matches entered name
+      extractedName: string; // Full name extracted from Photo ID
+      extractedFirstName?: string | null; // Parsed first name (if successfully parsed)
+      extractedLastName?: string | null; // Parsed last name (if successfully parsed)
+      matches: boolean | null; // Whether name matches entered name (null if names not provided)
       model: string; // Vision model used
       timestamp: string; // ISO timestamp
     };
@@ -439,6 +445,10 @@ export const platformSettings = pgTable("platform_settings", {
     };
     visionModel?: string; // Vision model for liveness/identity verification (e.g., "gemini-1.5-pro-vision")
   }>().notNull().default({}),
+  domainWhitelist: json("domain_whitelist").$type<{
+    enabled?: boolean; // Enable/disable domain whitelisting
+    domains?: string[]; // List of allowed email domains (e.g., ["example.com", "company.com"])
+  }>().notNull().default({ enabled: false, domains: [] }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

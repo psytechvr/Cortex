@@ -162,11 +162,14 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
       const initialScores: Record<string, number> = {};
       const initialFeedback: Record<string, string> = {};
       displayResponses.forEach((response: BlockResponse) => {
-        // Use AI review score if available and not overridden, otherwise use manual score
-        if (response.aiReviewScore !== null && !response.aiReviewOverridden) {
-          initialScores[response.blockId] = response.aiReviewScore;
-        } else if (response.score !== null) {
+        // Priority: use response.score (set by auto-grading or AI grading), 
+        // otherwise use aiReviewScore if available and not overridden
+        // response.score is the source of truth for what's been graded
+        if (response.score !== null && response.score !== undefined) {
           initialScores[response.blockId] = response.score;
+        } else if (response.aiReviewScore !== null && !response.aiReviewOverridden) {
+          // If score is not set but AI review score exists, use it
+          initialScores[response.blockId] = response.aiReviewScore;
         }
         if (response.reviewerFeedback) {
           initialFeedback[response.blockId] = response.reviewerFeedback;
@@ -828,17 +831,25 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     </span>
                   )}
                 </div>
-                <input
-                  type="number"
-                  min={0}
-                  max={block.config.points}
-                  value={scores[response.blockId] ?? response.score ?? 0}
-                  onChange={(e) => {
-                    const score = parseInt(e.target.value) || 0;
-                    setScores(prev => ({ ...prev, [response.blockId]: score }));
-                  }}
-                  className="w-32 px-3 py-2 border border-gray-300 rounded-lg"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={block.config.points}
+                    value={scores[response.blockId] ?? response.score ?? 0}
+                    onChange={(e) => {
+                      const score = parseInt(e.target.value) || 0;
+                      setScores(prev => ({ ...prev, [response.blockId]: score }));
+                    }}
+                    className="w-32 px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  {response.aiReviewScore !== null && response.aiReviewScore !== undefined && 
+                   (scores[response.blockId] ?? response.score ?? 0) !== response.aiReviewScore && (
+                    <span className="text-xs text-gray-500">
+                      (AI suggested: {response.aiReviewScore})
+                    </span>
+                  )}
+                </div>
               </div>
             )}
 
@@ -897,6 +908,10 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                 <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full ${
                   submission.status === "reviewed"
                     ? "bg-purple-100 text-purple-800"
+                    : submission.status === "ai_graded"
+                    ? "bg-green-100 text-green-800"
+                    : submission.status === "auto_graded"
+                    ? "bg-blue-100 text-blue-800"
                     : submission.status === "to_review"
                     ? "bg-yellow-100 text-yellow-800"
                     : submission.status === "in_progress"
@@ -904,6 +919,8 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     : "bg-gray-100 text-gray-800"
                 }`}>
                   {submission.status === "to_review" ? "To Review" : 
+                   submission.status === "ai_graded" ? "AI Graded" :
+                   submission.status === "auto_graded" ? "Auto-Graded" :
                    submission.status === "reviewed" ? "Reviewed" :
                    submission.status}
                 </span>
@@ -1186,7 +1203,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
           {/* Identity Verification Section */}
           {(() => {
             const identityVerification = displaySubmission.identityVerification;
-            const hasScreenshots = displaySubmission.countdownScreenshot || displaySubmission.twoMinuteScreenshot || displaySubmission.photoIdScreenshot;
+            const hasScreenshots = displaySubmission.countdownScreenshot || displaySubmission.oneMinuteScreenshot || displaySubmission.twoMinuteScreenshot || displaySubmission.photoIdScreenshot;
             const hasVerificationResults = identityVerification && (
               identityVerification.screenshotComparison || 
               identityVerification.photoIdVerification
@@ -1208,7 +1225,15 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <CheckCircle className={`w-5 h-5 ${identityVerification.screenshotComparison.certainty >= 70 ? 'text-green-600' : identityVerification.screenshotComparison.certainty >= 50 ? 'text-yellow-600' : 'text-red-600'}`} />
-                        <span className="font-medium text-blue-900">Face Comparison (Countdown vs 2-Minute Screenshot)</span>
+                        <span className="font-medium text-blue-900">
+                          Face Comparison {
+                            identityVerification.screenshotComparison?.comparisonType === "countdown_vs_1minute"
+                              ? "(Countdown vs 1-Minute Screenshot)"
+                              : identityVerification.screenshotComparison?.comparisonType === "countdown_vs_2minute"
+                              ? "(Countdown vs 2-Minute Screenshot)"
+                              : "(Countdown vs Screenshot)"
+                          }
+                        </span>
                       </div>
                       <div className="space-y-2">
                         <p className="text-sm text-blue-800">
@@ -1233,6 +1258,16 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                             <img 
                               src={displaySubmission.countdownScreenshot} 
                               alt="Countdown screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.oneMinuteScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">1-Minute Screenshot</p>
+                            <img 
+                              src={displaySubmission.oneMinuteScreenshot} 
+                              alt="1-minute screenshot" 
                               className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
                             />
                           </div>
@@ -1278,8 +1313,21 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                             ? 'text-green-800' 
                             : 'text-red-800'
                         }`}>
-                          <strong>Extracted Name:</strong> {identityVerification.photoIdVerification.extractedName}
+                          <strong>Extracted Name (Full):</strong> {identityVerification.photoIdVerification.extractedName}
                         </p>
+                        {(identityVerification.photoIdVerification.extractedFirstName || identityVerification.photoIdVerification.extractedLastName) && (
+                          <p className={`text-sm ${
+                            identityVerification.photoIdVerification.matches 
+                              ? 'text-green-800' 
+                              : 'text-red-800'
+                          }`}>
+                            <strong>Extracted (Parsed):</strong> {
+                              identityVerification.photoIdVerification.extractedFirstName && identityVerification.photoIdVerification.extractedLastName
+                                ? `${identityVerification.photoIdVerification.extractedFirstName} ${identityVerification.photoIdVerification.extractedLastName}`
+                                : identityVerification.photoIdVerification.extractedFirstName || identityVerification.photoIdVerification.extractedLastName || 'N/A'
+                            }
+                          </p>
+                        )}
                         <p className={`text-sm ${
                           identityVerification.photoIdVerification.matches 
                             ? 'text-green-800' 
@@ -1292,7 +1340,11 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                             ? 'text-green-800' 
                             : 'text-red-800'
                         }`}>
-                          <strong>Status:</strong> {identityVerification.photoIdVerification.matches ? '✅ Match' : '❌ Mismatch'}
+                          <strong>Status:</strong> {identityVerification.photoIdVerification.matches === null 
+                            ? '⚠️ Not compared (names not provided)' 
+                            : identityVerification.photoIdVerification.matches 
+                            ? '✅ Match' 
+                            : '❌ Mismatch'}
                         </p>
                         {!identityVerification.photoIdVerification.matches && (
                           <p className="text-xs text-red-700 font-medium">

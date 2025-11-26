@@ -441,10 +441,65 @@ export class Storage {
     return response;
   }
 
-  async getSubmissions(assessmentId: string, clientId: string): Promise<AssessmentSubmission[]> {
-    return await db
-      .select()
+  async getSubmissions(assessmentId: string, clientId: string): Promise<Array<AssessmentSubmission & {
+    assessment: Assessment & { project: Project & { campaign: Campaign } };
+  }>> {
+    console.log(`[Storage] Fetching submissions for assessmentId: ${assessmentId}, clientId: ${clientId}`);
+    // Use SQL joins to fetch all data in one query (same structure as getAllSubmissions)
+    const result = await db
+      .select({
+        // Submission fields
+        submissionId: assessmentSubmissions.id,
+        submissionAssessmentId: assessmentSubmissions.assessmentId,
+        submissionClientId: assessmentSubmissions.clientId,
+        submissionEmail: assessmentSubmissions.email,
+        submissionFirstName: assessmentSubmissions.firstName,
+        submissionLastName: assessmentSubmissions.lastName,
+        submissionName: assessmentSubmissions.name,
+        submissionStatus: assessmentSubmissions.status,
+        submissionProgress: assessmentSubmissions.progress,
+        submissionSubmittedAt: assessmentSubmissions.submittedAt,
+        submissionReviewerNotes: assessmentSubmissions.reviewerNotes,
+        submissionTotalScore: assessmentSubmissions.totalScore,
+        submissionMaxScore: assessmentSubmissions.maxScore,
+        submissionCreatedAt: assessmentSubmissions.createdAt,
+        submissionUpdatedAt: assessmentSubmissions.updatedAt,
+        // Assessment fields
+        assessmentId: assessments.id,
+        assessmentProjectId: assessments.projectId,
+        assessmentName: assessments.name,
+        assessmentDescription: assessments.description,
+        assessmentStatus: assessments.status,
+        assessmentPublicUrl: assessments.publicUrl,
+        assessmentVersion: assessments.version,
+        assessmentPublishedAt: assessments.publishedAt,
+        assessmentArchived: assessments.archived,
+        assessmentTags: assessments.tags,
+        assessmentSettings: assessments.settings,
+        assessmentCreatedAt: assessments.createdAt,
+        assessmentUpdatedAt: assessments.updatedAt,
+        // Project fields
+        projectId: projects.id,
+        projectCampaignId: projects.campaignId,
+        projectName: projects.name,
+        projectDescription: projects.description,
+        projectArchived: projects.archived,
+        projectTags: projects.tags,
+        projectCreatedAt: projects.createdAt,
+        projectUpdatedAt: projects.updatedAt,
+        // Campaign fields
+        campaignId: campaigns.id,
+        campaignName: campaigns.name,
+        campaignDescription: campaigns.description,
+        campaignArchived: campaigns.archived,
+        campaignTags: campaigns.tags,
+        campaignCreatedAt: campaigns.createdAt,
+        campaignUpdatedAt: campaigns.updatedAt,
+      })
       .from(assessmentSubmissions)
+      .innerJoin(assessments, eq(assessmentSubmissions.assessmentId, assessments.id))
+      .innerJoin(projects, eq(assessments.projectId, projects.id))
+      .innerJoin(campaigns, eq(projects.campaignId, campaigns.id))
       .where(
         and(
           eq(assessmentSubmissions.assessmentId, assessmentId),
@@ -452,6 +507,78 @@ export class Storage {
         )
       )
       .orderBy(desc(assessmentSubmissions.createdAt));
+
+    console.log(`[Storage] Found ${result.length} submissions with joins for assessment ${assessmentId}`);
+
+    // Transform the flat result into nested structure (same as getAllSubmissions)
+    const transformed = result.map((row) => ({
+      id: row.submissionId,
+      assessmentId: row.submissionAssessmentId,
+      clientId: row.submissionClientId,
+      email: row.submissionEmail,
+      firstName: row.submissionFirstName,
+      lastName: row.submissionLastName,
+      name: row.submissionName,
+      status: row.submissionStatus,
+      progress: row.submissionProgress,
+      submittedAt: row.submissionSubmittedAt,
+      reviewerNotes: row.submissionReviewerNotes,
+      totalScore: row.submissionTotalScore,
+      maxScore: row.submissionMaxScore,
+      createdAt: row.submissionCreatedAt,
+      updatedAt: row.submissionUpdatedAt,
+      assessment: {
+        id: row.assessmentId,
+        projectId: row.assessmentProjectId,
+        name: row.assessmentName,
+        description: row.assessmentDescription,
+        clientId: row.submissionClientId,
+        status: row.assessmentStatus,
+        publicUrl: row.assessmentPublicUrl,
+        version: row.assessmentVersion,
+        publishedAt: row.assessmentPublishedAt,
+        archived: row.assessmentArchived,
+        tags: row.assessmentTags,
+        settings: row.assessmentSettings,
+        createdAt: row.assessmentCreatedAt,
+        updatedAt: row.assessmentUpdatedAt,
+        project: {
+          id: row.projectId,
+          campaignId: row.projectCampaignId,
+          name: row.projectName,
+          description: row.projectDescription,
+          clientId: row.submissionClientId,
+          archived: row.projectArchived,
+          tags: row.projectTags,
+          createdAt: row.projectCreatedAt,
+          updatedAt: row.projectUpdatedAt,
+          campaign: {
+            id: row.campaignId,
+            name: row.campaignName,
+            description: row.campaignDescription,
+            clientId: row.submissionClientId,
+            archived: row.campaignArchived,
+            tags: row.campaignTags,
+            createdAt: row.campaignCreatedAt,
+            updatedAt: row.campaignUpdatedAt,
+          },
+        },
+      },
+    })) as Array<AssessmentSubmission & {
+      assessment: Assessment & { project: Project & { campaign: Campaign } };
+    }>;
+
+    console.log(`[Storage] Transformed ${transformed.length} submissions for assessment ${assessmentId}`);
+    if (transformed.length > 0) {
+      console.log(`[Storage] Sample submission:`, {
+        id: transformed[0].id,
+        assessmentName: transformed[0].assessment?.name,
+        projectName: transformed[0].assessment?.project?.name,
+        campaignName: transformed[0].assessment?.project?.campaign?.name,
+      });
+    }
+
+    return transformed;
   }
 
   async deleteAssessmentSubmission(id: string, clientId: string): Promise<void> {
