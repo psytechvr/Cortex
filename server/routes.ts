@@ -2337,28 +2337,97 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Platform Settings routes
   adminRouter.get("/platform-settings", async (req: any, res) => {
     try {
+      // Add explicit check for req.user
+      if (!req.user || !req.user.clientId) {
+        console.error("[Routes] GET /platform-settings: Missing req.user or clientId", {
+          hasUser: !!req.user,
+          hasClientId: !!req.user?.clientId,
+        });
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
       const clientId = req.user.clientId;
+      console.log("[Routes] GET /platform-settings: Fetching settings for clientId:", clientId);
       const settings = await storage.getPlatformSettings(clientId);
+      console.log("[Routes] GET /platform-settings: Settings fetched:", {
+        hasSettings: !!settings,
+        hasLlmConfig: !!settings?.llmConfig,
+        llmConfigType: typeof settings?.llmConfig,
+      });
       
       if (!settings) {
-        // Create default settings if they don't exist
-        const defaultSettings = await storage.upsertPlatformSettings(clientId, {});
+        console.log("[Routes] GET /platform-settings: No settings found, creating defaults");
+        // Create default settings with explicit structure to avoid undefined values
+        let defaultSettings;
+        try {
+          defaultSettings = await storage.upsertPlatformSettings(clientId, {
+            llmConfig: {
+              openai: { enabled: false, model: "gpt-4" },
+              googleGemini: { enabled: false, model: "gemini-pro" },
+              openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+              visionModel: "",
+            },
+            domainWhitelist: { enabled: false, domains: [] },
+          });
+          console.log("[Routes] GET /platform-settings: Default settings created:", {
+            hasLlmConfig: !!defaultSettings?.llmConfig,
+            llmConfigType: typeof defaultSettings?.llmConfig,
+          });
+        } catch (upsertError: any) {
+          console.error("[Routes] GET /platform-settings: Error creating default settings:", upsertError);
+          throw upsertError;
+        }
+        
         // Return safe version (without API keys)
         const { llmConfig, ...rest } = defaultSettings;
-        return res.json({
-          ...rest,
-          llmConfig: {
-            openai: { enabled: false, model: "gpt-4" },
-            googleGemini: { enabled: false, model: "gemini-pro" },
-            openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        const safeLlmConfig = (llmConfig && typeof llmConfig === 'object') ? {
+          openai: {
+            enabled: llmConfig.openai?.enabled || false,
+            model: llmConfig.openai?.model || "gpt-4",
           },
-          domainWhitelist: defaultSettings.domainWhitelist || { enabled: false, domains: [] },
-        });
+          googleGemini: {
+            enabled: llmConfig.googleGemini?.enabled || false,
+            model: llmConfig.googleGemini?.model || "gemini-pro",
+          },
+          openRouter: {
+            enabled: llmConfig.openRouter?.enabled || false,
+            defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
+          },
+          visionModel: llmConfig.visionModel || "",
+        } : {
+          openai: { enabled: false, model: "gpt-4" },
+          googleGemini: { enabled: false, model: "gemini-pro" },
+          openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+          visionModel: "",
+        };
+        
+        try {
+          // Explicitly construct response to avoid Date serialization issues
+          const response = {
+            id: defaultSettings.id,
+            clientId: defaultSettings.clientId,
+            branding: defaultSettings.branding || {},
+            domain: defaultSettings.domain || null,
+            emailTemplates: defaultSettings.emailTemplates || {},
+            storageProvider: defaultSettings.storageProvider || "s3",
+            storageConfig: defaultSettings.storageConfig || {},
+            llmConfig: safeLlmConfig,
+            domainWhitelist: defaultSettings.domainWhitelist || { enabled: false, domains: [] },
+            createdAt: defaultSettings.createdAt ? new Date(defaultSettings.createdAt).toISOString() : null,
+            updatedAt: defaultSettings.updatedAt ? new Date(defaultSettings.updatedAt).toISOString() : null,
+          };
+          console.log("[Routes] GET /platform-settings: Returning default settings response");
+          return res.json(response);
+        } catch (jsonError: any) {
+          console.error("[Routes] GET /platform-settings: Error serializing default settings response:", jsonError);
+          throw jsonError;
+        }
       }
       
       // Don't return API keys in response (security)
+      console.log("[Routes] GET /platform-settings: Processing existing settings");
       const { llmConfig, ...rest } = settings;
-      const safeLlmConfig = llmConfig ? {
+      const safeLlmConfig = (llmConfig && typeof llmConfig === 'object') ? {
         openai: {
           enabled: llmConfig.openai?.enabled || false,
           model: llmConfig.openai?.model || "gpt-4",
@@ -2371,19 +2440,40 @@ export async function registerRoutes(app: Express): Promise<void> {
           enabled: llmConfig.openRouter?.enabled || false,
           defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
         },
+        visionModel: llmConfig.visionModel || "",
       } : {
         openai: { enabled: false, model: "gpt-4" },
         googleGemini: { enabled: false, model: "gemini-pro" },
         openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        visionModel: "",
       };
       
-      res.json({ 
-        ...rest, 
-        llmConfig: safeLlmConfig,
-        domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
-      });
+      try {
+        // Explicitly construct response to avoid Date serialization issues
+        const response = { 
+          id: settings.id,
+          clientId: settings.clientId,
+          branding: settings.branding || {},
+          domain: settings.domain || null,
+          emailTemplates: settings.emailTemplates || {},
+          storageProvider: settings.storageProvider || "s3",
+          storageConfig: settings.storageConfig || {},
+          llmConfig: safeLlmConfig,
+          domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
+          createdAt: settings.createdAt ? new Date(settings.createdAt).toISOString() : null,
+          updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : null,
+        };
+        console.log("[Routes] GET /platform-settings: Returning existing settings response");
+        res.json(response);
+      } catch (jsonError: any) {
+        console.error("[Routes] GET /platform-settings: Error serializing existing settings response:", jsonError);
+        throw jsonError;
+      }
     } catch (error: any) {
       console.error("[Routes] Error fetching platform settings:", error);
+      console.error("[Routes] Error message:", error?.message);
+      console.error("[Routes] Error stack:", error?.stack);
+      console.error("[Routes] Error name:", error?.name);
       res.status(500).json({ 
         error: "Failed to fetch platform settings",
         details: process.env.NODE_ENV === "development" ? error?.message : undefined

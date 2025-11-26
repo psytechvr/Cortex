@@ -165,11 +165,19 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
         // Priority: use response.score (set by auto-grading or AI grading), 
         // otherwise use aiReviewScore if available and not overridden
         // response.score is the source of truth for what's been graded
+        // IMPORTANT: response.score can be 0 (for incorrect answers), so check for null/undefined specifically
         if (response.score !== null && response.score !== undefined) {
           initialScores[response.blockId] = response.score;
-        } else if (response.aiReviewScore !== null && !response.aiReviewOverridden) {
+          console.log(`[ReviewerView] Setting initial score for block ${response.blockId}:`, response.score, "(type:", typeof response.score, ")");
+        } else if (response.aiReviewScore !== null && response.aiReviewScore !== undefined && !response.aiReviewOverridden) {
           // If score is not set but AI review score exists, use it
           initialScores[response.blockId] = response.aiReviewScore;
+        } else {
+          console.log(`[ReviewerView] No score found for block ${response.blockId}:`, {
+            score: response.score,
+            aiReviewScore: response.aiReviewScore,
+            aiReviewOverridden: response.aiReviewOverridden,
+          });
         }
         if (response.reviewerFeedback) {
           initialFeedback[response.blockId] = response.reviewerFeedback;
@@ -836,18 +844,30 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     type="number"
                     min={0}
                     max={block.config.points}
-                    value={scores[response.blockId] ?? response.score ?? 0}
+                    value={scores[response.blockId] ?? response.score ?? (response.score === 0 ? 0 : '')}
                     onChange={(e) => {
-                      const score = parseInt(e.target.value) || 0;
+                      const value = e.target.value;
+                      let score: number;
+                      if (value === '') {
+                        // If empty, remove custom score entry for this block
+                        setScores(prev => {
+                          const { [response.blockId]: _, ...rest } = prev;
+                          return rest;
+                        });
+                        return;
+                      } else {
+                        score = parseInt(value, 10);
+                        if (isNaN(score)) score = 0;
+                      }
                       setScores(prev => ({ ...prev, [response.blockId]: score }));
                     }}
                     className="w-32 px-3 py-2 border border-gray-300 rounded-lg"
                   />
                   {response.aiReviewScore !== null && response.aiReviewScore !== undefined && 
-                   (scores[response.blockId] ?? response.score ?? 0) !== response.aiReviewScore && (
-                    <span className="text-xs text-gray-500">
-                      (AI suggested: {response.aiReviewScore})
-                    </span>
+                    (scores[response.blockId] ?? response.score ?? 0) !== response.aiReviewScore && (
+                      <span className="text-xs text-gray-500">
+                        (AI suggested: {response.aiReviewScore})
+                      </span>
                   )}
                 </div>
               </div>
@@ -1181,6 +1201,78 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                         <span className="text-sm font-medium text-green-900">
                           No integrity violations detected
                         </span>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Screenshot Comparison for Identity Verification */}
+                  {displaySubmission.identityVerification?.screenshotComparison && (
+                    <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-3">
+                        <CheckCircle className={`w-5 h-5 ${
+                          displaySubmission.identityVerification.screenshotComparison.certainty >= 70 
+                            ? 'text-green-600' 
+                            : displaySubmission.identityVerification.screenshotComparison.certainty >= 50 
+                            ? 'text-yellow-600' 
+                            : 'text-red-600'
+                        }`} />
+                        <span className="font-medium text-blue-900">
+                          Face Comparison {
+                            displaySubmission.identityVerification.screenshotComparison.comparisonType === "countdown_vs_1minute"
+                              ? "(Countdown vs 1-Minute Screenshot)"
+                              : displaySubmission.identityVerification.screenshotComparison.comparisonType === "countdown_vs_2minute"
+                              ? "(Countdown vs 2-Minute Screenshot)"
+                              : "(Countdown vs Screenshot)"
+                          }
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-sm text-blue-800">
+                          <strong>Certainty:</strong> {displaySubmission.identityVerification.screenshotComparison.certainty}%
+                        </p>
+                        <p className="text-xs text-blue-700">
+                          Model: {displaySubmission.identityVerification.screenshotComparison.model} | 
+                          Timestamp: {new Date(displaySubmission.identityVerification.screenshotComparison.timestamp).toLocaleString()}
+                        </p>
+                        {displaySubmission.identityVerification.screenshotComparison.certainty < 70 && (
+                          <p className="text-xs text-red-700 font-medium">
+                            ⚠️ Low certainty - possible identity mismatch detected
+                          </p>
+                        )}
+                      </div>
+                      
+                      {/* Screenshot Gallery */}
+                      <div className="mt-4 grid grid-cols-2 gap-4">
+                        {displaySubmission.countdownScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">Countdown Screenshot</p>
+                            <img 
+                              src={displaySubmission.countdownScreenshot} 
+                              alt="Countdown screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.oneMinuteScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">1-Minute Screenshot</p>
+                            <img 
+                              src={displaySubmission.oneMinuteScreenshot} 
+                              alt="1-minute screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
+                        {displaySubmission.twoMinuteScreenshot && (
+                          <div>
+                            <p className="text-xs font-medium text-blue-900 mb-2">2-Minute Screenshot</p>
+                            <img 
+                              src={displaySubmission.twoMinuteScreenshot} 
+                              alt="2-minute screenshot" 
+                              className="w-full rounded border border-blue-300 max-h-48 object-contain bg-gray-100"
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
