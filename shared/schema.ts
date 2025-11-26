@@ -1,5 +1,18 @@
+/**
+ * Database Schema for Assessment Builder
+ * 
+ * Optimized for Google Cloud SQL PostgreSQL:
+ * - Includes performance indexes for frequently queried fields
+ * - All data types are Cloud SQL compatible
+ * - Foreign key indexes are automatically created by PostgreSQL
+ * 
+ * Migration Notes:
+ * - Use `npm run db:generate` to create migration files
+ * - Use `npm run db:push` to apply schema changes directly (development)
+ * - For production, use generated migrations
+ */
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, boolean, integer, json } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, boolean, integer, json, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -23,7 +36,11 @@ export const users = pgTable("users", {
   active: boolean("active").notNull().default(true), // Can disable users without deleting
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  emailIdx: index("users_email_idx").on(table.email),
+  googleIdIdx: index("users_google_id_idx").on(table.googleId),
+  activeIdx: index("users_active_idx").on(table.active),
+}));
 
 // Clients schema - for multi-tenant management
 export const clients = pgTable("clients", {
@@ -33,7 +50,9 @@ export const clients = pgTable("clients", {
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  activeIdx: index("clients_active_idx").on(table.active),
+}));
 
 // Client users - many-to-many relationship
 export const clientUsers = pgTable("client_users", {
@@ -42,7 +61,11 @@ export const clientUsers = pgTable("client_users", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   role: text("role").notNull().default("viewer"), // owner, admin, editor, viewer
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  clientIdIdx: index("client_users_client_id_idx").on(table.clientId),
+  userIdIdx: index("client_users_user_id_idx").on(table.userId),
+  clientUserIdx: uniqueIndex("client_users_client_user_idx").on(table.clientId, table.userId),
+}));
 
 // User access permissions - granular access control for assessments, projects, campaigns
 export const userAccessPermissions = pgTable("user_access_permissions", {
@@ -54,7 +77,12 @@ export const userAccessPermissions = pgTable("user_access_permissions", {
   permission: text("permission").notNull().default("view"), // "view", "edit", "review"
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  userIdIdx: index("user_access_permissions_user_id_idx").on(table.userId),
+  clientIdIdx: index("user_access_permissions_client_id_idx").on(table.clientId),
+  resourceIdx: index("user_access_permissions_resource_idx").on(table.resourceType, table.resourceId),
+  userResourceIdx: index("user_access_permissions_user_resource_idx").on(table.userId, table.resourceType, table.resourceId),
+}));
 
 // User invites - for email-based user invitations
 export const userInvites = pgTable("user_invites", {
@@ -67,7 +95,12 @@ export const userInvites = pgTable("user_invites", {
   expiresAt: timestamp("expires_at").notNull(), // Invite expiration (e.g., 7 days)
   acceptedAt: timestamp("accepted_at"), // When the invite was accepted
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  tokenIdx: index("user_invites_token_idx").on(table.token),
+  emailIdx: index("user_invites_email_idx").on(table.email),
+  clientIdIdx: index("user_invites_client_id_idx").on(table.clientId),
+  expiresAtIdx: index("user_invites_expires_at_idx").on(table.expiresAt),
+}));
 
 // =============================================================================
 // ASSESSMENT BUILDER SCHEMA
@@ -83,7 +116,11 @@ export const campaigns = pgTable("campaigns", {
   tags: json("tags").$type<string[]>().notNull().default([]),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  clientIdIdx: index("campaigns_client_id_idx").on(table.clientId),
+  archivedIdx: index("campaigns_archived_idx").on(table.archived),
+  clientArchivedIdx: index("campaigns_client_archived_idx").on(table.clientId, table.archived),
+}));
 
 // Projects - assessments grouped under campaigns
 export const projects = pgTable("projects", {
@@ -96,7 +133,12 @@ export const projects = pgTable("projects", {
   tags: json("tags").$type<string[]>().notNull().default([]),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  campaignIdIdx: index("projects_campaign_id_idx").on(table.campaignId),
+  clientIdIdx: index("projects_client_id_idx").on(table.clientId),
+  archivedIdx: index("projects_archived_idx").on(table.archived),
+  clientArchivedIdx: index("projects_client_archived_idx").on(table.clientId, table.archived),
+}));
 
 // Assessments - individual assessment instances with versioning
 export const assessments = pgTable("assessments", {
@@ -128,7 +170,15 @@ export const assessments = pgTable("assessments", {
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  projectIdIdx: index("assessments_project_id_idx").on(table.projectId),
+  clientIdIdx: index("assessments_client_id_idx").on(table.clientId),
+  publicUrlIdx: index("assessments_public_url_idx").on(table.publicUrl),
+  statusIdx: index("assessments_status_idx").on(table.status),
+  archivedIdx: index("assessments_archived_idx").on(table.archived),
+  clientStatusIdx: index("assessments_client_status_idx").on(table.clientId, table.status),
+  publishedAtIdx: index("assessments_published_at_idx").on(table.publishedAt),
+}));
 
 // Blocks - individual question/element blocks within assessments
 export const blocks = pgTable("blocks", {
@@ -220,7 +270,12 @@ export const blocks = pgTable("blocks", {
   }>().notNull().default({}),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  assessmentIdIdx: index("blocks_assessment_id_idx").on(table.assessmentId),
+  orderIdx: index("blocks_order_idx").on(table.assessmentId, table.order),
+  groupIdIdx: index("blocks_group_id_idx").on(table.groupId),
+  typeIdx: index("blocks_type_idx").on(table.type),
+}));
 
 // Assessment submissions - user submissions for assessments
 export const assessmentSubmissions = pgTable("assessment_submissions", {
@@ -288,7 +343,16 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
   }>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  assessmentIdIdx: index("assessment_submissions_assessment_id_idx").on(table.assessmentId),
+  clientIdIdx: index("assessment_submissions_client_id_idx").on(table.clientId),
+  emailIdx: index("assessment_submissions_email_idx").on(table.email),
+  statusIdx: index("assessment_submissions_status_idx").on(table.status),
+  submittedAtIdx: index("assessment_submissions_submitted_at_idx").on(table.submittedAt),
+  createdAtIdx: index("assessment_submissions_created_at_idx").on(table.createdAt),
+  assessmentStatusIdx: index("assessment_submissions_assessment_status_idx").on(table.assessmentId, table.status),
+  clientStatusIdx: index("assessment_submissions_client_status_idx").on(table.clientId, table.status),
+}));
 
 // Liveness checks - verification attempts before assessment
 export const livenessChecks = pgTable("liveness_checks", {
@@ -309,7 +373,14 @@ export const livenessChecks = pgTable("liveness_checks", {
   faceEmbedding: json("face_embedding").$type<number[]>(), // Face embedding for comparison
   adminApproved: boolean("admin_approved").notNull().default(false), // For failed attempts requiring approval
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => ({
+  submissionIdIdx: index("liveness_checks_submission_id_idx").on(table.submissionId),
+  assessmentIdIdx: index("liveness_checks_assessment_id_idx").on(table.assessmentId),
+  clientIdIdx: index("liveness_checks_client_id_idx").on(table.clientId),
+  passedIdx: index("liveness_checks_passed_idx").on(table.passed),
+  adminApprovedIdx: index("liveness_checks_admin_approved_idx").on(table.adminApproved),
+  createdAtIdx: index("liveness_checks_created_at_idx").on(table.createdAt),
+}));
 
 // Block responses - individual responses to blocks within a submission
 export const blockResponses = pgTable("block_responses", {
@@ -372,7 +443,13 @@ export const blockResponses = pgTable("block_responses", {
   aiReviewOverridden: boolean("ai_review_overridden").notNull().default(false), // Whether score was manually overridden
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  submissionIdIdx: index("block_responses_submission_id_idx").on(table.submissionId),
+  blockIdIdx: index("block_responses_block_id_idx").on(table.blockId),
+  submissionBlockIdx: uniqueIndex("block_responses_submission_block_idx").on(table.submissionId, table.blockId),
+  aiReviewStatusIdx: index("block_responses_ai_review_status_idx").on(table.aiReviewStatus),
+  autoGradedIdx: index("block_responses_auto_graded_idx").on(table.autoGraded),
+}));
 
 // =============================================================================
 // API & INTEGRATION SCHEMA
@@ -391,7 +468,11 @@ export const apiKeys = pgTable("api_keys", {
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  clientIdIdx: index("api_keys_client_id_idx").on(table.clientId),
+  keyHashIdx: index("api_keys_key_hash_idx").on(table.keyHash),
+  activeIdx: index("api_keys_active_idx").on(table.active),
+}));
 
 // Webhook events - log of webhook triggers
 export const webhookEvents = pgTable("webhook_events", {
@@ -405,7 +486,13 @@ export const webhookEvents = pgTable("webhook_events", {
   retryCount: integer("retry_count").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
   sentAt: timestamp("sent_at"),
-});
+}, (table) => ({
+  apiKeyIdIdx: index("webhook_events_api_key_id_idx").on(table.apiKeyId),
+  eventTypeIdx: index("webhook_events_event_type_idx").on(table.eventType),
+  statusIdx: index("webhook_events_status_idx").on(table.status),
+  createdAtIdx: index("webhook_events_created_at_idx").on(table.createdAt),
+  statusCreatedIdx: index("webhook_events_status_created_idx").on(table.status, table.createdAt),
+}));
 
 // =============================================================================
 // PLATFORM SETTINGS
@@ -451,7 +538,9 @@ export const platformSettings = pgTable("platform_settings", {
   }>().notNull().default({ enabled: false, domains: [] }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  clientIdIdx: index("platform_settings_client_id_idx").on(table.clientId),
+}));
 
 // =============================================================================
 // INSERT SCHEMAS
