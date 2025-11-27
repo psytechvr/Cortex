@@ -11,6 +11,8 @@ import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { reviewBlockResponse } from "./services/aiReviewService";
 import { getAvailableLLMModels } from "./services/llmModelService";
+import { generateAIAssessment } from "./services/aiAssessmentService";
+import { transcribeBlockResponse } from "./services/transcriptionService";
 
 export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
@@ -580,6 +582,27 @@ export async function registerRoutes(app: Express): Promise<void> {
               };
               
               console.log(`[Routes] Uploaded media to ${uploadResult.provider}:`, uploadResult.key);
+
+              // Transcribe audio/video if AI grading is enabled for this block
+              if (block.config?.aiReviewProvider) {
+                try {
+                  console.log(`[Routes] Transcribing ${block.type} for AI grading...`);
+                  const transcription = await transcribeBlockResponse(
+                    assessment.clientId,
+                    buffer,
+                    contentType
+                  );
+                  
+                  if (transcription) {
+                    responseData.transcription = transcription;
+                    console.log(`[Routes] Transcription completed (${transcription.length} characters)`);
+                  }
+                } catch (transcriptionError: any) {
+                  console.error("[Routes] Failed to transcribe media:", transcriptionError);
+                  // Don't fail the submission if transcription fails - AI grading can still work with placeholder
+                  // The transcription will be null/undefined, and AI review service will handle it
+                }
+              }
             }
           } catch (uploadError) {
             console.error("[Routes] Failed to upload media, keeping data URL:", uploadError);
@@ -1495,6 +1518,95 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Generate AI assessment - MUST come before /assessments/:id routes
+  adminRouter.post("/assessments/generate", async (req: any, res) => {
+    try {
+      const { projectId, name, jobRole, jobDescription, skills, level, intendedUse, blockTypes } = req.body;
+      const clientId = req.user.clientId;
+      
+      // Validation
+      if (!projectId) {
+        return res.status(400).json({ error: "projectId is required" });
+      }
+      if (!name || !jobRole || !jobDescription) {
+        return res.status(400).json({ error: "name, jobRole, and jobDescription are required" });
+      }
+      if (!skills || !Array.isArray(skills) || skills.length === 0) {
+        return res.status(400).json({ error: "At least one skill is required" });
+      }
+      if (!blockTypes || !Array.isArray(blockTypes) || blockTypes.length === 0) {
+        return res.status(400).json({ error: "At least one block type is required" });
+      }
+      if (!["junior", "semi-senior", "senior", "pro"].includes(level)) {
+        return res.status(400).json({ error: "Invalid level. Must be: junior, semi-senior, senior, or pro" });
+      }
+      if (intendedUse !== "recruiting") {
+        return res.status(400).json({ error: "Only 'recruiting' intended use is currently supported" });
+      }
+
+      // Get AI builder model from platform settings
+      const platformSettings = await storage.getPlatformSettings(clientId);
+      const aiBuilderModel = platformSettings?.llmConfig?.aiBuilderModel;
+      
+      if (!aiBuilderModel) {
+        return res.status(400).json({ 
+          error: "AI Builder model not configured. Please configure it in Platform Settings." 
+        });
+      }
+
+      console.log(`[Routes] Generating AI assessment: name=${name}, projectId=${projectId}, clientId=${clientId}, model=${aiBuilderModel}`);
+      console.log(`[Routes] Generation params:`, {
+        jobRole,
+        skills,
+        level,
+        intendedUse,
+        blockTypes,
+      });
+
+      // Generate assessment using AI
+      const result = await generateAIAssessment({
+        clientId,
+        projectId,
+        name,
+        jobRole,
+        jobDescription,
+        skills,
+        level,
+        intendedUse,
+        blockTypes,
+        aiBuilderModel,
+      });
+
+      // Get the created assessment
+      const assessment = await storage.getAssessment(result.assessmentId, clientId);
+      if (!assessment) {
+        throw new Error("Failed to retrieve created assessment");
+      }
+
+      console.log(`[Routes] AI assessment created successfully:`, {
+        assessmentId: result.assessmentId,
+        blocksCreated: result.blocksCreated,
+      });
+      
+      res.json({
+        assessment,
+        blocksCreated: result.blocksCreated,
+        message: `Assessment generated successfully with ${result.blocksCreated} blocks.`,
+      });
+    } catch (error: any) {
+      console.error("[Routes] Error generating AI assessment:", error);
+      console.error("[Routes] Error details:", {
+        message: error?.message,
+        code: error?.code,
+        detail: error?.detail,
+      });
+      res.status(500).json({ 
+        error: "Failed to generate assessment",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   adminRouter.post("/assessments", async (req: any, res) => {
     try {
       const { name, description, projectId } = req.body;
@@ -2366,6 +2478,7 @@ export async function registerRoutes(app: Express): Promise<void> {
               googleGemini: { enabled: false, model: "gemini-pro" },
               openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
               visionModel: "",
+              aiBuilderModel: "",
             },
             domainWhitelist: { enabled: false, domains: [] },
           });
@@ -2394,11 +2507,13 @@ export async function registerRoutes(app: Express): Promise<void> {
             defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
           },
           visionModel: llmConfig.visionModel || "",
+          aiBuilderModel: llmConfig.aiBuilderModel || "",
         } : {
           openai: { enabled: false, model: "gpt-4" },
           googleGemini: { enabled: false, model: "gemini-pro" },
           openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
           visionModel: "",
+          aiBuilderModel: "",
         };
         
         try {
@@ -2441,11 +2556,13 @@ export async function registerRoutes(app: Express): Promise<void> {
           defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
         },
         visionModel: llmConfig.visionModel || "",
+        aiBuilderModel: llmConfig.aiBuilderModel || "",
       } : {
         openai: { enabled: false, model: "gpt-4" },
         googleGemini: { enabled: false, model: "gemini-pro" },
         openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
         visionModel: "",
+        aiBuilderModel: "",
       };
       
       try {
@@ -2524,6 +2641,10 @@ export async function registerRoutes(app: Express): Promise<void> {
         visionModel: llmConfig.visionModel !== undefined 
           ? llmConfig.visionModel 
           : currentLlmConfig.visionModel,
+        // Save AI builder model if provided
+        aiBuilderModel: llmConfig.aiBuilderModel !== undefined 
+          ? llmConfig.aiBuilderModel 
+          : currentLlmConfig.aiBuilderModel,
       } : currentLlmConfig;
       
       const settings = await storage.upsertPlatformSettings(clientId, {
@@ -2548,11 +2669,13 @@ export async function registerRoutes(app: Express): Promise<void> {
           defaultModel: returnedLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
         },
         visionModel: returnedLlmConfig.visionModel || "",
+        aiBuilderModel: returnedLlmConfig.aiBuilderModel || "",
       } : {
         openai: { enabled: false, model: "gpt-4" },
         googleGemini: { enabled: false, model: "gemini-pro" },
         openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
         visionModel: "",
+        aiBuilderModel: "",
       };
       
       res.json({ ...rest, llmConfig: safeLlmConfig });

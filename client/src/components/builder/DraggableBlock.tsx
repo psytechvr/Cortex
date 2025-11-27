@@ -69,6 +69,11 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
                   Required
                 </span>
               )}
+              {block.config?.points && block.config.points > 0 && (
+                <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                  {block.config.points} {block.config.points === 1 ? 'point' : 'points'}
+                </span>
+              )}
               {block.timeLimitSeconds && (
                 <span className="text-xs text-gray-500">
                   ⏱️ {block.timeLimitSeconds}s limit

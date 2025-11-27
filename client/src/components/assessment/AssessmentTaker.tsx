@@ -1170,6 +1170,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
         {/* Video Response */}
         {block.type === "video_response" && (
           <VideoRecorder
+            key={block.id} // Force new instance for each block
             onRecordingComplete={(blob) => {
               const url = URL.createObjectURL(blob);
               updateResponse(block.id || '', { blob, url });

@@ -21,6 +21,7 @@ interface LLMConfig {
     enabled: boolean;
   };
   visionModel?: string;
+  aiBuilderModel?: string;
 }
 
 export default function PlatformSettingsModal({ onClose }: PlatformSettingsModalProps) {
@@ -29,8 +30,11 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     googleGemini: { apiKey: "", enabled: false },
     openRouter: { apiKey: "", enabled: false },
     visionModel: "",
+    aiBuilderModel: "",
   });
   const [availableVisionModels, setAvailableVisionModels] = useState<Array<{ id: string; name: string; provider: string }>>([]);
+  const [aiBuilderProvider, setAiBuilderProvider] = useState<"openai" | "googleGemini" | "openRouter" | "">("");
+  const [availableAIBuilderModels, setAvailableAIBuilderModels] = useState<Array<{ id: string; name: string; provider: string }>>([]);
   const [showKeys, setShowKeys] = useState({
     openai: false,
     googleGemini: false,
@@ -84,6 +88,30 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     },
   });
 
+  // Fetch available LLM models for AI Builder
+  const { data: allLLMModels } = useQuery<{
+    openai: Array<{ id: string; name: string; provider: string }>;
+    googleGemini: Array<{ id: string; name: string; provider: string }>;
+    openRouter: Array<{ id: string; name: string; provider: string }>;
+  }>({
+    queryKey: ["llm-models"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/llm-models", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return { openai: [], googleGemini: [], openRouter: [] };
+      const data = await res.json();
+      return {
+        openai: (data.openai || []).map((m: any) => ({ ...m, provider: "openai" })),
+        googleGemini: (data.googleGemini || []).map((m: any) => ({ ...m, provider: "googleGemini" })),
+        openRouter: (data.openRouter || []).map((m: any) => ({ ...m, provider: "openRouter" })),
+      };
+    },
+  });
+
   // Update settings when loaded
   useEffect(() => {
     if (settings?.llmConfig) {
@@ -101,7 +129,21 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
           enabled: settings.llmConfig.openRouter?.enabled || false,
         },
         visionModel: settings.llmConfig.visionModel || "",
+        aiBuilderModel: settings.llmConfig.aiBuilderModel || "",
       });
+      
+      // Determine provider from aiBuilderModel
+      const aiModel = settings.llmConfig.aiBuilderModel || "";
+      if (aiModel) {
+        // Check for OpenRouter format first (contains "/")
+        if (aiModel.includes("/") && !aiModel.startsWith("openai/")) {
+          setAiBuilderProvider("openRouter");
+        } else if (aiModel.startsWith("openai/") || (aiModel.includes("gpt") && !aiModel.includes("/"))) {
+          setAiBuilderProvider("openai");
+        } else if (aiModel.includes("gemini")) {
+          setAiBuilderProvider("googleGemini");
+        }
+      }
     }
     if (settings?.domainWhitelist) {
       setDomainWhitelist({
@@ -116,6 +158,21 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
       setAvailableVisionModels(visionModels);
     }
   }, [visionModels]);
+
+  // Update available AI Builder models based on selected provider
+  useEffect(() => {
+    if (!allLLMModels) return;
+    
+    if (aiBuilderProvider === "openai") {
+      setAvailableAIBuilderModels(allLLMModels.openai);
+    } else if (aiBuilderProvider === "googleGemini") {
+      setAvailableAIBuilderModels(allLLMModels.googleGemini);
+    } else if (aiBuilderProvider === "openRouter") {
+      setAvailableAIBuilderModels(allLLMModels.openRouter);
+    } else {
+      setAvailableAIBuilderModels([]);
+    }
+  }, [aiBuilderProvider, allLLMModels]);
 
   const updateSettings = useMutation({
     mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] } }) => {
@@ -166,6 +223,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
         apiKey: llmConfig.openRouter.apiKey || undefined,
       },
       visionModel: llmConfig.visionModel || undefined,
+      aiBuilderModel: llmConfig.aiBuilderModel || undefined,
     };
     updateSettings.mutate({
       llmConfig: configToSave,
@@ -442,6 +500,67 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                 )}
               </p>
             </div>
+          </div>
+        </div>
+
+        {/* AI Model for Assessment Builder */}
+        <div className="border-t border-gray-200 pt-6 mt-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">AI Model for Assessment Builder</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Provider
+              </label>
+              <select
+                value={aiBuilderProvider}
+                onChange={(e) => {
+                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
+                  setAiBuilderProvider(provider);
+                  // Clear model when provider changes
+                  setLlmConfig({
+                    ...llmConfig,
+                    aiBuilderModel: "",
+                  });
+                }}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+              >
+                <option value="">Select a provider...</option>
+                <option value="openai">OpenAI</option>
+                <option value="googleGemini">Google Gemini</option>
+                <option value="openRouter">OpenRouter</option>
+              </select>
+            </div>
+            {aiBuilderProvider && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Model
+                </label>
+                <select
+                  value={llmConfig.aiBuilderModel || ""}
+                  onChange={(e) =>
+                    setLlmConfig({
+                      ...llmConfig,
+                      aiBuilderModel: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  disabled={availableAIBuilderModels.length === 0}
+                >
+                  <option value="">Select a model...</option>
+                  {availableAIBuilderModels.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Used for generating assessments automatically based on job descriptions and requirements.
+                  {availableAIBuilderModels.length === 0 && (
+                    <span className="text-yellow-600"> Configure {aiBuilderProvider === "openai" ? "OpenAI" : aiBuilderProvider === "googleGemini" ? "Google Gemini" : "OpenRouter"} API key above to see available models.</span>
+                  )}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 

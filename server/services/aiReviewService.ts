@@ -35,14 +35,22 @@ function generateReviewPrompt(request: AIReviewRequest): string {
     userResponse = responseData.latex || "";
     blockTypeDescription = "mathematical calculation or equation";
   } else if (block.type === "video_response") {
-    // For video, we'll need to transcribe or analyze the video
-    // For now, we'll use a placeholder - this will be enhanced with vision models later
-    userResponse = "[Video response - transcription/analysis pending]";
+    // Use transcription if available, otherwise use placeholder
+    if (responseData.transcription) {
+      userResponse = responseData.transcription;
+    } else {
+      // If no transcription available, use placeholder (transcription may be pending or failed)
+      userResponse = "[Video response - transcription pending or unavailable. Please review manually or wait for transcription to complete.]";
+    }
     blockTypeDescription = "video response";
   } else if (block.type === "audio_response") {
-    // For audio, we'll need to transcribe or analyze the audio
-    // For now, we'll use a placeholder - this will be enhanced with audio models later
-    userResponse = "[Audio response - transcription/analysis pending]";
+    // Use transcription if available, otherwise use placeholder
+    if (responseData.transcription) {
+      userResponse = responseData.transcription;
+    } else {
+      // If no transcription available, use placeholder (transcription may be pending or failed)
+      userResponse = "[Audio response - transcription pending or unavailable. Please review manually or wait for transcription to complete.]";
+    }
     blockTypeDescription = "audio response";
   }
   

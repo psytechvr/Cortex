@@ -403,6 +403,7 @@ export const blockResponses = pgTable("block_responses", {
     mediaStorageProvider?: "local" | "gcs"; // Storage provider used
     mediaType?: "audio" | "video";
     duration?: number; // seconds
+    transcription?: string; // Transcribed text from audio/video (for AI grading)
     // For file uploads
     fileUrl?: string;
     fileDataUrl?: string; // Base64 data URL (for local storage)
@@ -533,6 +534,7 @@ export const platformSettings = pgTable("platform_settings", {
       defaultModel?: string; // e.g., "openai/gpt-4"
     };
     visionModel?: string; // Vision model for liveness/identity verification (e.g., "gemini-1.5-pro-vision")
+    aiBuilderModel?: string; // AI model for assessment builder (e.g., "gpt-4o", "gemini-1.5-pro", "openai/gpt-4")
   }>().notNull().default({}),
   domainWhitelist: json("domain_whitelist").$type<{
     enabled?: boolean; // Enable/disable domain whitelisting

@@ -184,6 +184,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               </label>
               <textarea
                 value={question.aiReviewPrompt || ""}
+                placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance. Identify weaknesses and areas for improvement. Provide fair but honest feedback."
                 onChange={(e) => {
                   const updatedItems = [...(block.config?.comparisonItems || [])];
                   updatedItems[itemIndex] = {
@@ -194,7 +195,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                   };
                   updateConfig({ comparisonItems: updatedItems });
                 }}
-                placeholder="Enter specific grading instructions for this question..."
+                placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance."
                 rows={3}
                 className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white resize-y"
               />
@@ -299,12 +300,12 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                       <textarea
                         value={block.config?.aiReviewPrompt || ""}
                         onChange={(e) => updateConfig({ aiReviewPrompt: e.target.value || undefined })}
-                        placeholder="Enter specific instructions for how the AI should grade this block. For example: 'Focus on grammar and clarity. Award partial credit for minor errors.'"
+                        placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance. Identify weaknesses and areas for improvement. Provide fair but honest feedback."
                         rows={4}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
                       />
                       <p className="text-xs text-gray-500 mt-1">
-                        Provide specific grading criteria or instructions for this block. These will be combined with the general review prompt.
+                        Provide specific grading criteria or instructions for this block. Default behavior: critical, fair, and factual assessment without sycophantic language. These will be combined with the general review prompt.
                       </p>
                     </div>
                   )}

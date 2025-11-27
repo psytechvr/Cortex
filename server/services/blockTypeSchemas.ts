@@ -1,0 +1,296 @@
+/**
+ * Block Type Schema Documentation for AI Assessment Generation
+ * 
+ * This file contains comprehensive schema documentation for each block type
+ * that the AI model needs to understand when generating assessments.
+ * 
+ * The AI will use this information to structure blocks correctly according
+ * to the database schema defined in shared/schema.ts
+ */
+
+import type { Block } from "@shared/schema";
+
+/**
+ * Common fields that apply to all block types
+ */
+export interface CommonBlockFields {
+  title?: string; // Optional block title
+  instructions: string; // Required - the question/prompt for the user
+  required?: boolean; // Default: true
+  timeLimitSeconds?: number; // Optional time limit (AI should determine based on complexity)
+  config: {
+    points?: number; // Points awarded for this block (AI should assign based on difficulty)
+  };
+}
+
+/**
+ * Multiple Choice Block Schema
+ * Type: "multiple_choice"
+ */
+export interface MultipleChoiceBlock extends CommonBlockFields {
+  type: "multiple_choice";
+  config: CommonBlockFields["config"] & {
+    options: Array<{
+      id: string; // Unique identifier (e.g., "opt1", "opt2")
+      label: string; // Display text for the option
+      value: string; // Value when selected
+      correct: boolean; // Exactly one option must have correct: true
+    }>;
+  };
+}
+
+/**
+ * Multi-Select Block Schema
+ * Type: "multi_select"
+ */
+export interface MultiSelectBlock extends CommonBlockFields {
+  type: "multi_select";
+  config: CommonBlockFields["config"] & {
+    options: Array<{
+      id: string;
+      label: string;
+      value: string;
+      correct: boolean; // Multiple options can have correct: true
+    }>;
+  };
+}
+
+/**
+ * Free Text Block Schema
+ * Type: "free_text"
+ */
+export interface FreeTextBlock extends CommonBlockFields {
+  type: "free_text";
+  config: CommonBlockFields["config"] & {
+    minLength?: number; // Minimum character count
+    maxLength?: number; // Maximum character count
+    placeholder?: string; // Suggested response text (used for LLM review/grading, not shown to user)
+  };
+}
+
+/**
+ * Coding Block Schema
+ * Type: "coding_block"
+ */
+export interface CodingBlock extends CommonBlockFields {
+  type: "coding_block";
+  config: CommonBlockFields["config"] & {
+    language: string; // Programming language (e.g., "javascript", "python", "java", "typescript")
+    example?: string; // Example code to show test takers
+    suggestedResponseCode?: string; // Code suggested response (with syntax highlighting)
+    suggestedResponseText?: string; // Plain text suggested response (alternative to suggestedResponseCode)
+    // Optional editor settings (AI can use defaults):
+    theme?: string; // ACE editor theme (e.g., "monokai", "twilight", "github")
+    fontSize?: number; // Font size for the editor
+    showLineNumbers?: boolean; // Show line numbers
+    readOnly?: boolean; // Make editor read-only
+    wrap?: boolean; // Enable word wrap
+  };
+}
+
+/**
+ * LaTeX Block Schema
+ * Type: "latex_block"
+ */
+export interface LaTeXBlock extends CommonBlockFields {
+  type: "latex_block";
+  config: CommonBlockFields["config"] & {
+    latexExample?: string; // Example LaTeX to show test takers
+    displayMode?: boolean; // Display LaTeX in display mode (centered, larger) vs inline mode
+    suggestedResponseLatex?: string; // LaTeX suggested response (with rendering)
+    suggestedResponseText?: string; // Plain text suggested response (alternative to suggestedResponseLatex)
+  };
+}
+
+/**
+ * Audio Response Block Schema
+ * Type: "audio_response"
+ */
+export interface AudioResponseBlock extends CommonBlockFields {
+  type: "audio_response";
+  config: CommonBlockFields["config"] & {
+    minDurationSeconds?: number; // Minimum recording duration
+    maxDurationSeconds?: number; // Maximum recording duration
+    scriptPdfUrl?: string; // Optional PDF script URL (AI won't generate this)
+    scriptPdfS3Key?: string; // Optional PDF script S3 key (AI won't generate this)
+  };
+}
+
+/**
+ * Video Response Block Schema
+ * Type: "video_response"
+ */
+export interface VideoResponseBlock extends CommonBlockFields {
+  type: "video_response";
+  config: CommonBlockFields["config"] & {
+    minDurationSeconds?: number; // Minimum recording duration
+    maxDurationSeconds?: number; // Maximum recording duration
+  };
+}
+
+/**
+ * Media Stimulus Block Schema
+ * Type: "media_stimulus"
+ * Note: AI won't generate actual media files, but can structure placeholders
+ */
+export interface MediaStimulusBlock extends CommonBlockFields {
+  type: "media_stimulus";
+  config: CommonBlockFields["config"] & {
+    mediaItems?: Array<{
+      id: string; // Unique identifier
+      title?: string; // Optional title displayed above the media item
+      mediaType: "video" | "image" | "audio";
+      mediaUrl?: string; // Placeholder - AI can suggest what media should be here
+      mediaS3Key?: string; // Not generated by AI
+    }>;
+    // Legacy single media support (deprecated, use mediaItems instead)
+    mediaType?: "video" | "image" | "audio";
+    mediaUrl?: string;
+    mediaS3Key?: string;
+  };
+}
+
+/**
+ * Comparison Block Schema
+ * Type: "comparison_block"
+ * Note: Complex structure - AI can generate structure but not actual media
+ */
+export interface ComparisonBlock extends CommonBlockFields {
+  type: "comparison_block";
+  config: CommonBlockFields["config"] & {
+    comparisonItems?: Array<{
+      id: string; // Unique identifier for this media item
+      title?: string; // Optional title displayed above the media item
+      mediaType: "video" | "image" | "audio";
+      mediaUrl?: string; // Placeholder - AI can suggest what media should be here
+      mediaS3Key?: string; // Not generated by AI
+      questions: Array<{
+        id: string; // Unique identifier for this question
+        type: "multiple_choice" | "multi_select" | "free_text";
+        question: string; // Question text
+        // For multiple choice / multi-select
+        options?: Array<{
+          id: string;
+          label: string;
+          value: string;
+          correct?: boolean;
+        }>;
+        // For free text
+        placeholder?: string;
+        minLength?: number;
+        maxLength?: number;
+        // AI Review for free text questions
+        aiReviewProvider?: "openai" | "googleGemini" | "openRouter";
+        aiReviewModel?: string;
+        aiReviewPrompt?: string;
+        suggestedResponseText?: string;
+        // Scoring
+        points?: number; // Points for this specific question
+      }>;
+    }>;
+  };
+}
+
+/**
+ * Union type of all block schemas
+ */
+export type BlockSchema = 
+  | MultipleChoiceBlock
+  | MultiSelectBlock
+  | FreeTextBlock
+  | CodingBlock
+  | LaTeXBlock
+  | AudioResponseBlock
+  | VideoResponseBlock
+  | MediaStimulusBlock
+  | ComparisonBlock;
+
+/**
+ * Get schema documentation as a string for AI prompts
+ * This provides the AI with clear instructions on how to structure each block type
+ */
+export function getBlockTypeSchemaDocumentation(): string {
+  return `
+# Block Type Schema Documentation
+
+## Common Fields (All Blocks)
+- \`title\`: string (optional) - Block title
+- \`instructions\`: string (required) - The question/prompt for the user
+- \`required\`: boolean (default: true) - Whether the block is required
+- \`timeLimitSeconds\`: number (optional) - Time limit in seconds (AI should determine based on complexity)
+- \`config.points\`: number (optional) - Points awarded (AI should assign based on difficulty)
+
+## Block Types
+
+### 1. Multiple Choice (\`multiple_choice\`)
+- Single-select question with exactly one correct answer
+- \`config.options\`: Array of options, each with:
+  - \`id\`: string (unique, e.g., "opt1", "opt2")
+  - \`label\`: string (display text)
+  - \`value\`: string (value when selected)
+  - \`correct\`: boolean (exactly ONE option must be true)
+
+### 2. Multi-Select (\`multi_select\`)
+- Multiple selection question with one or more correct answers
+- \`config.options\`: Array of options (same structure as multiple_choice)
+  - Multiple options can have \`correct: true\`
+
+### 3. Free Text (\`free_text\`)
+- Text response question
+- \`config.minLength\`: number (optional) - Minimum character count
+- \`config.maxLength\`: number (optional) - Maximum character count
+- \`config.placeholder\`: string (optional) - Suggested response for LLM grading (NOT shown to user)
+
+### 4. Coding Block (\`coding_block\`)
+- Code editor with syntax highlighting
+- \`config.language\`: string (required) - e.g., "javascript", "python", "java", "typescript"
+- \`config.example\`: string (optional) - Example code to show test takers
+- \`config.suggestedResponseCode\`: string (optional) - Code suggested response
+- \`config.suggestedResponseText\`: string (optional) - Plain text alternative
+
+### 5. LaTeX Block (\`latex_block\`)
+- LaTeX equation and math notation editor
+- \`config.latexExample\`: string (optional) - Example LaTeX
+- \`config.displayMode\`: boolean (optional) - Display mode vs inline
+- \`config.suggestedResponseLatex\`: string (optional) - LaTeX suggested response
+- \`config.suggestedResponseText\`: string (optional) - Plain text alternative
+
+### 6. Audio Response (\`audio_response\`)
+- Record audio answer
+- \`config.minDurationSeconds\`: number (optional) - Minimum duration
+- \`config.maxDurationSeconds\`: number (optional) - Maximum duration
+
+### 7. Video Response (\`video_response\`)
+- Record video answer
+- \`config.minDurationSeconds\`: number (optional) - Minimum duration
+- \`config.maxDurationSeconds\`: number (optional) - Maximum duration
+
+### 8. Media Block (\`media_stimulus\`)
+- Image, video, or audio with questions
+- \`config.mediaItems\`: Array of media items (up to 4)
+  - \`id\`: string (unique)
+  - \`title\`: string (optional)
+  - \`mediaType\`: "video" | "image" | "audio"
+  - \`mediaUrl\`: string (optional - AI can suggest placeholder)
+- Note: AI won't generate actual media files, but can structure placeholders
+
+### 9. Comparison Block (\`comparison_block\`)
+- Compare up to 4 media items with questions below each
+- \`config.comparisonItems\`: Array of comparison items
+  - \`id\`: string (unique)
+  - \`title\`: string (optional)
+  - \`mediaType\`: "video" | "image" | "audio"
+  - \`mediaUrl\`: string (optional - AI can suggest placeholder)
+  - \`questions\`: Array of questions (can be multiple_choice, multi_select, or free_text)
+    - Each question has its own structure based on type
+- Note: AI won't generate actual media files, but can structure placeholders and questions
+
+## Important Notes
+- All blocks must have \`instructions\` (the question/prompt)
+- Points should be assigned based on difficulty and level (junior: 1-2, semi-senior: 2-3, senior: 3-5, pro: 5-10)
+- Time limits should be reasonable based on block complexity
+- For media blocks, AI can suggest what media should be included but won't generate actual files
+- Suggested responses are used for LLM grading, not shown to users
+`;
+}
+

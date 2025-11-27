@@ -8,6 +8,7 @@ import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import UserManagementModal from "./UserManagementModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
+import AIAssessmentModal from "./AIAssessmentModal";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 
 interface DeleteConfirmState {
@@ -29,6 +30,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [showCreateCampaign, setShowCreateCampaign] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
   const [showCreateAssessment, setShowCreateAssessment] = useState(false);
+  const [showAIAssessmentModal, setShowAIAssessmentModal] = useState(false);
+  const [selectedProjectForAI, setSelectedProjectForAI] = useState<Project | null>(null);
   const [newCampaignName, setNewCampaignName] = useState("");
   const [newProjectName, setNewProjectName] = useState("");
   const [newAssessmentName, setNewAssessmentName] = useState("");
@@ -760,13 +763,25 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                 </div>
                               )}
                               {canCreateDelete && (
-                                <button
-                                  onClick={() => setShowCreateAssessment(true)}
-                                  className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
-                                >
-                                  <Plus className="w-4 h-4" />
-                                  <span>New Assessment</span>
-                                </button>
+                                <div className="space-y-1">
+                                  <button
+                                    onClick={() => setShowCreateAssessment(true)}
+                                    className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                    <span>New Manual Assessment</span>
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setSelectedProjectForAI(selectedProject);
+                                      setShowAIAssessmentModal(true);
+                                    }}
+                                    className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                    <span>New AI Assessment</span>
+                                  </button>
+                                </div>
                               )}
 
                               {assessments.map((assessment) => (
@@ -928,6 +943,19 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       {showPlatformSettings && (
         <PlatformSettingsModal onClose={() => setShowPlatformSettings(false)} />
       )}
+
+      {/* AI Assessment Modal */}
+      <AIAssessmentModal
+        isOpen={showAIAssessmentModal}
+        project={selectedProjectForAI}
+        onClose={() => {
+          setShowAIAssessmentModal(false);
+          setSelectedProjectForAI(null);
+        }}
+        onSuccess={() => {
+          // Optionally refresh or select the generated assessment
+        }}
+      />
 
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (

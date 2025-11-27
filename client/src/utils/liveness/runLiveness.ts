@@ -338,9 +338,8 @@ export async function runWebcamLivenessCheckWithFrames(
     0.35 * landmarkAnalysis.headMovementScore + // Important for natural movement
     0.30 * promptCompliance.complianceScore;    // Important for following instructions
 
-  // Moderate threshold - allow legitimate users with good prompt compliance
-  const effectiveThreshold = Math.max(passThreshold * 0.8, 0.5); // 20% lower, minimum 0.5
-  let passed = finalScore >= effectiveThreshold;
+  // Use passThreshold directly - no need for effective threshold that confuses users
+  let passed = finalScore >= passThreshold;
   
   console.log("[Liveness] Final score calculation:", {
     depthVariance: depthAnalysis.depthVarianceScore,
@@ -349,7 +348,6 @@ export async function runWebcamLivenessCheckWithFrames(
     landmarkStability: landmarkAnalysis.landmarkStabilityScore,
     finalScore: finalScore.toFixed(3),
     passThreshold,
-    effectiveThreshold: effectiveThreshold.toFixed(3),
     passed,
   });
   

@@ -22,6 +22,7 @@ export default function VideoRecorder({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const videoChunksRef = useRef<Blob[]>([]);
   const intervalRef = useRef<number | null>(null);
+  const startTimeRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -110,18 +111,19 @@ export default function VideoRecorder({
       mediaRecorder.start();
       setIsRecording(true);
       setDuration(0);
+      startTimeRef.current = Date.now();
 
       // Update duration every second
       intervalRef.current = window.setInterval(() => {
-        setDuration(prev => {
-          const newDuration = prev + 1;
+        if (startTimeRef.current) {
+          const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
+          setDuration(elapsed);
           // Auto-stop if max duration reached
-          if (maxDurationSeconds && newDuration >= maxDurationSeconds) {
+          if (maxDurationSeconds && elapsed >= maxDurationSeconds) {
             stopRecording();
           }
-          return newDuration;
-        });
-      }, 1000);
+        }
+      }, 100); // Update more frequently for smoother display
     } catch (err) {
       setError("Failed to access camera/microphone. Please check permissions.");
       console.error("Error accessing media devices:", err);
@@ -136,6 +138,11 @@ export default function VideoRecorder({
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
+      if (startTimeRef.current) {
+        const finalDuration = Math.floor((Date.now() - startTimeRef.current) / 1000);
+        setDuration(finalDuration);
+        startTimeRef.current = null;
+      }
     }
   };
 
@@ -145,6 +152,20 @@ export default function VideoRecorder({
       setRecordedVideo(null);
       setDuration(0);
       videoChunksRef.current = [];
+      startTimeRef.current = null;
+      // Clean up any running intervals
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      // Clean up any active streams
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        setStream(null);
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
     }
   };
 
@@ -183,13 +204,13 @@ export default function VideoRecorder({
                   className="w-full h-full object-cover"
                   style={{ minHeight: '400px' }}
                 />
-                <div className="absolute top-4 left-4 flex items-center gap-2 bg-black bg-opacity-50 text-white px-3 py-1 rounded z-10">
+                <div className="absolute top-4 right-4 flex items-center gap-2 bg-black bg-opacity-50 text-white px-3 py-1 rounded z-10">
                   <div className="w-3 h-3 bg-red-600 rounded-full animate-pulse"></div>
-                  <span className="font-mono font-semibold">
+                  <span className="font-mono font-semibold text-sm">
                     {formatDuration(duration)}
                   </span>
                   {maxDurationSeconds && (
-                    <span className="text-gray-300">
+                    <span className="text-gray-300 text-sm">
                       / {formatDuration(maxDurationSeconds)}
                     </span>
                   )}
