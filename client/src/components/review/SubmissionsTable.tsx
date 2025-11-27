@@ -143,7 +143,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
 
       // Convert to CSV
       const csvRows = [
-        ["Campaign", "Project", "Assessment", "First Name", "Last Name", "Email", "Status", "Score", "Max Score", "Submitted At", "Notes"].join(","),
+        ["Campaign", "Project", "Assessment", "First Name", "Last Name", "Email", "Status", "Score", "Max Score", "Result", "Submitted At", "Notes"].join(","),
         ...submissionsWithResponses.map((sub: any) => [
           sub.assessment?.project?.campaign?.name || "",
           sub.assessment?.project?.name || "",
@@ -157,6 +157,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
           sub.status === "reviewed" ? "Reviewed" : sub.status,
           sub.totalScore ?? "",
           sub.maxScore ?? "",
+          sub.result || "",
           sub.submittedAt ? new Date(sub.submittedAt).toISOString() : "",
           (sub.reviewerNotes || "").replace(/"/g, '""'),
         ].map(field => `"${field}"`).join(",")),
@@ -378,6 +379,9 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                 Score
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                Result
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Violations
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -391,7 +395,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
           <tbody className="bg-white divide-y divide-gray-200">
             {paginatedSubmissions.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-6 py-8 text-center text-gray-500">
+                <td colSpan={10} className="px-6 py-8 text-center text-gray-500">
                   No submissions found
                 </td>
               </tr>
@@ -445,6 +449,19 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                       </span>
                     ) : (
                       <span className="text-gray-400">Not scored</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                    {submission.result ? (
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        submission.result === "PASS"
+                          ? "bg-green-100 text-green-800"
+                          : "bg-red-100 text-red-800"
+                      }`}>
+                        {submission.result}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">—</span>
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

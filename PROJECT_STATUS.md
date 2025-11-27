@@ -183,6 +183,7 @@ All required tables created in `shared/schema.ts`:
 - ✅ Audio/video transcription for AI grading
 - ✅ Automatic AI grading on submission
 - ✅ Interactive submission experience (Arkanoid game)
+- ✅ Pass/Fail result calculation based on minimum percentage (passMark setting)
 
 ### ✅ Phase 9: AI Assessment Builder & Enhanced Features - COMPLETED
 - ✅ AI-powered assessment generation using OpenAI, Google Gemini, or OpenRouter

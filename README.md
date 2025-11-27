@@ -388,7 +388,7 @@ The platform uses a multi-tenant architecture with the following main entities:
   - Supports cloning (creates new assessment with all blocks) and moving (changes project)
 - **blocks** - Question/element blocks within assessments
   - Types: multiple_choice, multi_select, free_text, coding_block, latex_block, audio_response, video_response, media_stimulus
-- **assessment_submissions** - User submissions with integrity violations tracking and system information
+- **assessment_submissions** - User submissions with integrity violations tracking, system information, and pass/fail results (calculated from passMark setting in Assessment Settings)
 - **block_responses** - Individual responses to blocks (supports GCS storage keys)
 - **api_keys** - API keys for external integrations with permissions
 - **webhook_events** - Log of webhook triggers with retry tracking

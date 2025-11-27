@@ -410,6 +410,60 @@ export class Storage {
   }
 
   async updateAssessmentSubmission(id: string, updateSubmission: Partial<InsertAssessmentSubmission>): Promise<AssessmentSubmission> {
+    // If totalScore or maxScore is being updated, calculate result based on passMark
+    if (updateSubmission.totalScore !== undefined || updateSubmission.maxScore !== undefined) {
+      // Get current submission to access assessmentId
+      const currentSubmission = await db
+        .select({ assessmentId: assessmentSubmissions.assessmentId })
+        .from(assessmentSubmissions)
+        .where(eq(assessmentSubmissions.id, id))
+        .limit(1);
+      
+      if (currentSubmission.length > 0) {
+        // Get assessment to access passMark setting
+        const assessment = await db
+          .select({ settings: assessments.settings })
+          .from(assessments)
+          .where(eq(assessments.id, currentSubmission[0].assessmentId))
+          .limit(1);
+        
+        if (assessment.length > 0) {
+          const passMark = (assessment[0].settings as any)?.passMark;
+          
+          // Get current scores (use updated values if provided, otherwise fetch from DB)
+          let totalScore = updateSubmission.totalScore;
+          let maxScore = updateSubmission.maxScore;
+          
+          if (totalScore === undefined || maxScore === undefined) {
+            const current = await db
+              .select({ 
+                totalScore: assessmentSubmissions.totalScore,
+                maxScore: assessmentSubmissions.maxScore 
+              })
+              .from(assessmentSubmissions)
+              .where(eq(assessmentSubmissions.id, id))
+              .limit(1);
+            
+            if (current.length > 0) {
+              totalScore = totalScore ?? current[0].totalScore;
+              maxScore = maxScore ?? current[0].maxScore;
+            }
+          }
+          
+          // Calculate result
+          if (totalScore !== null && totalScore !== undefined && 
+              maxScore !== null && maxScore !== undefined && 
+              maxScore > 0 && 
+              passMark !== undefined && passMark !== null) {
+            const percentage = (totalScore / maxScore) * 100;
+            updateSubmission.result = percentage >= passMark ? "PASS" : "FAIL";
+          } else {
+            updateSubmission.result = null;
+          }
+        }
+      }
+    }
+    
     const submissionData = {
       ...updateSubmission,
       updatedAt: new Date()
@@ -462,6 +516,7 @@ export class Storage {
         submissionReviewerNotes: assessmentSubmissions.reviewerNotes,
         submissionTotalScore: assessmentSubmissions.totalScore,
         submissionMaxScore: assessmentSubmissions.maxScore,
+        submissionResult: assessmentSubmissions.result,
         submissionIntegrityViolations: assessmentSubmissions.integrityViolations,
         submissionSystemInfo: assessmentSubmissions.systemInfo,
         submissionFaceEmbedding: assessmentSubmissions.faceEmbedding,
@@ -519,21 +574,33 @@ export class Storage {
     console.log(`[Storage] Found ${result.length} submissions with joins for assessment ${assessmentId}`);
 
     // Transform the flat result into nested structure (same as getAllSubmissions)
-    const transformed = result.map((row) => ({
-      id: row.submissionId,
-      assessmentId: row.submissionAssessmentId,
-      clientId: row.submissionClientId,
-      email: row.submissionEmail,
-      firstName: row.submissionFirstName,
-      lastName: row.submissionLastName,
-      name: row.submissionName,
-      status: row.submissionStatus,
-      progress: row.submissionProgress,
-      submittedAt: row.submissionSubmittedAt,
-      reviewerNotes: row.submissionReviewerNotes,
-      totalScore: row.submissionTotalScore,
-      maxScore: row.submissionMaxScore,
-      integrityViolations: row.submissionIntegrityViolations,
+    const transformed = result.map((row) => {
+      // Calculate result based on passMark from assessment settings
+      let calculatedResult: "PASS" | "FAIL" | null = null;
+      if (row.submissionTotalScore !== null && row.submissionMaxScore !== null && row.submissionMaxScore > 0) {
+        const passMark = (row.assessmentSettings as any)?.passMark;
+        if (passMark !== undefined && passMark !== null) {
+          const percentage = (row.submissionTotalScore / row.submissionMaxScore) * 100;
+          calculatedResult = percentage >= passMark ? "PASS" : "FAIL";
+        }
+      }
+      
+      return {
+        id: row.submissionId,
+        assessmentId: row.submissionAssessmentId,
+        clientId: row.submissionClientId,
+        email: row.submissionEmail,
+        firstName: row.submissionFirstName,
+        lastName: row.submissionLastName,
+        name: row.submissionName,
+        status: row.submissionStatus,
+        progress: row.submissionProgress,
+        submittedAt: row.submissionSubmittedAt,
+        reviewerNotes: row.submissionReviewerNotes,
+        totalScore: row.submissionTotalScore,
+        maxScore: row.submissionMaxScore,
+        result: calculatedResult || row.submissionResult || null,
+        integrityViolations: row.submissionIntegrityViolations,
       systemInfo: row.submissionSystemInfo,
       faceEmbedding: row.submissionFaceEmbedding,
       countdownScreenshot: row.submissionCountdownScreenshot,
@@ -628,6 +695,15 @@ export class Storage {
         submissionReviewerNotes: assessmentSubmissions.reviewerNotes,
         submissionTotalScore: assessmentSubmissions.totalScore,
         submissionMaxScore: assessmentSubmissions.maxScore,
+        submissionResult: assessmentSubmissions.result,
+        submissionIntegrityViolations: assessmentSubmissions.integrityViolations,
+        submissionSystemInfo: assessmentSubmissions.systemInfo,
+        submissionFaceEmbedding: assessmentSubmissions.faceEmbedding,
+        submissionCountdownScreenshot: assessmentSubmissions.countdownScreenshot,
+        submissionOneMinuteScreenshot: assessmentSubmissions.oneMinuteScreenshot,
+        submissionTwoMinuteScreenshot: assessmentSubmissions.twoMinuteScreenshot,
+        submissionPhotoIdScreenshot: assessmentSubmissions.photoIdScreenshot,
+        submissionIdentityVerification: assessmentSubmissions.identityVerification,
         submissionCreatedAt: assessmentSubmissions.createdAt,
         submissionUpdatedAt: assessmentSubmissions.updatedAt,
         // Assessment fields
@@ -672,22 +748,42 @@ export class Storage {
     console.log(`[Storage] Found ${result.length} submissions with joins`);
 
     // Transform the flat result into nested structure
-    const transformed = result.map((row) => ({
-      id: row.submissionId,
-      assessmentId: row.submissionAssessmentId,
-      clientId: row.submissionClientId,
-      email: row.submissionEmail,
-      firstName: row.submissionFirstName,
-      lastName: row.submissionLastName,
-      name: row.submissionName,
-      status: row.submissionStatus,
-      progress: row.submissionProgress,
-      submittedAt: row.submissionSubmittedAt,
-      reviewerNotes: row.submissionReviewerNotes,
-      totalScore: row.submissionTotalScore,
-      maxScore: row.submissionMaxScore,
-      createdAt: row.submissionCreatedAt,
-      updatedAt: row.submissionUpdatedAt,
+    const transformed = result.map((row) => {
+      // Calculate result based on passMark from assessment settings
+      let calculatedResult: "PASS" | "FAIL" | null = null;
+      if (row.submissionTotalScore !== null && row.submissionMaxScore !== null && row.submissionMaxScore > 0) {
+        const passMark = (row.assessmentSettings as any)?.passMark;
+        if (passMark !== undefined && passMark !== null) {
+          const percentage = (row.submissionTotalScore / row.submissionMaxScore) * 100;
+          calculatedResult = percentage >= passMark ? "PASS" : "FAIL";
+        }
+      }
+      
+      return {
+        id: row.submissionId,
+        assessmentId: row.submissionAssessmentId,
+        clientId: row.submissionClientId,
+        email: row.submissionEmail,
+        firstName: row.submissionFirstName,
+        lastName: row.submissionLastName,
+        name: row.submissionName,
+        status: row.submissionStatus,
+        progress: row.submissionProgress,
+        submittedAt: row.submissionSubmittedAt,
+        reviewerNotes: row.submissionReviewerNotes,
+        totalScore: row.submissionTotalScore,
+        maxScore: row.submissionMaxScore,
+        result: calculatedResult || row.submissionResult || null,
+        integrityViolations: row.submissionIntegrityViolations,
+        systemInfo: row.submissionSystemInfo,
+        faceEmbedding: row.submissionFaceEmbedding,
+        countdownScreenshot: row.submissionCountdownScreenshot,
+        oneMinuteScreenshot: row.submissionOneMinuteScreenshot,
+        twoMinuteScreenshot: row.submissionTwoMinuteScreenshot,
+        photoIdScreenshot: row.submissionPhotoIdScreenshot,
+        identityVerification: row.submissionIdentityVerification,
+        createdAt: row.submissionCreatedAt,
+        updatedAt: row.submissionUpdatedAt,
       assessment: {
         id: row.assessmentId,
         projectId: row.assessmentProjectId,
@@ -725,7 +821,8 @@ export class Storage {
           },
         },
       },
-    })) as Array<AssessmentSubmission & {
+      };
+    }) as Array<AssessmentSubmission & {
       assessment: Assessment & { project: Project & { campaign: Campaign } };
     }>;
 

@@ -294,6 +294,7 @@ export const assessmentSubmissions = pgTable("assessment_submissions", {
   reviewerNotes: text("reviewer_notes"), // Internal notes from admin reviewers
   totalScore: integer("total_score"), // Calculated total score
   maxScore: integer("max_score"), // Maximum possible score
+  result: text("result"), // "PASS" | "FAIL" | null - calculated based on passMark from assessment settings
   integrityViolations: json("integrity_violations").$type<{
     copyAttempts?: number; // Count of copy attempts
     pasteAttempts?: Array<{
