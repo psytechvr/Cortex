@@ -177,48 +177,66 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
         {/* Multiple Choice */}
         {block.type === "multiple_choice" && (
           <div className="space-y-3">
-            {block.config?.options?.map((option, index) => (
-              <label
-                key={index}
-                className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
-              >
-                <input
-                  type="radio"
-                  name={`block-${block.id}`}
-                  value={option.value}
-                  checked={responses[block.id || ''] === option.value}
-                  onChange={() => updateResponse(block.id || '', option.value)}
-                  className="w-4 h-4 text-blue-600"
-                />
-                <span className="flex-1">{option.label}</span>
-              </label>
-            ))}
+            {(() => {
+              // Randomize options if enabled (default: true)
+              const shouldRandomize = block.config?.randomizeOptions !== false;
+              const options = block.config?.options || [];
+              const displayOptions = shouldRandomize 
+                ? [...options].sort(() => Math.random() - 0.5)
+                : options;
+              
+              return displayOptions.map((option, index) => (
+                <label
+                  key={option.id || index}
+                  className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
+                >
+                  <input
+                    type="radio"
+                    name={`block-${block.id}`}
+                    value={option.value}
+                    checked={responses[block.id || ''] === option.value}
+                    onChange={() => updateResponse(block.id || '', option.value)}
+                    className="w-4 h-4 text-blue-600"
+                  />
+                  <span className="flex-1">{option.label}</span>
+                </label>
+              ));
+            })()}
           </div>
         )}
 
         {/* Multi-Select */}
         {block.type === "multi_select" && (
           <div className="space-y-3">
-            {block.config?.options?.map((option, index) => (
-              <label
-                key={index}
-                className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
-              >
-                <input
-                  type="checkbox"
-                  checked={(responses[block.id || ''] || []).includes(option.value)}
-                  onChange={(e) => {
-                    const current = responses[block.id || ''] || [];
-                    const updated = e.target.checked
-                      ? [...current, option.value]
-                      : current.filter((v: string) => v !== option.value);
-                    updateResponse(block.id || '', updated);
-                  }}
-                  className="w-4 h-4 text-blue-600"
-                />
-                <span className="flex-1">{option.label}</span>
-              </label>
-            ))}
+            {(() => {
+              // Randomize options if enabled (default: true)
+              const shouldRandomize = block.config?.randomizeOptions !== false;
+              const options = block.config?.options || [];
+              const displayOptions = shouldRandomize 
+                ? [...options].sort(() => Math.random() - 0.5)
+                : options;
+              
+              return displayOptions.map((option, index) => (
+                <label
+                  key={option.id || index}
+                  className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={(responses[block.id || ''] || []).includes(option.value)}
+                    onChange={(e) => {
+                      const current = responses[block.id || ''] || [];
+                      const updated = e.target.checked
+                        ? [...current, option.value]
+                        : current.filter((v: string) => v !== option.value);
+                      updateResponse(block.id || '', updated);
+                    }}
+                    className="w-4 h-4 text-blue-600"
+                  />
+                  <span className="flex-1">{option.label}</span>
+                </label>
+              ));
+            })()}
           </div>
         )}
 
@@ -312,6 +330,7 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
             }}
             maxDurationSeconds={block.config?.maxDurationSeconds}
             minDurationSeconds={block.config?.minDurationSeconds}
+            resolution={(block.config?.videoResolution as "480p" | "720p" | "1080p") || "720p"}
           />
         )}
       </div>

@@ -5,12 +5,14 @@ interface VideoRecorderProps {
   onRecordingComplete: (videoBlob: Blob) => void;
   maxDurationSeconds?: number;
   minDurationSeconds?: number;
+  resolution?: "480p" | "720p" | "1080p"; // Override global resolution setting
 }
 
 export default function VideoRecorder({ 
   onRecordingComplete, 
   maxDurationSeconds,
-  minDurationSeconds 
+  minDurationSeconds,
+  resolution = "720p" // Default to 720p if not provided
 }: VideoRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
@@ -49,13 +51,49 @@ export default function VideoRecorder({
     }
   }, [stream, recordedVideo]);
 
+  // Cleanup interval when recording stops
+  useEffect(() => {
+    if (!isRecording && intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  }, [isRecording]);
+
+  // Get resolution dimensions
+  const getResolutionDimensions = (res: "480p" | "720p" | "1080p") => {
+    switch (res) {
+      case "480p":
+        return { width: { ideal: 854 }, height: { ideal: 480 } };
+      case "720p":
+        return { width: { ideal: 1280 }, height: { ideal: 720 } };
+      case "1080p":
+        return { width: { ideal: 1920 }, height: { ideal: 1080 } };
+      default:
+        return { width: { ideal: 1280 }, height: { ideal: 720 } };
+    }
+  };
+
+  // Get bitrate based on resolution
+  const getBitrate = (res: "480p" | "720p" | "1080p") => {
+    switch (res) {
+      case "480p":
+        return 1500000; // 1.5 Mbps for 480p
+      case "720p":
+        return 2500000; // 2.5 Mbps for 720p
+      case "1080p":
+        return 5000000; // 5 Mbps for 1080p
+      default:
+        return 2500000;
+    }
+  };
+
   const startRecording = async () => {
     try {
       setError(null);
+      const dimensions = getResolutionDimensions(resolution);
       const mediaStream = await navigator.mediaDevices.getUserMedia({ 
         video: { 
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          ...dimensions,
           facingMode: 'user'
         }, 
         audio: true 
@@ -81,7 +119,7 @@ export default function VideoRecorder({
 
       const mediaRecorder = new MediaRecorder(mediaStream, {
         mimeType: 'video/webm;codecs=vp8,opus',
-        videoBitsPerSecond: 2500000 // 2.5 Mbps for 720p
+        videoBitsPerSecond: getBitrate(resolution)
       });
       mediaRecorderRef.current = mediaRecorder;
       videoChunksRef.current = [];
@@ -113,9 +151,9 @@ export default function VideoRecorder({
       setDuration(0);
       startTimeRef.current = Date.now();
 
-      // Update duration every second
+      // Update duration every second (1000ms for accurate second-by-second updates)
       intervalRef.current = window.setInterval(() => {
-        if (startTimeRef.current) {
+        if (startTimeRef.current && isRecording) {
           const elapsed = Math.floor((Date.now() - startTimeRef.current) / 1000);
           setDuration(elapsed);
           // Auto-stop if max duration reached
@@ -123,7 +161,7 @@ export default function VideoRecorder({
             stopRecording();
           }
         }
-      }, 100); // Update more frequently for smoother display
+      }, 1000); // Update every second for accurate timing
     } catch (err) {
       setError("Failed to access camera/microphone. Please check permissions.");
       console.error("Error accessing media devices:", err);
@@ -172,7 +210,7 @@ export default function VideoRecorder({
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
   return (
@@ -191,7 +229,7 @@ export default function VideoRecorder({
               className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium"
             >
               <Video className="w-5 h-5" />
-              Start Recording (720p)
+              Start Recording ({resolution})
             </button>
           ) : (
             <div className="space-y-3">
@@ -206,14 +244,7 @@ export default function VideoRecorder({
                 />
                 <div className="absolute top-4 right-4 flex items-center gap-2 bg-black bg-opacity-50 text-white px-3 py-1 rounded z-10">
                   <div className="w-3 h-3 bg-red-600 rounded-full animate-pulse"></div>
-                  <span className="font-mono font-semibold text-sm">
-                    {formatDuration(duration)}
-                  </span>
-                  {maxDurationSeconds && (
-                    <span className="text-gray-300 text-sm">
-                      / {formatDuration(maxDurationSeconds)}
-                    </span>
-                  )}
+                  <span className="font-mono font-semibold text-sm">Recording</span>
                 </div>
               </div>
               <button
@@ -244,7 +275,7 @@ export default function VideoRecorder({
             </button>
           </div>
           <p className="text-xs text-gray-500 text-center">
-            Duration: {formatDuration(duration)} | Resolution: 720p
+            Duration: {formatDuration(duration)} | Resolution: {resolution}
           </p>
         </div>
       )}

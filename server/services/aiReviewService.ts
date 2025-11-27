@@ -35,21 +35,33 @@ function generateReviewPrompt(request: AIReviewRequest): string {
     userResponse = responseData.latex || "";
     blockTypeDescription = "mathematical calculation or equation";
   } else if (block.type === "video_response") {
-    // Use transcription if available, otherwise use placeholder
-    if (responseData.transcription) {
+    // Use transcription if available, otherwise check for media URL
+    if (responseData.transcription && responseData.transcription.trim().length > 0) {
       userResponse = responseData.transcription;
+      console.log(`[AIReviewService] Using transcription for video response (${responseData.transcription.length} chars)`);
+    } else if (responseData.mediaUrl || responseData.mediaDataUrl) {
+      // Media exists but no transcription - this shouldn't happen if transcription ran during submission
+      userResponse = "[Video response submitted but transcription is missing. The video file is available but cannot be reviewed by AI without transcription. Please ensure transcription is enabled and working.]";
+      console.warn(`[AIReviewService] Video response has media but no transcription. Media URL: ${responseData.mediaUrl ? 'present' : 'missing'}, Data URL: ${responseData.mediaDataUrl ? 'present' : 'missing'}`);
     } else {
-      // If no transcription available, use placeholder (transcription may be pending or failed)
-      userResponse = "[Video response - transcription pending or unavailable. Please review manually or wait for transcription to complete.]";
+      // No media and no transcription
+      userResponse = "[No video response was provided for review. To receive an assessment, please ensure the video is uploaded and accessible.]";
+      console.warn(`[AIReviewService] Video response has no media and no transcription`);
     }
     blockTypeDescription = "video response";
   } else if (block.type === "audio_response") {
-    // Use transcription if available, otherwise use placeholder
-    if (responseData.transcription) {
+    // Use transcription if available, otherwise check for media URL
+    if (responseData.transcription && responseData.transcription.trim().length > 0) {
       userResponse = responseData.transcription;
+      console.log(`[AIReviewService] Using transcription for audio response (${responseData.transcription.length} chars)`);
+    } else if (responseData.mediaUrl || responseData.mediaDataUrl) {
+      // Media exists but no transcription
+      userResponse = "[Audio response submitted but transcription is missing. The audio file is available but cannot be reviewed by AI without transcription. Please ensure transcription is enabled and working.]";
+      console.warn(`[AIReviewService] Audio response has media but no transcription. Media URL: ${responseData.mediaUrl ? 'present' : 'missing'}, Data URL: ${responseData.mediaDataUrl ? 'present' : 'missing'}`);
     } else {
-      // If no transcription available, use placeholder (transcription may be pending or failed)
-      userResponse = "[Audio response - transcription pending or unavailable. Please review manually or wait for transcription to complete.]";
+      // No media and no transcription
+      userResponse = "[No audio response was provided for review. To receive an assessment, please ensure the audio is uploaded and accessible.]";
+      console.warn(`[AIReviewService] Audio response has no media and no transcription`);
     }
     blockTypeDescription = "audio response";
   }
@@ -115,27 +127,46 @@ async function reviewWithOpenAI(
   apiKey: string,
   model: string
 ): Promise<AIReviewResult> {
+  // Some models (like gpt-5, gpt-5.1, o1, o1-preview, o1-mini) don't support custom temperature values, only default (1)
+  // Check if model supports custom temperature
+  const modelLower = (model || "").toLowerCase();
+  // Models that don't support custom temperature: gpt-5, gpt-5.1, o1, o1-preview, o1-mini, etc.
+  const modelsWithoutCustomTemp = ["gpt-5", "o1"];
+  const supportsCustomTemperature = !modelsWithoutCustomTemp.some(m => modelLower.includes(m));
+  
+  console.log(`[AIReviewService] Model: ${model}, Lower: ${modelLower}, Supports custom temp: ${supportsCustomTemperature}`);
+  
+  const requestBody: any = {
+    model: model || "gpt-4",
+    messages: [
+      {
+        role: "system",
+        content: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+      },
+      {
+        role: "user",
+        content: prompt,
+      },
+    ],
+    response_format: { type: "json_object" },
+  };
+  
+  // Only include temperature if the model supports it
+  // Models like gpt-5, gpt-5.1, o1, o1-preview, o1-mini only support default temperature (1)
+  if (supportsCustomTemperature) {
+    requestBody.temperature = 0.3;
+    console.log(`[AIReviewService] Adding temperature 0.3 for model ${model}`);
+  } else {
+    console.log(`[AIReviewService] Skipping temperature for model ${model} (only supports default temperature)`);
+  }
+  
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
-      model: model || "gpt-4",
-      messages: [
-        {
-          role: "system",
-          content: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
-        },
-        {
-          role: "user",
-          content: prompt,
-        },
-      ],
-      temperature: 0.3,
-      response_format: { type: "json_object" },
-    }),
+    body: JSON.stringify(requestBody),
   });
 
   if (!response.ok) {

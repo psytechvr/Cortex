@@ -195,7 +195,6 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                   };
                   updateConfig({ comparisonItems: updatedItems });
                 }}
-                placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance."
                 rows={3}
                 className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white resize-y"
               />
@@ -462,11 +461,28 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
 
       {/* Block Type Specific Configuration */}
       {(block.type === "multiple_choice" || block.type === "multi_select") && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Options {block.type === "multiple_choice" && "(select one correct)"} {block.type === "multi_select" && "(select one or more correct)"}
-          </label>
-          <div className="space-y-2">
+        <div className="space-y-4">
+          <div>
+            <label className="flex items-center gap-2 mb-4">
+              <input
+                type="checkbox"
+                checked={block.config?.randomizeOptions !== false} // Default to true
+                onChange={(e) => updateConfig({ randomizeOptions: e.target.checked })}
+                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <span className="text-sm font-medium text-gray-700">
+                Randomize option order
+              </span>
+            </label>
+            <p className="text-xs text-gray-500 ml-6 mb-2">
+              When enabled, options will be displayed in random order to test takers (default: enabled)
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Options {block.type === "multiple_choice" && "(select one correct)"} {block.type === "multi_select" && "(select one or more correct)"}
+            </label>
+            <div className="space-y-2">
             {(block.config?.options || []).map((option, index) => (
               <div key={index} className="flex gap-2 items-center">
                 <input
@@ -524,6 +540,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
             >
               + Add Option
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -678,14 +695,32 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               />
             </div>
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Video Resolution (Override Global Setting)
+            </label>
+            <select
+              value={block.config?.videoResolution || ""}
+              onChange={(e) => updateConfig({ videoResolution: e.target.value || undefined })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            >
+              <option value="">Use Global Default</option>
+              <option value="480p">480p (SD - Lower file size)</option>
+              <option value="720p">720p (HD - Balanced)</option>
+              <option value="1080p">1080p (Full HD - Higher quality)</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              Override the global video recording resolution for this block. Leave as "Use Global Default" to use the platform setting.
+            </p>
+          </div>
           <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
             <p className="text-sm text-blue-800 font-medium">
               📹 Video Recording Settings
             </p>
             <ul className="mt-2 text-xs text-blue-700 space-y-1">
-              <li>• Resolution: 720p (1280x720)</li>
+              <li>• Resolution: {block.config?.videoResolution ? `${block.config.videoResolution} (override)` : "Global default"}</li>
               <li>• Format: WebM (VP8 + Opus)</li>
-              <li>• Bitrate: 2.5 Mbps</li>
+              <li>• Bitrate: Varies by resolution</li>
             </ul>
           </div>
           <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">

@@ -194,6 +194,7 @@ export const blocks = pgTable("blocks", {
   config: json("config").$type<{
     // For multiple choice / multi-select
     options?: Array<{ id: string; label: string; value: string; correct?: boolean }>;
+    randomizeOptions?: boolean; // Randomize option order when displaying to test takers (default: true)
     // For free text
     maxLength?: number;
     minLength?: number;
@@ -213,6 +214,7 @@ export const blocks = pgTable("blocks", {
     // For audio/video response
     maxDurationSeconds?: number;
     minDurationSeconds?: number;
+    videoResolution?: "480p" | "720p" | "1080p"; // Override global video recording resolution for this block
     // For audio response with PDF script
     scriptPdfUrl?: string;
     scriptPdfS3Key?: string;
@@ -538,6 +540,7 @@ export const platformSettings = pgTable("platform_settings", {
     enabled?: boolean; // Enable/disable domain whitelisting
     domains?: string[]; // List of allowed email domains (e.g., ["example.com", "company.com"])
   }>().notNull().default({ enabled: false, domains: [] }),
+  videoRecordingResolution: text("video_recording_resolution").notNull().default("480p"), // Global default video recording resolution: "480p", "720p", or "1080p"
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({

@@ -221,7 +221,7 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
             )}
             {block.type === "video_response" && (
               <div>
-                📹 Video recording (720p)
+                📹 Video recording ({block.config?.videoResolution || "default"})
                 {block.config?.minDurationSeconds && ` | Min: ${block.config.minDurationSeconds}s`}
                 {block.config?.maxDurationSeconds && ` | Max: ${block.config.maxDurationSeconds}s`}
               </div>

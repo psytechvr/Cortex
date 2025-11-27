@@ -221,6 +221,23 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     },
   });
 
+  // Fetch platform settings for default video resolution
+  const { data: platformSettings } = useQuery<{ videoRecordingResolution?: "480p" | "720p" | "1080p" }>({
+    queryKey: ["platform-settings"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      if (!token) return { videoRecordingResolution: "480p" }; // Default if not authenticated
+      const res = await fetch("/api/admin/platform-settings", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return { videoRecordingResolution: "480p" }; // Default on error
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+  });
+
   // Helper function to convert blob to base64 data URL
   const blobToDataURL = (blob: Blob): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -985,7 +1002,15 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               }
             }}
           >
-            {block.config?.options?.map((option, index) => (
+            {(() => {
+              // Randomize options if enabled (default: true)
+              const shouldRandomize = block.config?.randomizeOptions !== false;
+              const options = block.config?.options || [];
+              const displayOptions = shouldRandomize 
+                ? [...options].sort(() => Math.random() - 0.5)
+                : options;
+              
+              return displayOptions.map((option, index) => (
               <label
                 key={index}
                 className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
@@ -1000,7 +1025,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 />
                 <span className="flex-1">{option.label}</span>
               </label>
-            ))}
+              ));
+            })()}
           </div>
         )}
 
@@ -1027,26 +1053,35 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               }
             }}
           >
-            {block.config?.options?.map((option, index) => (
-              <label
-                key={index}
-                className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
-              >
-                <input
-                  type="checkbox"
-                  checked={(responses[block.id || ''] || []).includes(option.value)}
-                  onChange={(e) => {
-                    const current = responses[block.id || ''] || [];
-                    const updated = e.target.checked
-                      ? [...current, option.value]
-                      : current.filter((v: string) => v !== option.value);
-                    updateResponse(block.id || '', updated);
-                  }}
-                  className="w-4 h-4 text-blue-600"
-                />
+            {(() => {
+              // Randomize options if enabled (default: true)
+              const shouldRandomize = block.config?.randomizeOptions !== false;
+              const options = block.config?.options || [];
+              const displayOptions = shouldRandomize 
+                ? [...options].sort(() => Math.random() - 0.5)
+                : options;
+              
+              return displayOptions.map((option, index) => (
+                <label
+                  key={option.id || index}
+                  className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={(responses[block.id || ''] || []).includes(option.value)}
+                    onChange={(e) => {
+                      const current = responses[block.id || ''] || [];
+                      const updated = e.target.checked
+                        ? [...current, option.value]
+                        : current.filter((v: string) => v !== option.value);
+                      updateResponse(block.id || '', updated);
+                    }}
+                    className="w-4 h-4 text-blue-600"
+                  />
                 <span className="flex-1">{option.label}</span>
               </label>
-            ))}
+              ));
+            })()}
           </div>
         )}
 
@@ -1177,6 +1212,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
             }}
             maxDurationSeconds={block.config?.maxDurationSeconds}
             minDurationSeconds={block.config?.minDurationSeconds}
+            resolution={(block.config?.videoResolution as "480p" | "720p" | "1080p") || platformSettings?.videoRecordingResolution || "480p"}
           />
         )}
       </div>
@@ -1812,7 +1848,16 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                     {/* Multiple Choice */}
                                     {question.type === "multiple_choice" && (
                                       <div className="space-y-2">
-                                        {question.options?.map((option) => (
+                                        {(() => {
+                                          // Randomize options if enabled (default: true)
+                                          // For comparison blocks, check the parent block's randomizeOptions setting
+                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
+                                          const options = question.options || [];
+                                          const displayOptions = shouldRandomize 
+                                            ? [...options].sort(() => Math.random() - 0.5)
+                                            : options;
+                                          
+                                          return displayOptions.map((option) => (
                                           <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
                                             <input
                                               type="radio"
@@ -1859,14 +1904,24 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                             />
                                             <span className="text-sm text-gray-700">{option.label}</span>
                                           </label>
-                                        ))}
-            </div>
-          )}
+                                          ));
+                                        })()}
+                                      </div>
+                                    )}
                                     
                                     {/* Multi-Select */}
                                     {question.type === "multi_select" && (
                                       <div className="space-y-2">
-                                        {question.options?.map((option) => (
+                                        {(() => {
+                                          // Randomize options if enabled (default: true)
+                                          // For comparison blocks, check the parent block's randomizeOptions setting
+                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
+                                          const options = question.options || [];
+                                          const displayOptions = shouldRandomize 
+                                            ? [...options].sort(() => Math.random() - 0.5)
+                                            : options;
+                                          
+                                          return displayOptions.map((option) => (
                                           <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
                                             <input
                                               type="checkbox"
@@ -1916,8 +1971,9 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                             />
                                             <span className="text-sm text-gray-700">{option.label}</span>
                                           </label>
-                                        ))}
-        </div>
+                                          ));
+                                        })()}
+                                      </div>
                                     )}
                                     
                                     {/* Free Text */}

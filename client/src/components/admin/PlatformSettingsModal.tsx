@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2 } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 
 interface PlatformSettingsModalProps {
@@ -49,6 +49,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     domains: [],
   });
   const [newDomain, setNewDomain] = useState("");
+  const [videoRecordingResolution, setVideoRecordingResolution] = useState<"480p" | "720p" | "1080p">("480p");
 
   const queryClient = useQueryClient();
 
@@ -175,7 +176,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
   }, [aiBuilderProvider, allLLMModels]);
 
   const updateSettings = useMutation({
-    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] } }) => {
+    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p" }) => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/platform-settings", {
         method: "PUT",
@@ -228,6 +229,7 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     updateSettings.mutate({
       llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
+      videoRecordingResolution: videoRecordingResolution,
     });
   };
 
@@ -561,6 +563,34 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
                 </p>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Video Recording Resolution Section */}
+        <div className="border-t border-gray-200 pt-6 mt-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Video className="w-5 h-5 text-gray-600" />
+            <h3 className="text-lg font-semibold text-gray-900">Video Recording Resolution</h3>
+          </div>
+          <p className="text-sm text-gray-600 mb-4">
+            Set the default video recording resolution for all video response blocks. Individual blocks can override this setting.
+          </p>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Default Resolution
+            </label>
+            <select
+              value={videoRecordingResolution}
+              onChange={(e) => setVideoRecordingResolution(e.target.value as "480p" | "720p" | "1080p")}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+            >
+              <option value="480p">480p (SD - Lower file size)</option>
+              <option value="720p">720p (HD - Balanced)</option>
+              <option value="1080p">1080p (Full HD - Higher quality)</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              This setting applies to all video response blocks by default. You can override it in individual block settings.
+            </p>
           </div>
         </div>
 

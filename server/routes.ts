@@ -595,10 +595,12 @@ export async function registerRoutes(app: Express): Promise<void> {
                   
                   if (transcription) {
                     responseData.transcription = transcription;
-                    console.log(`[Routes] Transcription completed (${transcription.length} characters)`);
+                    console.log(`[Routes] ✅ Transcription completed (${transcription.length} characters): "${transcription.substring(0, 100)}..."`);
+                  } else {
+                    console.warn(`[Routes] ⚠️ Transcription returned empty for ${block.type}`);
                   }
                 } catch (transcriptionError: any) {
-                  console.error("[Routes] Failed to transcribe media:", transcriptionError);
+                  console.error(`[Routes] ❌ Failed to transcribe ${block.type}:`, transcriptionError);
                   // Don't fail the submission if transcription fails - AI grading can still work with placeholder
                   // The transcription will be null/undefined, and AI review service will handle it
                 }
@@ -1079,8 +1081,57 @@ export async function registerRoutes(app: Express): Promise<void> {
                 }
               }
             } else if (block.config?.aiReviewProvider) {
-              // Standard AI review for other block types
+              // Standard AI review for other block types (free_text, coding_block, latex_block, video_response, audio_response)
               const blockMaxScore = block.config?.points || 1;
+              
+              // Check if block has a response that can be graded
+              const responseData = blockResponse.responseData as any;
+              let hasGradableResponse = false;
+              
+              // More lenient checks - check for any response data with content
+              if (block.type === "free_text") {
+                hasGradableResponse = !!(responseData?.text && responseData.text.trim().length > 0);
+              } else if (block.type === "coding_block") {
+                hasGradableResponse = !!(responseData?.code && responseData.code.trim().length > 0);
+              } else if (block.type === "latex_block") {
+                hasGradableResponse = !!(responseData?.latex && responseData.latex.trim().length > 0);
+              } else if (block.type === "video_response") {
+                // For video, require transcription if AI review is enabled
+                hasGradableResponse = !!(responseData?.transcription && responseData.transcription.trim().length > 0);
+                if (!hasGradableResponse && (responseData?.mediaUrl || responseData?.mediaDataUrl)) {
+                  console.warn(`[Routes] ⚠️ Video block ${block.id} has media but no transcription - AI review may be inaccurate`);
+                  // Still allow grading but log warning
+                  hasGradableResponse = true;
+                }
+              } else if (block.type === "audio_response") {
+                // For audio, require transcription if AI review is enabled
+                hasGradableResponse = !!(responseData?.transcription && responseData.transcription.trim().length > 0);
+                if (!hasGradableResponse && (responseData?.mediaUrl || responseData?.mediaDataUrl)) {
+                  console.warn(`[Routes] ⚠️ Audio block ${block.id} has media but no transcription - AI review may be inaccurate`);
+                  // Still allow grading but log warning
+                  hasGradableResponse = true;
+                }
+              }
+              
+              console.log(`[Routes] Processing AI review for block ${block.id} (${block.type}):`, {
+                hasAIReviewProvider: !!block.config?.aiReviewProvider,
+                aiReviewProvider: block.config?.aiReviewProvider,
+                aiReviewModel: block.config?.aiReviewModel,
+                hasGradableResponse,
+                responseDataKeys: responseData ? Object.keys(responseData) : [],
+                responsePreview: block.type === "free_text" ? (responseData?.text?.substring(0, 50) || "empty") :
+                                 block.type === "coding_block" ? (responseData?.code?.substring(0, 50) || "empty") :
+                                 block.type === "latex_block" ? (responseData?.latex?.substring(0, 50) || "empty") :
+                                 block.type === "video_response" ? (responseData?.transcription?.substring(0, 50) || "no transcription") :
+                                 block.type === "audio_response" ? (responseData?.transcription?.substring(0, 50) || "no transcription") :
+                                 "N/A",
+              });
+              
+              if (!hasGradableResponse) {
+                console.log(`[Routes] ⚠️ Skipping AI review for block ${block.id} (${block.type}) - no gradable response found`);
+                continue;
+              }
+              
               try {
                 const reviewResult = await reviewBlockResponse(assessment.clientId, {
                   block,
@@ -1094,7 +1145,10 @@ export async function registerRoutes(app: Express): Promise<void> {
                 }
                 aiGradedTotalScore += reviewResult.score;
                 
+                // Preserve transcription in responseData when updating
+                const currentResponseData = blockResponse.responseData as any;
                 await storage.updateBlockResponse(blockResponse.id, {
+                  responseData: currentResponseData, // Preserve transcription and other response data
                   aiReviewStatus: reviewResult.status,
                   aiReviewFeedback: reviewResult.feedback,
                   aiReviewScore: reviewResult.score,
@@ -1102,10 +1156,16 @@ export async function registerRoutes(app: Express): Promise<void> {
                   aiReviewOverridden: false,
                 });
                 
-                console.log(`[Routes] AI review completed for block ${block.id}: ${reviewResult.status}`);
+                console.log(`[Routes] ✅ AI review completed for block ${block.id} (${block.type}): ${reviewResult.status}, score: ${reviewResult.score}/${blockMaxScore}`);
               } catch (reviewError) {
                 // Don't fail submission if AI review fails for one block
-                console.error(`[Routes] AI review failed for block ${block.id}:`, reviewError);
+                console.error(`[Routes] ❌ AI review failed for block ${block.id} (${block.type}):`, reviewError);
+              }
+            } else {
+              // Log blocks that should have AI review but don't
+              if (block.type === "free_text" || block.type === "coding_block" || block.type === "latex_block" || 
+                  block.type === "video_response" || block.type === "audio_response") {
+                console.log(`[Routes] ⚠️ Block ${block.id} (${block.type}) has no aiReviewProvider configured - skipping AI grading`);
               }
             }
           }
@@ -2528,6 +2588,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             storageConfig: defaultSettings.storageConfig || {},
             llmConfig: safeLlmConfig,
             domainWhitelist: defaultSettings.domainWhitelist || { enabled: false, domains: [] },
+            videoRecordingResolution: defaultSettings.videoRecordingResolution || "480p",
             createdAt: defaultSettings.createdAt ? new Date(defaultSettings.createdAt).toISOString() : null,
             updatedAt: defaultSettings.updatedAt ? new Date(defaultSettings.updatedAt).toISOString() : null,
           };
@@ -2565,21 +2626,22 @@ export async function registerRoutes(app: Express): Promise<void> {
         aiBuilderModel: "",
       };
       
-      try {
-        // Explicitly construct response to avoid Date serialization issues
-        const response = { 
-          id: settings.id,
-          clientId: settings.clientId,
-          branding: settings.branding || {},
-          domain: settings.domain || null,
-          emailTemplates: settings.emailTemplates || {},
-          storageProvider: settings.storageProvider || "s3",
-          storageConfig: settings.storageConfig || {},
-          llmConfig: safeLlmConfig,
-          domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
-          createdAt: settings.createdAt ? new Date(settings.createdAt).toISOString() : null,
-          updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : null,
-        };
+        try {
+          // Explicitly construct response to avoid Date serialization issues
+          const response = { 
+            id: settings.id,
+            clientId: settings.clientId,
+            branding: settings.branding || {},
+            domain: settings.domain || null,
+            emailTemplates: settings.emailTemplates || {},
+            storageProvider: settings.storageProvider || "s3",
+            storageConfig: settings.storageConfig || {},
+            llmConfig: safeLlmConfig,
+            domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
+            videoRecordingResolution: settings.videoRecordingResolution || "480p",
+            createdAt: settings.createdAt ? new Date(settings.createdAt).toISOString() : null,
+            updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : null,
+          };
         console.log("[Routes] GET /platform-settings: Returning existing settings response");
         res.json(response);
       } catch (jsonError: any) {
@@ -2601,7 +2663,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
-      const { llmConfig, domainWhitelist, ...otherSettings } = req.body;
+      const { llmConfig, domainWhitelist, videoRecordingResolution, ...otherSettings } = req.body;
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
@@ -2651,6 +2713,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         ...otherSettings,
         llmConfig: encryptedLlmConfig,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
+        videoRecordingResolution: videoRecordingResolution || "480p",
       });
       
       // Return safe version (without API keys)
@@ -2678,7 +2741,11 @@ export async function registerRoutes(app: Express): Promise<void> {
         aiBuilderModel: "",
       };
       
-      res.json({ ...rest, llmConfig: safeLlmConfig });
+      res.json({ 
+        ...rest, 
+        llmConfig: safeLlmConfig,
+        videoRecordingResolution: settings.videoRecordingResolution || "480p",
+      });
     } catch (error: any) {
       console.error("[Routes] Error updating platform settings:", error);
       res.status(500).json({ 
