@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCircle, AlertCircle } from "lucide-react";
 import { Block, Assessment } from "@shared/schema";
@@ -974,6 +974,48 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
     }
   }, [consentGiven, showStartScreen, showConsentScreen, currentBlockIndex, firstBlockStartTime]);
 
+  // Helper function to create a seeded random number generator for consistent randomization
+  const seededRandom = (seed: string) => {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+      const char = seed.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    let value = hash;
+    return () => {
+      value = ((value * 9301) + 49297) % 233280;
+      return value / 233280;
+    };
+  };
+
+  // Store randomized options per block to prevent re-shuffling on every render
+  const randomizedOptionsRef = useRef<Record<string, Array<{ id: string; label: string; value: string; correct?: boolean }>>>({});
+
+  const getRandomizedOptions = (block: Block, options: Array<{ id: string; label: string; value: string; correct?: boolean }>) => {
+    const shouldRandomize = block.config?.randomizeOptions !== false;
+    if (!shouldRandomize || !options.length) {
+      return options;
+    }
+    
+    // Create a stable key based on block ID and option IDs
+    const optionsKey = `${block.id}-${options.map(o => o.id).join(',')}`;
+    
+    // Return cached randomized options if they exist
+    if (randomizedOptionsRef.current[optionsKey]) {
+      return randomizedOptionsRef.current[optionsKey];
+    }
+    
+    // Generate new randomized order using seeded random based on block ID
+    const random = seededRandom(block.id || '');
+    const randomized = [...options].sort(() => random() - 0.5);
+    
+    // Cache the randomized order
+    randomizedOptionsRef.current[optionsKey] = randomized;
+    
+    return randomized;
+  };
+
   const renderBlockContent = (block: Block) => {
     // NOTE: suggestedResponseCode, suggestedResponseText, and suggestedResponseLatex
     // are for AI grading only and should NEVER be displayed to test takers
@@ -1003,12 +1045,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
             }}
           >
             {(() => {
-              // Randomize options if enabled (default: true)
-              const shouldRandomize = block.config?.randomizeOptions !== false;
               const options = block.config?.options || [];
-              const displayOptions = shouldRandomize 
-                ? [...options].sort(() => Math.random() - 0.5)
-                : options;
+              const displayOptions = getRandomizedOptions(block, options);
               
               return displayOptions.map((option, index) => (
               <label
@@ -1849,22 +1887,19 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                     {question.type === "multiple_choice" && (
                                       <div className="space-y-2">
                                         {(() => {
-                                          // Randomize options if enabled (default: true)
-                                          // For comparison blocks, check the parent block's randomizeOptions setting
-                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
+                                          // For comparison blocks, use a stable randomization based on question ID
                                           const options = question.options || [];
-                                          const displayOptions = shouldRandomize 
-                                            ? [...options].sort(() => Math.random() - 0.5)
-                                            : options;
+                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
                                           
-                                          return displayOptions.map((option) => (
-                                          <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
-                                            <input
-                                              type="radio"
-                                              name={`comparison-${currentBlock.id}-${item.id}-${question.id}`}
-                                              value={option.value}
-                                              checked={questionResponse?.selectedOptionId === option.value}
-                                              onChange={(e) => {
+                                          if (!shouldRandomize || !options.length) {
+                                            return options.map((option) => (
+                                              <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
+                                                <input
+                                                  type="radio"
+                                                  name={`comparison-${currentBlock.id}-${item.id}-${question.id}`}
+                                                  value={option.value}
+                                                  checked={questionResponse?.selectedOptionId === option.value}
+                                                  onChange={(e) => {
                                                 const currentResponse = responses[currentBlock.id || ''] as any || {};
                                                 const comparisonResponses = currentResponse.comparisonResponses || [];
                                                 const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
@@ -1898,12 +1933,66 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                                 updateResponse(currentBlock.id || '', {
                                                   ...currentResponse,
                                                   comparisonResponses: updatedComparisonResponses
-                                                });
-                                              }}
-                                              className="w-4 h-4 text-blue-600"
-                                            />
-                                            <span className="text-sm text-gray-700">{option.label}</span>
-                                          </label>
+                                                  });
+                                                }}
+                                                className="w-4 h-4 text-blue-600"
+                                              />
+                                              <span className="text-sm text-gray-700">{option.label}</span>
+                                            </label>
+                                            ));
+                                          }
+                                          
+                                          // Use question ID as seed for consistent randomization
+                                          const random = seededRandom(`${currentBlock.id}-${question.id}`);
+                                          const displayOptions = [...options].sort(() => random() - 0.5);
+                                          
+                                          return displayOptions.map((option) => (
+                                            <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
+                                              <input
+                                                type="radio"
+                                                name={`comparison-${currentBlock.id}-${item.id}-${question.id}`}
+                                                value={option.value}
+                                                checked={questionResponse?.selectedOptionId === option.value}
+                                                onChange={(e) => {
+                                                  const currentResponse = responses[currentBlock.id || ''] as any || {};
+                                                  const comparisonResponses = currentResponse.comparisonResponses || [];
+                                                  const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
+                                                  
+                                                  let updatedItemResponse;
+                                                  if (itemResponseIndex >= 0) {
+                                                    const existingQuestionResponse = comparisonResponses[itemResponseIndex].questionResponses.find(
+                                                      (qr: any) => qr.questionId === question.id
+                                                    );
+                                                    updatedItemResponse = {
+                                                      ...comparisonResponses[itemResponseIndex],
+                                                      questionResponses: existingQuestionResponse
+                                                        ? comparisonResponses[itemResponseIndex].questionResponses.map((qr: any) =>
+                                                            qr.questionId === question.id
+                                                              ? { ...qr, selectedOptionId: e.target.value }
+                                                              : qr
+                                                          )
+                                                        : [...comparisonResponses[itemResponseIndex].questionResponses, { questionId: question.id, selectedOptionId: e.target.value }]
+                                                    };
+                                                  } else {
+                                                    updatedItemResponse = {
+                                                      mediaItemId: item.id,
+                                                      questionResponses: [{ questionId: question.id, selectedOptionId: e.target.value }]
+                                                    };
+                                                  }
+                                                  
+                                                  const updatedComparisonResponses = itemResponseIndex >= 0
+                                                    ? comparisonResponses.map((r: any, idx: number) => idx === itemResponseIndex ? updatedItemResponse : r)
+                                                    : [...comparisonResponses, updatedItemResponse];
+                                                  
+                                                  updateResponse(currentBlock.id || '', {
+                                                    ...currentResponse,
+                                                    comparisonResponses: updatedComparisonResponses
+                                                  });
+                                                }}
+                                                className="w-4 h-4 text-blue-600"
+                                              />
+                                              <span className="text-sm text-gray-700">{option.label}</span>
+                                            </label>
                                           ));
                                         })()}
                                       </div>
@@ -1913,13 +2002,67 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                     {question.type === "multi_select" && (
                                       <div className="space-y-2">
                                         {(() => {
-                                          // Randomize options if enabled (default: true)
-                                          // For comparison blocks, check the parent block's randomizeOptions setting
-                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
+                                          // For comparison blocks, use a stable randomization based on question ID
                                           const options = question.options || [];
-                                          const displayOptions = shouldRandomize 
-                                            ? [...options].sort(() => Math.random() - 0.5)
-                                            : options;
+                                          const shouldRandomize = currentBlock.config?.randomizeOptions !== false;
+                                          
+                                          if (!shouldRandomize || !options.length) {
+                                            return options.map((option) => (
+                                              <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={questionResponse?.selectedOptionIds?.includes(option.value) || false}
+                                                  onChange={(e) => {
+                                                    const currentResponse = responses[currentBlock.id || ''] as any || {};
+                                                    const comparisonResponses = currentResponse.comparisonResponses || [];
+                                                    const itemResponseIndex = comparisonResponses.findIndex((r: any) => r.mediaItemId === item.id);
+                                                    
+                                                    const currentSelectedIds = questionResponse?.selectedOptionIds || [];
+                                                    const updatedSelectedIds = e.target.checked
+                                                      ? [...currentSelectedIds, option.value]
+                                                      : currentSelectedIds.filter((id: string) => id !== option.value);
+                                                    
+                                                    let updatedItemResponse;
+                                                    if (itemResponseIndex >= 0) {
+                                                      const existingQuestionResponse = comparisonResponses[itemResponseIndex].questionResponses.find(
+                                                        (qr: any) => qr.questionId === question.id
+                                                      );
+                                                      updatedItemResponse = {
+                                                        ...comparisonResponses[itemResponseIndex],
+                                                        questionResponses: existingQuestionResponse
+                                                          ? comparisonResponses[itemResponseIndex].questionResponses.map((qr: any) =>
+                                                              qr.questionId === question.id
+                                                                ? { ...qr, selectedOptionIds: updatedSelectedIds }
+                                                                : qr
+                                                            )
+                                                          : [...comparisonResponses[itemResponseIndex].questionResponses, { questionId: question.id, selectedOptionIds: updatedSelectedIds }]
+                                                      };
+                                                    } else {
+                                                      updatedItemResponse = {
+                                                        mediaItemId: item.id,
+                                                        questionResponses: [{ questionId: question.id, selectedOptionIds: updatedSelectedIds }]
+                                                      };
+                                                    }
+                                                    
+                                                    const updatedComparisonResponses = itemResponseIndex >= 0
+                                                      ? comparisonResponses.map((r: any, idx: number) => idx === itemResponseIndex ? updatedItemResponse : r)
+                                                      : [...comparisonResponses, updatedItemResponse];
+                                                    
+                                                    updateResponse(currentBlock.id || '', {
+                                                      ...currentResponse,
+                                                      comparisonResponses: updatedComparisonResponses
+                                                    });
+                                                  }}
+                                                  className="w-4 h-4 text-blue-600"
+                                                />
+                                                <span className="text-sm text-gray-700">{option.label}</span>
+                                              </label>
+                                            ));
+                                          }
+                                          
+                                          // Use question ID as seed for consistent randomization
+                                          const random = seededRandom(`${currentBlock.id}-${question.id}`);
+                                          const displayOptions = [...options].sort(() => random() - 0.5);
                                           
                                           return displayOptions.map((option) => (
                                           <label key={option.id} className="flex items-center gap-2 p-2 border border-gray-300 rounded hover:bg-gray-50 cursor-pointer">

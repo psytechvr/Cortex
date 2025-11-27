@@ -1,4 +1,4 @@
-import { useState, useEffect, Component, ErrorInfo, ReactNode } from "react";
+import { useState, useEffect, Component, ErrorInfo, ReactNode, useRef } from "react";
 import { X, ArrowLeft, ArrowRight } from "lucide-react";
 import { Block } from "@shared/schema";
 import AudioRecorder, { type AudioRecording } from "./AudioRecorder";
@@ -68,6 +68,48 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
   const [currentBlockIndex, setCurrentBlockIndex] = useState(0);
   const [responses, setResponses] = useState<Record<string, any>>({});
   const [timeRemaining, setTimeRemaining] = useState<Record<string, number>>({});
+  
+  // Helper function to create a seeded random number generator for consistent randomization
+  const seededRandom = (seed: string) => {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+      const char = seed.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32bit integer
+    }
+    let value = hash;
+    return () => {
+      value = ((value * 9301) + 49297) % 233280;
+      return value / 233280;
+    };
+  };
+
+  // Store randomized options per block to prevent re-shuffling on every render
+  const randomizedOptionsRef = useRef<Record<string, Array<{ id: string; label: string; value: string; correct?: boolean }>>>({});
+
+  const getRandomizedOptions = (block: Block, options: Array<{ id: string; label: string; value: string; correct?: boolean }>) => {
+    const shouldRandomize = block.config?.randomizeOptions !== false;
+    if (!shouldRandomize || !options.length) {
+      return options;
+    }
+    
+    // Create a stable key based on block ID and option IDs
+    const optionsKey = `${block.id}-${options.map(o => o.id).join(',')}`;
+    
+    // Return cached randomized options if they exist
+    if (randomizedOptionsRef.current[optionsKey]) {
+      return randomizedOptionsRef.current[optionsKey];
+    }
+    
+    // Generate new randomized order using seeded random based on block ID
+    const random = seededRandom(block.id || '');
+    const randomized = [...options].sort(() => random() - 0.5);
+    
+    // Cache the randomized order
+    randomizedOptionsRef.current[optionsKey] = randomized;
+    
+    return randomized;
+  };
 
   // Group blocks by groupId for stacked display
   const getGroupedBlocks = (index: number): Block[] => {
@@ -178,12 +220,8 @@ export default function PreviewMode({ blocks, assessmentName, onClose }: Preview
         {block.type === "multiple_choice" && (
           <div className="space-y-3">
             {(() => {
-              // Randomize options if enabled (default: true)
-              const shouldRandomize = block.config?.randomizeOptions !== false;
               const options = block.config?.options || [];
-              const displayOptions = shouldRandomize 
-                ? [...options].sort(() => Math.random() - 0.5)
-                : options;
+              const displayOptions = getRandomizedOptions(block, options);
               
               return displayOptions.map((option, index) => (
                 <label

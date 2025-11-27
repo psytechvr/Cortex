@@ -50,7 +50,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
   });
 
   // Get available AI providers (only those with enabled=true - API keys are encrypted so we check enabled flag)
-  const availableProviders = [];
+  const availableProviders: { value: string; label: string; models: { id: string; name: string; provider: string; }[] | { id: string; name: string; provider: string; }[] | { id: string; name: string; provider: string; }[]; }[] = [];
   if (platformSettings?.llmConfig?.openai?.enabled) {
     availableProviders.push({ 
       value: "openai", 
@@ -701,7 +701,13 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
             </label>
             <select
               value={block.config?.videoResolution || ""}
-              onChange={(e) => updateConfig({ videoResolution: e.target.value || undefined })}
+              onChange={(e) => {
+                // Ensure only valid values get set
+                const value = e.target.value as "480p" | "720p" | "1080p" | "";
+                updateConfig({
+                  videoResolution: value === "" ? undefined : value
+                });
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg"
             >
               <option value="">Use Global Default</option>
