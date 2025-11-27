@@ -10,6 +10,9 @@ interface ArkanoidGameModalProps {
 export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false }: ArkanoidGameModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [gameStarted, setGameStarted] = useState(false);
+  const [points, setPoints] = useState(0);
+  const [level, setLevel] = useState(1);
+  const levelRef = useRef(1); // Track level in ref for use in game loop
   const gameStateRef = useRef<{
     x: number;
     y: number;
@@ -21,6 +24,7 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
     bricks: Array<Array<{ x: number; y: number; status: number }>>;
     animationId: number | null;
     started: boolean;
+    baseSpeed: number; // Base speed for current level
   } | null>(null);
 
   useEffect(() => {
@@ -31,6 +35,9 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
         gameStateRef.current.animationId = null;
       }
       setGameStarted(false);
+      setPoints(0);
+      setLevel(1);
+      levelRef.current = 1;
       return;
     }
 
@@ -52,11 +59,14 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
     const brickOffTop = 30;
     const brickOffLeft = 30;
 
+    // Calculate base speed based on current level (increases by 0.5 per level)
+    const baseSpeed = 2 + (levelRef.current - 1) * 0.5;
+
     const state = {
       x: c.width / 2,
       y: c.height - 30,
-      dx: 2, // Slower ball speed
-      dy: -2, // Slower ball speed
+      dx: baseSpeed, // Speed increases with level
+      dy: -baseSpeed, // Speed increases with level
       paddleW: 75,
       paddleX: (c.width - 75) / 2,
       right: false,
@@ -64,6 +74,7 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
       bricks: [] as Array<Array<{ x: number; y: number; status: number }>>,
       animationId: null as number | null,
       started: false,
+      baseSpeed: baseSpeed,
     };
 
     // Initialize bricks
@@ -113,10 +124,61 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
             if (state.x > b.x && state.x < b.x + brickW && state.y > b.y && state.y < b.y + brickH) {
               state.dy = -state.dy;
               b.status = 0;
+              // Add point when brick is destroyed
+              setPoints(prev => prev + 1);
             }
           }
         }
       }
+    };
+
+    // Check if all bricks are destroyed
+    const checkLevelComplete = () => {
+      for (let r = 0; r < brickRow; r++) {
+        for (let c2 = 0; c2 < brickCol; c2++) {
+          if (state.bricks[r][c2].status === 1) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    // Start next level
+    const startNextLevel = () => {
+      const newLevel = levelRef.current + 1;
+      const newBaseSpeed = 2 + (newLevel - 1) * 0.5;
+      
+      // Update level state and ref
+      levelRef.current = newLevel;
+      setLevel(newLevel);
+      
+      // Reset ball position
+      state.x = c.width / 2;
+      state.y = c.height - 30;
+      state.dx = newBaseSpeed;
+      state.dy = -newBaseSpeed;
+      state.paddleX = (c.width - state.paddleW) / 2;
+      state.baseSpeed = newBaseSpeed;
+      
+      // Reset bricks
+      for (let r = 0; r < brickRow; r++) {
+        for (let c2 = 0; c2 < brickCol; c2++) {
+          state.bricks[r][c2].status = 1;
+        }
+      }
+      
+      // Pause briefly before starting next level
+      state.started = false;
+      setGameStarted(false);
+      
+      // Auto-start next level after a short delay
+      setTimeout(() => {
+        if (gameStateRef.current) {
+          gameStateRef.current.started = true;
+          setGameStarted(true);
+        }
+      }, 1000);
     };
 
     const draw = () => {
@@ -128,6 +190,11 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
       // Only update game logic if started
       if (state.started) {
         collision();
+
+        // Check if level is complete
+        if (checkLevelComplete()) {
+          startNextLevel();
+        }
 
         // Ball collision with walls
         if (state.x + state.dx > c.width - 8 || state.x + state.dx < 8) {
@@ -143,8 +210,8 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
             // Game over - reset
             state.x = c.width / 2;
             state.y = c.height - 30;
-            state.dx = 2; // Slower reset speed
-            state.dy = -2; // Slower reset speed
+            state.dx = state.baseSpeed;
+            state.dy = -state.baseSpeed;
             state.paddleX = (c.width - state.paddleW) / 2;
             state.started = false;
             setGameStarted(false);
@@ -168,11 +235,16 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
         state.x += state.dx;
         state.y += state.dy;
       } else {
-        // Show "Press arrow key to start" message on canvas
+        // Show message on canvas
         ctx.fillStyle = "#fff";
         ctx.font = "20px Arial";
         ctx.textAlign = "center";
-        ctx.fillText("Press ← or → to start", c.width / 2, c.height / 2);
+        // Show level starting message if level > 1 and game is paused (between levels)
+        if (levelRef.current > 1) {
+          ctx.fillText(`Level ${levelRef.current} Starting...`, c.width / 2, c.height / 2);
+        } else {
+          ctx.fillText("Press ← or → to start", c.width / 2, c.height / 2);
+        }
       }
 
       state.animationId = requestAnimationFrame(draw);
@@ -213,7 +285,7 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
     // Start render loop (game logic only runs when started)
     draw();
     
-    // Reset game started state when modal opens
+    // Reset game started state when modal opens (but keep points and level)
     setGameStarted(false);
 
     // Cleanup
@@ -224,7 +296,7 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
         cancelAnimationFrame(state.animationId);
       }
     };
-  }, [isOpen]);
+  }, [isOpen]); // Only reinitialize when modal opens/closes, not when level changes
 
   if (!isOpen) return null;
 
@@ -243,8 +315,16 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
         
         <div className="text-center mb-4">
           <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Want to play a game while waiting?
+            Want to play a game while waiting for your assessment to finish uploading?
           </h2>
+          <div className="flex justify-center gap-6 mb-2">
+            <div className="text-lg font-semibold text-gray-700">
+              Points: <span className="text-blue-600">{points}</span>
+            </div>
+            <div className="text-lg font-semibold text-gray-700">
+              Level: <span className="text-green-600">{level}</span>
+            </div>
+          </div>
           {!gameStarted ? (
             <p className="text-gray-600 mb-1">
               Press <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-sm">←</kbd> or{" "}
@@ -257,7 +337,7 @@ export default function ArkanoidGameModal({ isOpen, onClose, allowClose = false 
             </p>
           )}
           <p className="text-sm text-gray-500">
-            Break all the bricks to win!
+            Break all the bricks to advance to the next level!
           </p>
         </div>
 
