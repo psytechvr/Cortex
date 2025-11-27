@@ -177,12 +177,29 @@ All required tables created in `shared/schema.ts`:
 - ✅ User management
 - ✅ Platform settings
 - ✅ Assessment cloning and moving
+- ✅ AI-powered assessment generation
+- ✅ Video recording resolution configuration
+- ✅ Option randomization for multiple choice/multi-select
+- ✅ Audio/video transcription for AI grading
+- ✅ Automatic AI grading on submission
+- ✅ Interactive submission experience (Arkanoid game)
+
+### ✅ Phase 9: AI Assessment Builder & Enhanced Features - COMPLETED
+- ✅ AI-powered assessment generation using OpenAI, Google Gemini, or OpenRouter
+- ✅ Job role, description, skills, and level-based assessment creation
+- ✅ Block type selection for AI-generated assessments
+- ✅ Option length consistency in AI-generated multiple choice/multi-select (prevents length-based guessing)
+- ✅ Video recording resolution settings (480p, 720p, 1080p) with global and per-block configuration
+- ✅ Option randomization for multiple choice and multi-select blocks (default: enabled, stable randomization)
+- ✅ Audio/video transcription using OpenAI Whisper API
+- ✅ Automatic AI grading on submission for free-text, coding, LaTeX, audio, and video blocks
+- ✅ Custom review instructions for LLMs with critical assessment focus
+- ✅ Interactive Arkanoid game during assessment submission (levels, points, increasing difficulty)
+- ✅ AI Model selection in Platform Settings for assessment generation
 
 ### Future Enhancements (Planned)
 - ⏳ Google OAuth integration
 - ⏳ Email service integration (for invites)
-- ⏳ AI-powered assessment generation
-- ⏳ AI-powered submission review
 - ⏳ Advanced analytics dashboard
 - ⏳ Bulk operations (individual clone/move already supported)
 - ⏳ Assessment templates

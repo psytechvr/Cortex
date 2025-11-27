@@ -6,16 +6,21 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 
 ### Assessment Builder
 - **Drag-and-Drop Interface**: Intuitive block-based assessment creation
+- **AI-Powered Assessment Generation**: 
+  - Generate complete assessments using AI (OpenAI, Google Gemini, or OpenRouter)
+  - Configure by job role, description, skills, and difficulty level
+  - Select block types to include in generated assessments
+  - AI ensures option length consistency to prevent length-based guessing
 - **Block Types**: 
-  - Multiple choice (single correct answer)
-  - Multi-select (multiple correct answers)
+  - Multiple choice (single correct answer) with option randomization
+  - Multi-select (multiple correct answers) with option randomization
   - Free text responses
   - Coding block (ACE editor with syntax highlighting)
   - LaTeX block (mathematical notation with KaTeX)
   - Audio response recording
-  - Video response recording (720p)
+  - Video response recording (configurable resolution: 480p, 720p, 1080p)
   - Media stimulus (image/video/audio)
-- **Block Configuration**: Title, instructions, required toggle, time limits, scoring, copy/paste prevention
+- **Block Configuration**: Title, instructions, required toggle, time limits, scoring, copy/paste prevention, option randomization, video resolution override
 - **Preview Mode**: Full-screen preview with progress tracking
 - **Versioning**: Draft and published states for assessments
 - **Assessment Settings**: Per-assessment configuration for proctoring, full-screen mode, and single-screen requirement
@@ -24,9 +29,12 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 ### Assessment Delivery
 - **Public URLs**: Unique links for each published assessment
 - **Media Recording**: Built-in audio and video recording with WebRTC
+  - Configurable video resolution (480p, 720p, 1080p) with global and per-block settings
+  - Automatic audio extraction and transcription for video/audio responses
 - **Progress Tracking**: Visual progress indicators
 - **Autosave**: Automatic saving of responses
 - **Time Limits**: Per-block time limits with automatic progression and expiration enforcement
+- **Submission Experience**: Interactive Arkanoid game during assessment submission with levels and points
 - **Anti-Cheating Features**:
   - Copy/paste prevention (configurable per block)
   - Video proctoring with eye and face tracking (MediaPipe)
@@ -58,7 +66,12 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 - **Assessment Management**: Clone and move assessments between projects/campaigns
 - **Submission Review**: Review and grade user submissions with integrity violation tracking
 - **Auto-Grading**: Automatic scoring for multiple-choice and multi-select questions
-- **AI Grading**: AI-powered grading for free-text, coding, and LaTeX blocks
+- **AI Grading**: 
+  - AI-powered grading for free-text, coding, and LaTeX blocks
+  - Automatic transcription of audio and video responses using OpenAI Whisper
+  - AI review of transcribed audio/video responses with critical, fair, and factual assessment
+  - Automatic AI grading on submission (configurable per assessment)
+  - Custom review instructions for LLMs with focus on quality, relevance, technical accuracy, and clarity
 - **Status Management**: Clear status labels (AI Graded, Auto-Graded, To Review, Reviewed)
 - **Media Playback**: Playback audio and video responses
 - **System Information**: View detailed system info for each submission (browser, OS, device, RAM, screen resolution, IP)
@@ -76,9 +89,10 @@ A comprehensive web platform for building and delivering modular assessments. Ad
 - **Platform Settings**: 
   - LLM API key management (OpenAI, Google Gemini, OpenRouter)
   - Vision model selection for liveness/identity verification
+  - **AI Model for Assessment Builder**: Select AI provider and model for generating assessments
+  - **Video Recording Resolution**: Global default resolution (480p, 720p, 1080p) for all video blocks
   - Secure encryption for API keys
   - **Domain Whitelisting**: Restrict login to authorized email domains
-  - Future-ready for AI features
 
 ### API & Integration
 - **RESTful API**: Complete API for all platform features
@@ -320,6 +334,19 @@ AssessmentBuilder/
 - ✅ Violations count column in submissions table
 - ✅ Domain whitelisting for login access control
 - ✅ Enhanced screenshot capture reliability with retry logic
+
+### ✅ Phase 9: AI Assessment Builder & Enhanced Features - COMPLETED
+- ✅ AI-powered assessment generation using OpenAI, Google Gemini, or OpenRouter
+- ✅ Job role, description, skills, and level-based assessment creation
+- ✅ Block type selection for AI-generated assessments
+- ✅ Option length consistency in AI-generated multiple choice/multi-select (prevents length-based guessing)
+- ✅ Video recording resolution settings (480p, 720p, 1080p) with global and per-block configuration
+- ✅ Option randomization for multiple choice and multi-select blocks (default: enabled)
+- ✅ Audio/video transcription using OpenAI Whisper API
+- ✅ Automatic AI grading on submission for free-text, coding, LaTeX, audio, and video blocks
+- ✅ Custom review instructions for LLMs with critical assessment focus
+- ✅ Interactive Arkanoid game during assessment submission (levels, points, increasing difficulty)
+- ✅ AI Model selection in Platform Settings for assessment generation
 
 ## 🔧 Available Scripts
 
