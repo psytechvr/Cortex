@@ -140,6 +140,10 @@ ${getBlockTypeSchemaDocumentation()}
 3. Assign points based on difficulty: ${pointsGuidelines[level]}
 4. Set reasonable time limits (30-300 seconds) based on block complexity
 5. For multiple choice/multi-select: Create 3-5 options with clear correct/incorrect answers
+   - **CRITICAL**: Ensure ALL options (both correct and incorrect) have similar lengths (within 20% of each other)
+   - Incorrect answers should be plausible and well-written, not obviously wrong
+   - Avoid making the correct answer noticeably longer or shorter than incorrect options
+   - This prevents candidates from easily identifying the correct answer by length alone
 6. For coding blocks: Specify the programming language (e.g., "javascript", "python", "java", "typescript")
 7. For free text: Include suggested response text in \`config.placeholder\` for grading (this is NOT shown to users)
 8. For media/comparison blocks: Structure placeholders but note that actual media files won't be generated
@@ -189,6 +193,7 @@ Important:
 - Points should follow: ${pointsGuidelines[level]}
 - For multiple_choice: exactly ONE option must have \`correct: true\`
 - For multi_select: one or MORE options can have \`correct: true\`
+- **For multiple_choice and multi_select**: ALL option labels must have similar lengths (within 20% of each other) to prevent length-based guessing
 - For coding_block: include \`config.language\` and optionally \`config.example\`
 - For free_text: include \`config.placeholder\` (suggested response for grading, not shown to users)
 - For video_response and audio_response: ALWAYS include \`config.aiReviewPrompt\` with detailed review criteria
