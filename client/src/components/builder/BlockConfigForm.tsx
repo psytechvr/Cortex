@@ -741,6 +741,46 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           </div>
           
           {renderAIReviewSection()}
+          
+          {/* Video Analysis Checkbox - Only show for Gemini or OpenAI */}
+          {block.config?.aiReviewProvider && (block.config.aiReviewProvider === "googleGemini" || block.config.aiReviewProvider === "openai") && (
+            <div className="mt-4 pt-4 border-t border-gray-200">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="useVideoAnalysis"
+                  checked={block.config?.useVideoAnalysis || false}
+                  onChange={(e) => {
+                    const useVideoAnalysis = e.target.checked;
+                    const updates: Partial<Block["config"]> = { useVideoAnalysis };
+                    
+                    // Auto-select Gemini 2.5 Pro if enabled and no model selected
+                    if (useVideoAnalysis && !block.config?.aiReviewModel) {
+                      const selectedProvider = availableProviders.find(p => p.value === block.config?.aiReviewProvider);
+                      const geminiModels = selectedProvider?.models || [];
+                      const gemini25Pro = geminiModels.find(m => 
+                        m.id.includes("gemini-2.5-pro") || 
+                        m.id.includes("gemini-2.0-pro") ||
+                        m.id.includes("gemini-1.5-pro")
+                      );
+                      if (gemini25Pro) {
+                        updates.aiReviewModel = gemini25Pro.id;
+                      }
+                    }
+                    
+                    updateConfig(updates);
+                  }}
+                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                />
+                <label htmlFor="useVideoAnalysis" className="text-sm font-medium text-gray-700 cursor-pointer">
+                  Use Video Analysis instead of Audio Analysis
+                </label>
+              </div>
+              <p className="text-xs text-gray-500 mt-1 ml-6">
+                When enabled, the AI model will analyze the full video including scene content and audio, providing richer signals than audio transcription alone. Audio transcription will still be performed and included.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

@@ -242,6 +242,8 @@ export const blocks = pgTable("blocks", {
     aiReviewProvider?: "openai" | "googleGemini" | "openRouter"; // AI provider to use for review
     aiReviewModel?: string; // Specific AI model to use (e.g., "gpt-4", "gemini-pro")
     aiReviewPrompt?: string; // Custom prompt/instructions for AI review (for free_text, audio_response, video_response)
+    // Video analysis configuration (for video_response blocks)
+    useVideoAnalysis?: boolean; // When enabled, analyze full video (scene + audio) instead of just audio transcription
     // For comparison block - media items with questions below each
     comparisonItems?: Array<{
       id: string; // Unique ID for this media item
@@ -405,6 +407,7 @@ export const blockResponses = pgTable("block_responses", {
     mediaType?: "audio" | "video";
     duration?: number; // seconds
     transcription?: string; // Transcribed text from audio/video (for AI grading)
+    videoAnalysis?: string; // Full video analysis including scene content and audio (when useVideoAnalysis is enabled)
     // For file uploads
     fileUrl?: string;
     fileDataUrl?: string; // Base64 data URL (for local storage)

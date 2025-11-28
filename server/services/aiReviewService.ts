@@ -35,18 +35,59 @@ function generateReviewPrompt(request: AIReviewRequest): string {
     userResponse = responseData.latex || "";
     blockTypeDescription = "mathematical calculation or equation";
   } else if (block.type === "video_response") {
-    // Use transcription if available, otherwise check for media URL
-    if (responseData.transcription && responseData.transcription.trim().length > 0) {
+    // For video responses, the video analysis IS the candidate's response content
+    // It describes what the candidate showed and said in their video
+    if (responseData.videoAnalysis && responseData.videoAnalysis.trim().length > 0) {
+      // Extract the actual scene description from video analysis
+      let analysisContent = responseData.videoAnalysis;
+      
+      // Remove validation/confirmation sections that are just metadata
+      // Remove lines that start with validation questions or error messages
+      analysisContent = analysisContent
+        .replace(/^.*?(?:Can you see|Can you hear|ERROR|CRITICAL).*?$/gim, '')
+        .replace(/^.*?(?:validation|Validation|VALIDATION).*?$/gim, '')
+        .trim();
+      
+      // Remove introductory phrases
+      analysisContent = analysisContent
+        .replace(/^Of course[.,]?\s*/i, '')
+        .replace(/^here is[.,]?\s*/i, '')
+        .replace(/^Here is[.,]?\s*/i, '')
+        .replace(/^a comprehensive analysis[.,]?\s*/i, '')
+        .trim();
+      
+      // Remove structured section headers if present (for backwards compatibility)
+      analysisContent = analysisContent
+        .replace(/(?:1\.\s*)?VISUAL ELEMENTS[:\-]?\s*/i, '')
+        .replace(/(?:2\.\s*)?AUDIO CONTENT[:\-]?\s*/i, '')
+        .replace(/(?:3\.\s*)?OVERALL ASSESSMENT[:\-]?\s*/i, '')
+        .replace(/ANTI-HALLUCINATION RULES.*?(?=\d\.|VISUAL|AUDIO|$)/is, '')
+        .trim();
+      
+      // Remove bullet points and list formatting, convert to narrative
+      analysisContent = analysisContent
+        .replace(/^[-*•]\s+/gm, '') // Remove bullet points
+        .replace(/^\d+\.\s+/gm, '') // Remove numbered lists
+        .replace(/\n{3,}/g, '\n\n') // Normalize multiple newlines
+        .trim();
+      
+      // The entire cleaned content is the scene description
+      userResponse = analysisContent;
+      
+      console.log(`[AIReviewService] Using video analysis as candidate scene description (${userResponse.length} chars extracted from ${responseData.videoAnalysis.length} chars)`);
+      console.log(`[AIReviewService] Video analysis enabled - NOT including transcription to avoid confusion`);
+    } else if (responseData.transcription && responseData.transcription.trim().length > 0) {
+      // Fallback to transcription if video analysis not available
       userResponse = responseData.transcription;
-      console.log(`[AIReviewService] Using transcription for video response (${responseData.transcription.length} chars)`);
+      console.log(`[AIReviewService] Using transcription as candidate response (${responseData.transcription.length} chars) - video analysis not available`);
     } else if (responseData.mediaUrl || responseData.mediaDataUrl) {
-      // Media exists but no transcription - this shouldn't happen if transcription ran during submission
-      userResponse = "[Video response submitted but transcription is missing. The video file is available but cannot be reviewed by AI without transcription. Please ensure transcription is enabled and working.]";
-      console.warn(`[AIReviewService] Video response has media but no transcription. Media URL: ${responseData.mediaUrl ? 'present' : 'missing'}, Data URL: ${responseData.mediaDataUrl ? 'present' : 'missing'}`);
+      // Media exists but no analysis/transcription
+      userResponse = "[Video response submitted but analysis and transcription are missing. The video file is available but cannot be reviewed by AI without analysis or transcription. Please ensure video analysis or transcription is enabled and working.]";
+      console.warn(`[AIReviewService] Video response has media but no analysis/transcription. Media URL: ${responseData.mediaUrl ? 'present' : 'missing'}, Data URL: ${responseData.mediaDataUrl ? 'present' : 'missing'}`);
     } else {
-      // No media and no transcription
+      // No media and no analysis/transcription
       userResponse = "[No video response was provided for review. To receive an assessment, please ensure the video is uploaded and accessible.]";
-      console.warn(`[AIReviewService] Video response has no media and no transcription`);
+      console.warn(`[AIReviewService] Video response has no media and no analysis/transcription`);
     }
     blockTypeDescription = "video response";
   } else if (block.type === "audio_response") {
@@ -103,10 +144,37 @@ function generateReviewPrompt(request: AIReviewRequest): string {
     context += `\n\nCustom Review Instructions:\n${block.config.aiReviewPrompt}\n`;
   }
   
-  // Add review instructions
+  // Add review instructions with special handling for video responses
+  if (block.type === "video_response") {
+    const responseData = blockResponse.responseData as any;
+    const hasVideoAnalysis = responseData.videoAnalysis && responseData.videoAnalysis.trim().length > 0;
+    
+    if (hasVideoAnalysis) {
+      context += `\n\nCRITICAL INSTRUCTIONS FOR VIDEO RESPONSE REVIEW:
+
+The "User Response" above IS the candidate's actual scene description/content extracted from their video. This is what the candidate showed and described in their video response.
+
+Your feedback should EVALUATE the candidate's scene description itself. For example:
+- If the instructions asked for a scene description, evaluate: "The scene description accurately captures [specific details] and demonstrates [quality aspects]"
+- Assess the quality, completeness, and accuracy of the candidate's description
+- Evaluate how well it meets the block instructions
+
+DO NOT:
+- Comment on the video analysis tool or extraction process
+- Say "The response provides a detailed description" - instead say "The scene description is detailed and includes..."
+- Evaluate the video analysis as if it were separate from the candidate's work
+- Mention contradictions between video analysis and transcription (transcription is not included when video analysis is used)
+
+The candidate's work IS the content in "User Response" - provide feedback on that content directly.`;
+    } else {
+      // If only transcription is available (video analysis not enabled)
+      context += `\n\nFor video responses, the "User Response" above contains the candidate's transcribed speech from their video. Evaluate this content against the block instructions.`;
+    }
+  }
+  
   context += `\nPlease review the user's response and provide:
 1. Status: "correct", "incorrect", or "partially_correct"
-2. Feedback: A brief explanation of your assessment
+2. Feedback: A brief explanation of your assessment. If reviewing a video response, explicitly note any contradictions between video analysis and transcription.
 3. Score: The points to award (0 for incorrect, ${maxScore} for correct, ${Math.floor(maxScore / 2)} for partially correct)
 
 Respond in JSON format:
@@ -401,5 +469,6 @@ export async function reviewBlockResponse(
   
   return result;
 }
+
 
 

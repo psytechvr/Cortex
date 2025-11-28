@@ -13,6 +13,7 @@ import { reviewBlockResponse } from "./services/aiReviewService";
 import { getAvailableLLMModels } from "./services/llmModelService";
 import { generateAIAssessment } from "./services/aiAssessmentService";
 import { transcribeBlockResponse } from "./services/transcriptionService";
+import { analyzeBlockResponseVideo } from "./services/videoAnalysisService";
 
 export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
@@ -584,7 +585,11 @@ export async function registerRoutes(app: Express): Promise<void> {
               console.log(`[Routes] Uploaded media to ${uploadResult.provider}:`, uploadResult.key);
 
               // Transcribe audio/video if AI grading is enabled for this block
-              if (block.config?.aiReviewProvider) {
+              // Skip transcription for video responses when video analysis is enabled (to avoid confusion)
+              const shouldTranscribe = block.config?.aiReviewProvider && 
+                !(block.type === "video_response" && block.config?.useVideoAnalysis);
+              
+              if (shouldTranscribe) {
                 try {
                   console.log(`[Routes] Transcribing ${block.type} for AI grading...`);
                   const transcription = await transcribeBlockResponse(
@@ -603,6 +608,65 @@ export async function registerRoutes(app: Express): Promise<void> {
                   console.error(`[Routes] ❌ Failed to transcribe ${block.type}:`, transcriptionError);
                   // Don't fail the submission if transcription fails - AI grading can still work with placeholder
                   // The transcription will be null/undefined, and AI review service will handle it
+                }
+              } else if (block.type === "video_response" && block.config?.useVideoAnalysis) {
+                console.log(`[Routes] Skipping transcription for video response - video analysis is enabled`);
+              }
+
+              // Perform video analysis if enabled (for video_response blocks only)
+              if (block.type === "video_response" && block.config?.useVideoAnalysis) {
+                try {
+                  // Validate buffer before sending to analysis
+                  if (!buffer || buffer.length === 0) {
+                    throw new Error("Video buffer is empty or invalid");
+                  }
+                  
+                  const bufferSizeMB = (buffer.length / (1024 * 1024)).toFixed(2);
+                  console.log(`[Routes] 🎥 Starting video analysis for block ${block.id}...`);
+                  console.log(`[Routes] Video buffer size: ${bufferSizeMB} MB (${buffer.length} bytes)`);
+                  console.log(`[Routes] Content type: ${contentType}`);
+                  console.log(`[Routes] AI Provider: ${block.config?.aiReviewProvider || 'not set'}`);
+                  console.log(`[Routes] AI Model: ${block.config?.aiReviewModel || 'not set (will default to Gemini 2.5 Pro)'}`);
+                  
+                  // Verify buffer contains valid video data by checking magic bytes
+                  const magicBytes = buffer.slice(0, 12);
+                  const magicHex = magicBytes.toString('hex');
+                  console.log(`[Routes] Video file magic bytes (first 12 bytes): ${magicHex}`);
+                  
+                  // Check for common video file signatures
+                  const isWebM = magicBytes[0] === 0x1A && magicBytes[1] === 0x45 && magicBytes[2] === 0xDF && magicBytes[3] === 0xA3;
+                  const isMP4 = magicBytes[4] === 0x66 && magicBytes[5] === 0x74 && magicBytes[6] === 0x79 && magicBytes[7] === 0x70;
+                  const isValidVideo = isWebM || isMP4;
+                  
+                  if (!isValidVideo) {
+                    console.warn(`[Routes] ⚠️ Warning: Video file signature may be invalid. Magic bytes: ${magicHex}`);
+                    console.warn(`[Routes] This might indicate the buffer is corrupted or not a valid video file.`);
+                  } else {
+                    console.log(`[Routes] ✅ Video file signature validated (${isWebM ? 'WebM' : 'MP4'})`);
+                  }
+                  
+                  const videoAnalysis = await analyzeBlockResponseVideo(
+                    assessment.clientId,
+                    block,
+                    buffer,
+                    contentType
+                  );
+                  
+                  if (videoAnalysis) {
+                    responseData.videoAnalysis = videoAnalysis;
+                    console.log(`[Routes] ✅ Video analysis completed (${videoAnalysis.length} characters)`);
+                    console.log(`[Routes] Analysis preview: "${videoAnalysis.substring(0, 150)}..."`);
+                  } else {
+                    console.warn(`[Routes] ⚠️ Video analysis returned empty for block ${block.id}`);
+                  }
+                } catch (videoAnalysisError: any) {
+                  console.error(`[Routes] ❌ Failed to analyze video for block ${block.id}:`, videoAnalysisError);
+                  console.error(`[Routes] Error details:`, {
+                    message: videoAnalysisError?.message,
+                    stack: videoAnalysisError?.stack,
+                  });
+                  // Don't fail the submission if video analysis fails - AI grading can still work with transcription
+                  // The videoAnalysis will be null/undefined, and AI review service will handle it
                 }
               }
             }
@@ -2388,10 +2452,85 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Get max score from block config
       const maxScore = block.config?.points || 1;
       
+      // Check if video analysis is needed but missing
+      const responseData = blockResponse.responseData as any;
+      if (
+        block.type === "video_response" &&
+        block.config?.useVideoAnalysis &&
+        (!responseData.videoAnalysis || responseData.videoAnalysis.trim().length === 0)
+      ) {
+        console.log("[Routes] Video analysis is enabled but missing. Generating on-the-fly...");
+        
+        try {
+          // Retrieve video file from storage
+          let videoBuffer: Buffer | null = null;
+          let contentType = "video/webm"; // Default
+          
+          if (responseData.mediaDataUrl) {
+            // Local storage - extract from base64 data URL
+            const base64Match = responseData.mediaDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+            if (base64Match) {
+              contentType = base64Match[1];
+              const base64Data = base64Match[2];
+              videoBuffer = Buffer.from(base64Data, "base64");
+              console.log(`[Routes] Retrieved video from local storage (${(videoBuffer.length / (1024 * 1024)).toFixed(2)} MB)`);
+            }
+          } else {
+            // For GCS or any URL-based storage, fetch from the media URL
+            const videoUrl = responseData.mediaUrl || 
+              (responseData.mediaGcsKey ? getStorageService().getPublicUrl(responseData.mediaGcsKey) : null);
+            
+            if (videoUrl) {
+              const fetchResponse = await fetch(videoUrl);
+              if (fetchResponse.ok) {
+                videoBuffer = Buffer.from(await fetchResponse.arrayBuffer());
+                contentType = fetchResponse.headers.get("content-type") || 
+                  (responseData.mediaType === "video" ? "video/webm" : "video/mp4");
+                console.log(`[Routes] Retrieved video from URL (${(videoBuffer.length / (1024 * 1024)).toFixed(2)} MB)`);
+              } else {
+                console.warn(`[Routes] Failed to fetch video from URL: ${fetchResponse.status} ${fetchResponse.statusText}`);
+              }
+            }
+          }
+          
+          if (videoBuffer && videoBuffer.length > 0) {
+            // Generate video analysis
+            const videoAnalysis = await analyzeBlockResponseVideo(
+              clientId,
+              block,
+              videoBuffer,
+              contentType
+            );
+            
+            if (videoAnalysis) {
+              // Update responseData with video analysis
+              responseData.videoAnalysis = videoAnalysis;
+              
+              // Save updated responseData back to database
+              await storage.updateBlockResponse(blockResponse.id, {
+                responseData: responseData,
+              });
+              
+              console.log(`[Routes] ✅ Generated and saved video analysis (${videoAnalysis.length} characters)`);
+              
+              // Update blockResponse object for review
+              blockResponse.responseData = responseData;
+            }
+          } else {
+            console.warn("[Routes] ⚠️ Could not retrieve video file for analysis");
+          }
+        } catch (videoAnalysisError: any) {
+          console.error("[Routes] ❌ Failed to generate video analysis on-the-fly:", videoAnalysisError);
+          // Continue with review even if video analysis fails - it will use transcription if available
+        }
+      }
+      
       console.log("[Routes] Calling AI review service:", {
         provider: block.config.aiReviewProvider,
         model: block.config.aiReviewModel,
-        maxScore
+        maxScore,
+        hasVideoAnalysis: !!(blockResponse.responseData as any)?.videoAnalysis,
+        hasTranscription: !!(blockResponse.responseData as any)?.transcription,
       });
       
       // Call AI review service
