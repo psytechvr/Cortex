@@ -1,6 +1,6 @@
 # Google Cloud Deployment Guide
 
-This guide will walk you through deploying **Alchemist** to Google Cloud Platform (GCP) step by step. **You don't need a custom domain to get started** - we'll use Google Cloud's default domain (format: `https://your-service-xxxxx.run.app`) which works perfectly fine for production use.
+This guide will walk you through deploying **Cortex** to Google Cloud Platform (GCP) step by step. **You don't need a custom domain to get started** - we'll use Google Cloud's default domain (format: `https://your-service-xxxxx.run.app`) which works perfectly fine for production use.
 
 > **Note:** All necessary files (`Dockerfile`, `.dockerignore`, `cloudbuild.yaml`) have been created in your project root. You're ready to deploy!
 
@@ -28,7 +28,7 @@ We'll deploy using:
 1. Go to [Google Cloud Console](https://console.cloud.google.com)
 2. Click the project dropdown at the top
 3. Click "New Project"
-4. Enter project name: `alchemist` (or your preferred name)
+4. Enter project name: `cortex` (or your preferred name)
 5. Click "Create"
 6. Wait for the project to be created, then select it
 
@@ -48,7 +48,7 @@ We'll deploy using:
 1. Go to "SQL" in the Cloud Console
 2. Click "Create Instance"
 3. Choose **PostgreSQL**
-4. Set instance ID: `alchemist-db`
+4. Set instance ID: `cortex-db`
 5. Set password: **Generate a strong password** (save it securely!)
 6. Choose region: Select a region close to you (e.g., `us-central1`)
 7. Choose machine type: `db-f1-micro` (free tier) or `db-g1-small` (recommended for production)
@@ -65,7 +65,7 @@ We'll deploy using:
 **Create Database:**
 1. Go to "Databases" tab
 2. Click "Create Database"
-3. Name: `alchemist` (or `alchemist_db`)
+3. Name: `cortex` (or `cortex_db`)
 4. Click "Create"
 
 **Apply Database Schema:**
@@ -92,7 +92,7 @@ After creating the database, you'll need to apply the schema with performance in
 
 1. Go to "Cloud Storage" in Cloud Console
 2. Click "Create Bucket"
-3. Bucket name: `alchemist-media-[your-project-id]` (must be globally unique)
+3. Bucket name: `cortex-media-[your-project-id]` (must be globally unique)
 4. Choose location type: `Region`
 5. Select region: Same as your Cloud SQL instance
 6. Click "Create"
@@ -167,20 +167,20 @@ client/dist
 steps:
   # Build the container image
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-t', 'gcr.io/$PROJECT_ID/alchemist:$COMMIT_SHA', '.']
+    args: ['build', '-t', 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA', '.']
   
   # Push the container image
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['push', 'gcr.io/$PROJECT_ID/alchemist:$COMMIT_SHA']
+    args: ['push', 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA']
   
   # Deploy to Cloud Run
   - name: 'gcr.io/cloud-builders/gcloud'
     args:
       - 'run'
       - 'deploy'
-      - 'alchemist'
+      - 'cortex'
       - '--image'
-      - 'gcr.io/$PROJECT_ID/alchemist:$COMMIT_SHA'
+      - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
       - '--region'
       - 'us-central1'
       - '--platform'
@@ -188,7 +188,7 @@ steps:
       - '--allow-unauthenticated'
 
 images:
-  - 'gcr.io/$PROJECT_ID/alchemist:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
 ```
 
 ### Step 7: Get Database Connection Details
@@ -222,7 +222,7 @@ You'll need to set these environment variables in Cloud Run. We'll do this durin
 
 1. Go to "Cloud Build" > "Triggers"
 2. Click "Create Trigger"
-3. Name: `alchemist-deploy`
+3. Name: `cortex-deploy`
 4. Source: Connect your GitHub repository
 5. Branch: `main` (or your main branch)
 6. Configuration: Cloud Build configuration file
@@ -246,8 +246,8 @@ gcloud config set project YOUR_PROJECT_ID
 gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/assessment-builder
 
 # Deploy to Cloud Run
-gcloud run deploy alchemist \
-  --image gcr.io/YOUR_PROJECT_ID/alchemist \
+gcloud run deploy cortex \
+  --image gcr.io/YOUR_PROJECT_ID/cortex \
   --platform managed \
   --region us-central1 \
   --allow-unauthenticated \
@@ -260,7 +260,7 @@ gcloud run deploy alchemist \
 
 1. Go to "Cloud Run" in Cloud Console
 2. Click "Create Service"
-3. Service name: `alchemist`
+3. Service name: `cortex`
 4. Region: Same as your Cloud SQL instance
 5. Container image: Select the image you built
 6. Click "Next"
@@ -337,7 +337,7 @@ postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/assessmentbuilder
 ### Step 13: Access Your Application
 
 1. Go to Cloud Run > Your service
-2. Copy the **Service URL** (format: `https://alchemist-xxxxx.run.app`)
+2. Copy the **Service URL** (format: `https://cortex-xxxxx.run.app`)
 3. Open it in your browser
 4. Your application should be live!
 

@@ -4,10 +4,10 @@ This folder contains static assets that are served from the root of the applicat
 
 ## Logo
 
-Place your Alchemist logo file here as `alchemist-logo.png`.
+Place your Cortex logo file here as `alchemist-logo.png` (or rename to `cortex-logo.png`).
 
 **Requirements:**
-- File name: `alchemist-logo.png`
+- File name: `alchemist-logo.png` (or `cortex-logo.png` if renamed)
 - Width: 145px (height will scale proportionally)
 - Format: PNG (recommended) or SVG
 

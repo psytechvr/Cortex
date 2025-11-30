@@ -1,6 +1,6 @@
-# Alchemist - Google Cloud Setup Walkthrough
+# Cortex - Google Cloud Setup Walkthrough
 
-Let's set up Alchemist on Google Cloud together, step by step! 🚀
+Let's set up Cortex on Google Cloud together, step by step! 🚀
 
 ## Step 1: Create Google Cloud Account & Project
 
@@ -13,7 +13,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 2. **Create a New Project:**
    - Click the project dropdown at the top (it might say "Select a project" or show a project name)
    - Click "New Project"
-   - **Project Name:** `alchemist` (or `alchemist-platform`)
+   - **Project Name:** `cortex` (or `cortex-platform`)
    - **Organization:** Leave as default (or select if you have one)
    - Click "Create"
    - Wait 10-30 seconds for the project to be created
@@ -68,7 +68,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 ## Step 3: Set Up Cloud SQL (PostgreSQL Database)
 
-**What we're doing:** Creating a managed PostgreSQL database for Alchemist.
+**What we're doing:** Creating a managed PostgreSQL database for Cortex.
 
 1. **Go to Cloud SQL:**
    - In the left sidebar, click "SQL" (under "Databases")
@@ -79,7 +79,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
    - Click "Choose PostgreSQL"
 
 3. **Configure Instance:**
-   - **Instance ID:** `alchemist-db`
+   - **Instance ID:** `cortex-db`
    - **Password:** Click "Generate" to create a strong password
      - **⚠️ IMPORTANT:** Copy this password and save it securely! You'll need it later.
      - Or create your own strong password (at least 12 characters)
@@ -95,7 +95,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
    - **Wait 5-10 minutes** for the instance to be created
 
 5. **Configure Database Access:**
-   - Once created, click on your instance name (`alchemist-db`)
+   - Once created, click on your instance name (`cortex-db`)
    - Go to "Connections" tab
    - Under "Authorized networks," click "Add Network"
    - **Network:** `0.0.0.0/0` (allows connections from anywhere)
@@ -106,7 +106,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 6. **Create Database:**
    - Go to "Databases" tab
    - Click "Create Database"
-   - **Database name:** `alchemist` (or `assessmentbuilder`)
+   - **Database name:** `cortex` (or `cortex_db`)
    - Click "Create"
 
 7. **Get Connection Details:**
@@ -170,9 +170,9 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 2. **Create Bucket:**
    - Click "Create Bucket"
-   - **Name:** `alchemist-media-[your-project-id]`
+   - **Name:** `cortex-media-[your-project-id]`
      - Replace `[your-project-id]` with your actual project ID
-     - Example: `alchemist-media-alchemist-123456`
+     - Example: `cortex-media-cortex-123456`
      - **Note:** Bucket names must be globally unique
    - **Location type:** `Region`
    - **Region:** Same as your Cloud SQL instance
@@ -200,7 +200,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 3. **Create Build Trigger:**
    - Click "Create Trigger"
-   - **Name:** `alchemist-deploy`
+   - **Name:** `cortex-deploy`
    - **Event:** Push to a branch
    - **Branch:** `^main$` (or your main branch name)
    - **Configuration:** Cloud Build configuration file
@@ -213,7 +213,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 ## Step 7: First Build & Deploy
 
-**What we're doing:** Building and deploying Alchemist for the first time.
+**What we're doing:** Building and deploying Cortex for the first time.
 
 ### Option A: Automatic (via GitHub Push)
 
@@ -251,7 +251,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 1. **Go to Cloud Run:**
    - In the left sidebar, click "Cloud Run"
-   - You should see your service `alchemist` (or it might be deploying)
+   - You should see your service `cortex` (or it might be deploying)
 
 2. **Edit Service:**
    - Click on your service name
@@ -264,12 +264,12 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
      **Required Variables:**
      - `NODE_ENV` = `production`
      - `PORT` = `8080`
-     - `DATABASE_URL` = `postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/alchemist`
+     - `DATABASE_URL` = `postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/cortex`
        - Replace `YOUR_PASSWORD` with your database password
        - Replace `PUBLIC_IP` with your database public IP
-       - Replace `alchemist` with your database name
-     - `CORS_ORIGIN` = `https://alchemist-xxxxx.run.app` (we'll get this URL after first deploy)
-     - `FRONTEND_URL` = `https://alchemist-xxxxx.run.app` (same as above)
+       - Replace `cortex` with your database name
+     - `CORS_ORIGIN` = `https://cortex-xxxxx.run.app` (we'll get this URL after first deploy)
+     - `FRONTEND_URL` = `https://cortex-xxxxx.run.app` (same as above)
 
    **Add Secrets:**
    - Click "Add Secret"
@@ -281,7 +281,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 4. **Connect to Cloud SQL:**
    - Scroll to "Connections"
    - Under "Cloud SQL connections," click "Add Connection"
-   - Select your database instance: `alchemist-db`
+   - Select your database instance: `cortex-db`
    - Click "Done"
 
 5. **Deploy:**
@@ -299,7 +299,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 1. **Get Your Service URL:**
    - In Cloud Run, click on your service
-   - Copy the **Service URL** (format: `https://alchemist-xxxxx.run.app`)
+   - Copy the **Service URL** (format: `https://cortex-xxxxx.run.app`)
 
 2. **Update Environment Variables:**
    - Click "Edit & Deploy New Revision"
@@ -335,7 +335,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 4. **Set Database URL:**
    ```bash
-   export DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/alchemist"
+   export DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@PUBLIC_IP:5432/cortex"
    ```
    (Replace YOUR_PASSWORD and PUBLIC_IP)
 
@@ -359,7 +359,7 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
    - It should open in a new tab
 
 2. **Test the Application:**
-   - You should see the Alchemist login page
+   - You should see the Cortex login page
    - Try signing in (if Google OAuth is configured)
    - Or test in development mode
 
@@ -369,9 +369,9 @@ Let's set up Alchemist on Google Cloud together, step by step! 🚀
 
 ## 🎉 Congratulations!
 
-Your Alchemist platform is now deployed on Google Cloud!
+Your Cortex platform is now deployed on Google Cloud!
 
-**Your Service URL:** `https://alchemist-xxxxx.run.app`
+**Your Service URL:** `https://cortex-xxxxx.run.app`
 
 ---
 

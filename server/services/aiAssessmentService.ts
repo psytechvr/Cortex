@@ -331,7 +331,7 @@ async function generateWithOpenRouter(
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
       "HTTP-Referer": process.env.FRONTEND_URL || "http://localhost:5000",
-      "X-Title": "Alchemist",
+      "X-Title": "Cortex",
     },
     body: JSON.stringify({
       model: model || "openai/gpt-4",

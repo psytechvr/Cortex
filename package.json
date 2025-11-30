@@ -1,7 +1,7 @@
 {
-  "name": "alchemist",
+  "name": "cortex",
   "version": "1.0.0",
-  "description": "Alchemist - Modular assessment builder platform with drag-and-drop interface",
+  "description": "Cortex - Modular assessment builder platform with drag-and-drop interface",
   "type": "module",
   "main": "server/index.ts",
   "scripts": {

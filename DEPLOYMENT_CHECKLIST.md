@@ -1,4 +1,4 @@
-# Alchemist - Google Cloud Deployment Checklist
+# Cortex - Google Cloud Deployment Checklist
 
 Use this checklist to track your deployment progress.
 
@@ -18,7 +18,7 @@ Use this checklist to track your deployment progress.
 
 - [ ] Created Cloud SQL PostgreSQL instance
 - [ ] Set strong database password (saved securely)
-- [ ] Created database: `alchemist` (or `alchemist_db`)
+- [ ] Created database: `cortex` (or `cortex_db`)
 - [ ] Configured authorized networks (or using Cloud SQL Proxy)
 - [ ] Noted connection name and IP address
 
@@ -101,8 +101,8 @@ Use this checklist to track your deployment progress.
 
 **Quick Reference:**
 
-- Cloud Run URL: `https://alchemist-xxxxx.run.app`
-- Database Connection: `postgresql://postgres:PASSWORD@/alchemist?host=/cloudsql/CONNECTION_NAME`
+- Cloud Run URL: `https://cortex-xxxxx.run.app`
+- Database Connection: `postgresql://postgres:PASSWORD@/cortex?host=/cloudsql/CONNECTION_NAME`
 - Project ID: `your-project-id`
 - Region: `us-central1` (or your chosen region)
 
