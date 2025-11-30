@@ -1,4 +1,4 @@
-# Alchemist
+# Cortex
 
 A comprehensive web platform for building and delivering modular assessments. Admins create assessments using an intuitive drag-and-drop interface with multiple block types. End users receive unique links to complete assessments, and admins can review submissions, grade responses, and export data. The platform includes API endpoints compatible with n8n for automated AI evaluation.
 
