@@ -88,3 +88,16 @@
 - Should be included in GET and PUT responses
 - Used for screenshot comparison and Photo ID extraction
 
+### System Prompts
+- systemPrompts field in platformSettings (JSON object)
+- Contains 5 configurable prompts:
+  - assessmentGeneration: Prompt for AI assessment generation
+  - mediaResponseReview: Prompt for reviewing audio/video responses
+  - aiReviewSystem: System message for AI review service
+  - videoAnalysis: Prompt for video analysis service
+  - assessmentGenerationSystem: System message for assessment generation
+- Prompts are stored as plain text (not encrypted)
+- AI services use stored prompts with fallback to hardcoded defaults
+- Placeholder replacement supported in assessmentGeneration prompt (e.g., {jobRole}, {skills})
+- Edit mode in UI: prompts are read-only until edit icon is clicked
+

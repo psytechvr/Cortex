@@ -87,12 +87,20 @@ A comprehensive web platform for building and delivering modular assessments. Ad
   - **Clone Assessment**: Create a duplicate of any assessment with all blocks and settings. Select destination campaign/project and optionally rename.
   - **Move Assessment**: Relocate an assessment to a different project. All blocks and settings are preserved.
 - **Platform Settings**: 
+  - **Sidebar Navigation**: Organized sections (API Keys, Models, Access, Media, User Management, System Prompts)
   - LLM API key management (OpenAI, Google Gemini, OpenRouter)
   - Vision model selection for liveness/identity verification
   - **AI Model for Assessment Builder**: Select AI provider and model for generating assessments
   - **Video Recording Resolution**: Global default resolution (480p, 720p, 1080p) for all video blocks
+  - **System Prompts**: Configurable AI prompts for:
+    - Assessment Generation Prompt
+    - Media Response Review Prompt
+    - AI Review System Message
+    - Video Analysis Prompt
+    - Assessment Generation System Message
   - Secure encryption for API keys
   - **Domain Whitelisting**: Restrict login to authorized email domains
+  - **User Management**: Integrated user and invite management within Platform Settings
 
 ### API & Integration
 - **RESTful API**: Complete API for all platform features
@@ -347,6 +355,13 @@ AssessmentBuilder/
 - ✅ Custom review instructions for LLMs with critical assessment focus
 - ✅ Interactive Arkanoid game during assessment submission (levels, points, increasing difficulty)
 - ✅ AI Model selection in Platform Settings for assessment generation
+- ✅ **System Prompts Configuration**: Configurable AI prompts in Platform Settings with edit mode
+  - Assessment Generation Prompt (with placeholder support)
+  - Media Response Review Prompt
+  - AI Review System Message
+  - Video Analysis Prompt
+  - Assessment Generation System Message
+  - All prompts use stored values with fallback to defaults
 
 ## 🔧 Available Scripts
 
@@ -392,7 +407,7 @@ The platform uses a multi-tenant architecture with the following main entities:
 - **block_responses** - Individual responses to blocks (supports GCS storage keys)
 - **api_keys** - API keys for external integrations with permissions
 - **webhook_events** - Log of webhook triggers with retry tracking
-- **platform_settings** - Platform-wide settings including LLM API keys
+- **platform_settings** - Platform-wide settings including LLM API keys, video recording resolution, and system prompts
 - **liveness_checks** - Liveness verification attempts with scores and face embeddings
 
 ### Database Performance Optimization

@@ -142,9 +142,20 @@ All required tables created in `shared/schema.ts`:
 - ✅ Google OAuth ready (schema supports googleId, googleEmail, avatarUrl)
 
 ### Platform Settings
+- ✅ Sidebar navigation with organized sections (API Keys, Models, Access, Media, User Management, System Prompts)
 - ✅ LLM API key storage (OpenAI, Google Gemini, OpenRouter)
+- ✅ Vision model selection for identity verification
+- ✅ AI Model for Assessment Builder (provider + model selection)
+- ✅ Video Recording Resolution (global default: 480p, 720p, 1080p)
+- ✅ System Prompts configuration (5 editable prompts with edit mode)
+  - Assessment Generation Prompt
+  - Media Response Review Prompt
+  - AI Review System Message
+  - Video Analysis Prompt
+  - Assessment Generation System Message
 - ✅ Secure encryption (AES-256-GCM)
-- ✅ Future-ready for AI features
+- ✅ Domain whitelisting for login access control
+- ✅ User Management integrated within Platform Settings
 
 ### Assessment Management
 - ✅ Clone assessments (duplicate with all blocks to different project)
@@ -184,6 +195,7 @@ All required tables created in `shared/schema.ts`:
 - ✅ Automatic AI grading on submission
 - ✅ Interactive submission experience (Arkanoid game)
 - ✅ Pass/Fail result calculation based on minimum percentage (passMark setting)
+- ✅ System Prompts configuration in Platform Settings
 
 ### ✅ Phase 9: AI Assessment Builder & Enhanced Features - COMPLETED
 - ✅ AI-powered assessment generation using OpenAI, Google Gemini, or OpenRouter
@@ -197,6 +209,14 @@ All required tables created in `shared/schema.ts`:
 - ✅ Custom review instructions for LLMs with critical assessment focus
 - ✅ Interactive Arkanoid game during assessment submission (levels, points, increasing difficulty)
 - ✅ AI Model selection in Platform Settings for assessment generation
+- ✅ **System Prompts Configuration**: Configurable AI prompts in Platform Settings
+  - Assessment Generation Prompt (with placeholder replacement support)
+  - Media Response Review Prompt
+  - AI Review System Message
+  - Video Analysis Prompt
+  - Assessment Generation System Message
+  - Edit mode with save/cancel functionality
+  - All AI services use stored prompts with fallback to defaults
 
 ### Future Enhancements (Planned)
 - ⏳ Google OAuth integration
