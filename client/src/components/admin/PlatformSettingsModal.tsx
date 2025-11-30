@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
+import ConfirmModal from "../common/ConfirmModal";
+import AlertModal from "../common/AlertModal";
+import type { User, Campaign, Assessment } from "@shared/schema";
 
 interface PlatformSettingsModalProps {
   onClose: () => void;
+  initialSection?: "api-keys" | "models" | "access" | "media" | "user-management";
 }
 
 interface LLMConfig {
@@ -24,7 +28,24 @@ interface LLMConfig {
   aiBuilderModel?: string;
 }
 
-export default function PlatformSettingsModal({ onClose }: PlatformSettingsModalProps) {
+const ROLE_LABELS: Record<string, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+interface UserWithRole extends Omit<User, "password"> {
+  clientRole: string;
+}
+
+export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
+  const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">(initialSection);
+
+  // Update active section when initialSection prop changes
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
     openai: { apiKey: "", enabled: false },
     googleGemini: { apiKey: "", enabled: false },
@@ -50,6 +71,17 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
   });
   const [newDomain, setNewDomain] = useState("");
   const [videoRecordingResolution, setVideoRecordingResolution] = useState<"480p" | "720p" | "1080p">("480p");
+
+  // User Management state
+  const [userManagementTab, setUserManagementTab] = useState<"users" | "invites">("users");
+  const [showInviteForm, setShowInviteForm] = useState(false);
+  const [showUserForm, setShowUserForm] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserWithRole | null>(null);
+  const [userManagementAlert, setUserManagementAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
+  const [deleteUserConfirm, setDeleteUserConfirm] = useState<{ id: string; email: string } | null>(null);
+  const [deleteInviteConfirm, setDeleteInviteConfirm] = useState<{ id: string; email: string } | null>(null);
+  const [inviteForm, setInviteForm] = useState({ email: "", role: "viewer" });
+  const [userForm, setUserForm] = useState({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
 
   const queryClient = useQueryClient();
 
@@ -175,6 +207,195 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     }
   }, [aiBuilderProvider, allLLMModels]);
 
+  // User Management queries
+  const { data: users = [], isLoading: usersLoading } = useQuery<UserWithRole[]>({
+    queryKey: ["users"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/users", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to fetch users");
+      return res.json();
+    },
+  });
+
+  const { data: invites = [], isLoading: invitesLoading } = useQuery({
+    queryKey: ["user-invites"],
+    queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/user-invites", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  // User Management mutations
+  const createInvite = useMutation({
+    mutationFn: async (data: { email: string; role: string }) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/user-invites", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to create invite");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["user-invites"] });
+      setShowInviteForm(false);
+      setInviteForm({ email: "", role: "viewer" });
+      setUserManagementAlert({ message: "Invite sent successfully!", variant: "success" });
+      setTimeout(() => setUserManagementAlert(null), 2000);
+    },
+    onError: (error) => {
+      setUserManagementAlert({ message: `Failed to send invite: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+    },
+  });
+
+  const createUser = useMutation({
+    mutationFn: async (data: typeof userForm) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to create user");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setShowUserForm(false);
+      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
+      setUserManagementAlert({ message: "User created successfully!", variant: "success" });
+      setTimeout(() => setUserManagementAlert(null), 2000);
+    },
+    onError: (error) => {
+      setUserManagementAlert({ message: `Failed to create user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+    },
+  });
+
+  const updateUser = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<typeof userForm> }) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to update user");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setEditingUser(null);
+      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
+      setUserManagementAlert({ message: "User updated successfully!", variant: "success" });
+      setTimeout(() => setUserManagementAlert(null), 2000);
+    },
+    onError: (error) => {
+      setUserManagementAlert({ message: `Failed to update user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+    },
+  });
+
+  const deleteUser = useMutation({
+    mutationFn: async (id: string) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/users/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to delete user");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setUserManagementAlert({ message: "User removed successfully!", variant: "success" });
+      setTimeout(() => setUserManagementAlert(null), 2000);
+    },
+    onError: (error) => {
+      setUserManagementAlert({ message: `Failed to remove user: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+      setDeleteUserConfirm(null);
+    },
+  });
+
+  const deleteInvite = useMutation({
+    mutationFn: async (id: string) => {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/admin/user-invites/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to delete invite");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["user-invites"] });
+      setUserManagementAlert({ message: "Invite cancelled successfully!", variant: "success" });
+      setTimeout(() => setUserManagementAlert(null), 2000);
+    },
+    onError: (error) => {
+      setUserManagementAlert({ message: `Failed to cancel invite: ${error instanceof Error ? error.message : "Unknown error"}`, variant: "error" });
+      setDeleteInviteConfirm(null);
+    },
+  });
+
+  const handleEditUser = (user: UserWithRole) => {
+    setEditingUser(user);
+    setUserForm({
+      email: user.email,
+      firstName: user.firstName || "",
+      lastName: user.lastName || "",
+      role: user.clientRole,
+      password: "",
+    });
+    setShowUserForm(true);
+  };
+
+  const handleSaveUser = () => {
+    if (editingUser) {
+      updateUser.mutate({ id: editingUser.id, data: userForm });
+    } else {
+      createUser.mutate(userForm);
+    }
+  };
+
   const updateSettings = useMutation({
     mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p" }) => {
       const token = localStorage.getItem("token");
@@ -267,29 +488,14 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
     );
   }
 
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-900">Platform Settings</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {showSuccess ? (
-          <div className="flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-lg">
-            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-            <p className="text-sm font-medium text-green-900">Settings saved successfully!</p>
-          </div>
-        ) : (
+  // Render section content
+  const renderSectionContent = () => {
+    switch (activeSection) {
+      case "api-keys":
+        return (
           <div className="space-y-6">
-            {/* LLM API Keys Section */}
             <div>
-              <div className="flex items-center gap-2 mb-4">
-                <Key className="w-5 h-5 text-gray-600" />
-                <h4 className="text-md font-semibold text-gray-900">LLM API Keys</h4>
-              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">API Keys</h3>
               <p className="text-sm text-gray-600 mb-4">
                 Configure API keys for AI features. Keys are encrypted and stored securely. 
                 Leave API key field empty to keep the existing key unchanged.
@@ -467,217 +673,658 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
               </div>
             </div>
           </div>
-        )}
+        );
 
-        {/* Vision Model for Identity Verification */}
-        <div className="border-t border-gray-200 pt-6 mt-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Vision Model for Identity Verification</h3>
-          <div className="space-y-4">
+      case "models":
+        return (
+          <div className="space-y-6">
+            {/* Vision Model for Identity Verification */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Vision Model
-              </label>
-              <select
-                value={llmConfig.visionModel || ""}
-                onChange={(e) =>
-                  setLlmConfig({
-                    ...llmConfig,
-                    visionModel: e.target.value,
-                  })
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                disabled={availableVisionModels.length === 0}
-              >
-                <option value="">Select a vision model...</option>
-                {availableVisionModels.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.name} ({model.provider})
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-gray-500 mt-1">
-                Used for comparing screenshots (countdown vs 2-minute) and extracting names from Photo IDs during liveness verification.
-                {availableVisionModels.length === 0 && (
-                  <span className="text-yellow-600"> Configure Google Gemini API key above to see available vision models.</span>
-                )}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* AI Model for Assessment Builder */}
-        <div className="border-t border-gray-200 pt-6 mt-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">AI Model for Assessment Builder</h3>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Provider
-              </label>
-              <select
-                value={aiBuilderProvider}
-                onChange={(e) => {
-                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
-                  setAiBuilderProvider(provider);
-                  // Clear model when provider changes
-                  setLlmConfig({
-                    ...llmConfig,
-                    aiBuilderModel: "",
-                  });
-                }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              >
-                <option value="">Select a provider...</option>
-                <option value="openai">OpenAI</option>
-                <option value="googleGemini">Google Gemini</option>
-                <option value="openRouter">OpenRouter</option>
-              </select>
-            </div>
-            {aiBuilderProvider && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Model
-                </label>
-                <select
-                  value={llmConfig.aiBuilderModel || ""}
-                  onChange={(e) =>
-                    setLlmConfig({
-                      ...llmConfig,
-                      aiBuilderModel: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  disabled={availableAIBuilderModels.length === 0}
-                >
-                  <option value="">Select a model...</option>
-                  {availableAIBuilderModels.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Used for generating assessments automatically based on job descriptions and requirements.
-                  {availableAIBuilderModels.length === 0 && (
-                    <span className="text-yellow-600"> Configure {aiBuilderProvider === "openai" ? "OpenAI" : aiBuilderProvider === "googleGemini" ? "Google Gemini" : "OpenRouter"} API key above to see available models.</span>
-                  )}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Video Recording Resolution Section */}
-        <div className="border-t border-gray-200 pt-6 mt-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Video className="w-5 h-5 text-gray-600" />
-            <h3 className="text-lg font-semibold text-gray-900">Video Recording Resolution</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">
-            Set the default video recording resolution for all video response blocks. Individual blocks can override this setting.
-          </p>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Default Resolution
-            </label>
-            <select
-              value={videoRecordingResolution}
-              onChange={(e) => setVideoRecordingResolution(e.target.value as "480p" | "720p" | "1080p")}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-            >
-              <option value="480p">480p (SD - Lower file size)</option>
-              <option value="720p">720p (HD - Balanced)</option>
-              <option value="1080p">1080p (Full HD - Higher quality)</option>
-            </select>
-            <p className="text-xs text-gray-500 mt-1">
-              This setting applies to all video response blocks by default. You can override it in individual block settings.
-            </p>
-          </div>
-        </div>
-
-        {/* Domain Whitelisting Section */}
-        <div className="border-t border-gray-200 pt-6 mt-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Shield className="w-5 h-5 text-gray-600" />
-            <h3 className="text-lg font-semibold text-gray-900">Domain Whitelisting</h3>
-          </div>
-          <p className="text-sm text-gray-600 mb-4">
-            Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Google OAuth.
-          </p>
-
-          <div className="space-y-4">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={domainWhitelist.enabled}
-                onChange={(e) =>
-                  setDomainWhitelist({
-                    ...domainWhitelist,
-                    enabled: e.target.checked,
-                  })
-                }
-                className="w-4 h-4 text-blue-600 border-gray-300 rounded"
-              />
-              <span className="font-medium text-gray-900">Enable Domain Whitelisting</span>
-            </label>
-
-            {domainWhitelist.enabled && (
-              <div className="space-y-3">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Vision Model for Identity Verification</h3>
+              <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Allowed Domains
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Vision Model
                   </label>
-                  <div className="flex gap-2 mb-3">
-                    <input
-                      type="text"
-                      value={newDomain}
-                      onChange={(e) => setNewDomain(e.target.value)}
-                      onKeyPress={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addDomain();
-                        }
-                      }}
-                      placeholder="example.com"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      onClick={addDomain}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Add
-                    </button>
-                  </div>
-
-                  {domainWhitelist.domains.length > 0 ? (
-                    <div className="space-y-2">
-                      {domainWhitelist.domains.map((domain) => (
-                        <div
-                          key={domain}
-                          className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg"
-                        >
-                          <span className="text-sm font-medium text-gray-900">{domain}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeDomain(domain)}
-                            className="text-red-600 hover:text-red-800"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-gray-500 italic">No domains added yet. Add domains to restrict login access.</p>
-                  )}
+                  <select
+                    value={llmConfig.visionModel || ""}
+                    onChange={(e) =>
+                      setLlmConfig({
+                        ...llmConfig,
+                        visionModel: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    disabled={availableVisionModels.length === 0}
+                  >
+                    <option value="">Select a vision model...</option>
+                    {availableVisionModels.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name} ({model.provider})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Used for comparing screenshots (countdown vs 2-minute) and extracting names from Photo IDs during liveness verification.
+                    {availableVisionModels.length === 0 && (
+                      <span className="text-yellow-600"> Configure Google Gemini API key above to see available vision models.</span>
+                    )}
+                  </p>
                 </div>
               </div>
+            </div>
+
+            {/* AI Model for Assessment Builder */}
+            <div className="border-t border-gray-200 pt-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">AI Model for Assessment Builder</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Provider
+                  </label>
+                  <select
+                    value={aiBuilderProvider}
+                    onChange={(e) => {
+                      const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
+                      setAiBuilderProvider(provider);
+                      // Clear model when provider changes
+                      setLlmConfig({
+                        ...llmConfig,
+                        aiBuilderModel: "",
+                      });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  >
+                    <option value="">Select a provider...</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="googleGemini">Google Gemini</option>
+                    <option value="openRouter">OpenRouter</option>
+                  </select>
+                </div>
+                {aiBuilderProvider && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Model
+                    </label>
+                    <select
+                      value={llmConfig.aiBuilderModel || ""}
+                      onChange={(e) =>
+                        setLlmConfig({
+                          ...llmConfig,
+                          aiBuilderModel: e.target.value,
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      disabled={availableAIBuilderModels.length === 0}
+                    >
+                      <option value="">Select a model...</option>
+                      {availableAIBuilderModels.map((model) => (
+                        <option key={model.id} value={model.id}>
+                          {model.name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Used for generating assessments automatically based on job descriptions and requirements.
+                      {availableAIBuilderModels.length === 0 && (
+                        <span className="text-yellow-600"> Configure {aiBuilderProvider === "openai" ? "OpenAI" : aiBuilderProvider === "googleGemini" ? "Google Gemini" : "OpenRouter"} API key above to see available models.</span>
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+
+      case "access":
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Domain Whitelisting</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Google OAuth.
+              </p>
+
+              <div className="space-y-4">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={domainWhitelist.enabled}
+                    onChange={(e) =>
+                      setDomainWhitelist({
+                        ...domainWhitelist,
+                        enabled: e.target.checked,
+                      })
+                    }
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded"
+                  />
+                  <span className="font-medium text-gray-900">Enable Domain Whitelisting</span>
+                </label>
+
+                {domainWhitelist.enabled && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Allowed Domains
+                      </label>
+                      <div className="flex gap-2 mb-3">
+                        <input
+                          type="text"
+                          value={newDomain}
+                          onChange={(e) => setNewDomain(e.target.value)}
+                          onKeyPress={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addDomain();
+                            }
+                          }}
+                          placeholder="example.com"
+                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={addDomain}
+                          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Add
+                        </button>
+                      </div>
+
+                      {domainWhitelist.domains.length > 0 ? (
+                        <div className="space-y-2">
+                          {domainWhitelist.domains.map((domain) => (
+                            <div
+                              key={domain}
+                              className="flex items-center justify-between p-3 bg-gray-50 border border-gray-200 rounded-lg"
+                            >
+                              <span className="text-sm font-medium text-gray-900">{domain}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeDomain(domain)}
+                                className="text-red-600 hover:text-red-800"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500 italic">No domains added yet. Add domains to restrict login access.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+
+      case "media":
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Video Recording Resolution</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Set the default video recording resolution for all video response blocks. Individual blocks can override this setting.
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Default Resolution
+                </label>
+                <select
+                  value={videoRecordingResolution}
+                  onChange={(e) => setVideoRecordingResolution(e.target.value as "480p" | "720p" | "1080p")}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                >
+                  <option value="480p">480p (SD - Lower file size)</option>
+                  <option value="720p">720p (HD - Balanced)</option>
+                  <option value="1080p">1080p (Full HD - Higher quality)</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  This setting applies to all video response blocks by default. You can override it in individual block settings.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+
+      case "user-management":
+        return (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">User Management</h3>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex gap-4 border-b border-gray-200">
+              <button
+                onClick={() => setUserManagementTab("users")}
+                className={`pb-2 px-1 text-sm font-medium transition-colors ${
+                  userManagementTab === "users"
+                    ? "text-blue-600 border-b-2 border-blue-600"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Users ({users.length})
+              </button>
+              <button
+                onClick={() => setUserManagementTab("invites")}
+                className={`pb-2 px-1 text-sm font-medium transition-colors ${
+                  userManagementTab === "invites"
+                    ? "text-blue-600 border-b-2 border-blue-600"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Invites ({invites.filter((i: any) => !i.acceptedAt).length})
+              </button>
+            </div>
+
+            {userManagementAlert && (
+              <div className={`flex items-center gap-3 p-4 rounded-lg ${
+                userManagementAlert.variant === "success" ? "bg-green-50 border border-green-200" :
+                userManagementAlert.variant === "error" ? "bg-red-50 border border-red-200" :
+                "bg-blue-50 border border-blue-200"
+              }`}>
+                <CheckCircle className={`w-5 h-5 flex-shrink-0 ${
+                  userManagementAlert.variant === "success" ? "text-green-600" :
+                  userManagementAlert.variant === "error" ? "text-red-600" :
+                  "text-blue-600"
+                }`} />
+                <p className={`text-sm font-medium ${
+                  userManagementAlert.variant === "success" ? "text-green-900" :
+                  userManagementAlert.variant === "error" ? "text-red-900" :
+                  "text-blue-900"
+                }`}>{userManagementAlert.message}</p>
+              </div>
+            )}
+
+            {userManagementTab === "users" && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h4 className="text-md font-semibold text-gray-900">All Users</h4>
+                  <button
+                    onClick={() => {
+                      setEditingUser(null);
+                      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
+                      setShowUserForm(true);
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                  >
+                    <Users className="w-4 h-4" />
+                    Add User
+                  </button>
+                </div>
+
+                {showUserForm && (
+                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <h5 className="font-medium text-gray-900 mb-4">
+                      {editingUser ? "Edit User" : "Create New User"}
+                    </h5>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                        <input
+                          type="email"
+                          value={userForm.email}
+                          onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          disabled={!!editingUser}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                        <input
+                          type="text"
+                          value={userForm.firstName}
+                          onChange={(e) => setUserForm({ ...userForm, firstName: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                        <input
+                          type="text"
+                          value={userForm.lastName}
+                          onChange={(e) => setUserForm({ ...userForm, lastName: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                        <select
+                          value={userForm.role}
+                          onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        >
+                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {!editingUser && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                          <input
+                            type="password"
+                            value={userForm.password}
+                            onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          />
+                        </div>
+                      )}
+                      {editingUser && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">New Password (optional)</label>
+                          <input
+                            type="password"
+                            value={userForm.password}
+                            onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                            placeholder="Leave empty to keep current password"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex gap-3 mt-4">
+                      <button
+                        onClick={handleSaveUser}
+                        disabled={createUser.isPending || updateUser.isPending}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
+                      >
+                        {createUser.isPending || updateUser.isPending ? "Saving..." : editingUser ? "Update" : "Create"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowUserForm(false);
+                          setEditingUser(null);
+                          setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
+                        }}
+                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {usersLoading ? (
+                  <p className="text-gray-500 text-center py-8">Loading users...</p>
+                ) : users.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">No users found</p>
+                ) : (
+                  <div className="space-y-2">
+                    {users.map((user) => (
+                      <div
+                        key={user.id}
+                        className="p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                                {user.avatarUrl ? (
+                                  <img src={user.avatarUrl} alt="" className="w-10 h-10 rounded-full" />
+                                ) : (
+                                  <span className="text-blue-600 font-medium">
+                                    {user.firstName?.[0] || user.email[0].toUpperCase()}
+                                  </span>
+                                )}
+                              </div>
+                              <div>
+                                <div className="font-medium text-gray-900">
+                                  {user.firstName && user.lastName
+                                    ? `${user.firstName} ${user.lastName}`
+                                    : user.email}
+                                </div>
+                                <div className="text-sm text-gray-500">{user.email}</div>
+                              </div>
+                              <span className={`px-2 py-1 text-xs font-medium rounded ${
+                                user.clientRole === "owner" ? "bg-purple-100 text-purple-700" :
+                                user.clientRole === "admin" ? "bg-red-100 text-red-700" :
+                                user.clientRole === "editor" ? "bg-blue-100 text-blue-700" :
+                                "bg-gray-100 text-gray-700"
+                              }`}>
+                                {ROLE_LABELS[user.clientRole] || user.clientRole}
+                              </span>
+                              {!user.active && (
+                                <span className="px-2 py-1 text-xs font-medium rounded bg-red-100 text-red-700">
+                                  Inactive
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditUser(user)}
+                              className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
+                              title="Edit user"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteUserConfirm({ id: user.id, email: user.email })}
+                              className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
+                              title="Remove user"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {userManagementTab === "invites" && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h4 className="text-md font-semibold text-gray-900">Pending Invites</h4>
+                  <button
+                    onClick={() => setShowInviteForm(true)}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                  >
+                    <Mail className="w-4 h-4" />
+                    Send Invite
+                  </button>
+                </div>
+
+                {showInviteForm && (
+                  <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <h5 className="font-medium text-gray-900 mb-4">Send Email Invite</h5>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                        <input
+                          type="email"
+                          value={inviteForm.email}
+                          onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          placeholder="user@example.com"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                        <select
+                          value={inviteForm.role}
+                          onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        >
+                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 mt-4">
+                      <button
+                        onClick={() => createInvite.mutate(inviteForm)}
+                        disabled={createInvite.isPending || !inviteForm.email}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
+                      >
+                        {createInvite.isPending ? "Sending..." : "Send Invite"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowInviteForm(false);
+                          setInviteForm({ email: "", role: "viewer" });
+                        }}
+                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {invitesLoading ? (
+                  <p className="text-gray-500 text-center py-8">Loading invites...</p>
+                ) : invites.filter((i: any) => !i.acceptedAt).length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">No pending invites</p>
+                ) : (
+                  <div className="space-y-2">
+                    {invites
+                      .filter((invite: any) => !invite.acceptedAt)
+                      .map((invite: any) => (
+                        <div
+                          key={invite.id}
+                          className="p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-medium text-gray-900">{invite.email}</div>
+                              <div className="text-sm text-gray-500">
+                                Invited {new Date(invite.createdAt).toLocaleDateString()} • Expires{" "}
+                                {new Date(invite.expiresAt).toLocaleDateString()}
+                              </div>
+                              <span className={`inline-block mt-1 px-2 py-1 text-xs font-medium rounded ${
+                                invite.role === "owner" ? "bg-purple-100 text-purple-700" :
+                                invite.role === "admin" ? "bg-red-100 text-red-700" :
+                                invite.role === "editor" ? "bg-blue-100 text-blue-700" :
+                                "bg-gray-100 text-gray-700"
+                              }`}>
+                                {ROLE_LABELS[invite.role] || invite.role}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => setDeleteInviteConfirm({ id: invite.id, email: invite.email })}
+                              className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
+                              title="Cancel invite"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl mx-4 max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
+          <h3 className="text-lg font-semibold text-gray-900">Platform Settings</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <div className="flex gap-3 justify-end mt-6">
+        {/* Success Message */}
+        {showSuccess && (
+          <div className="mx-6 mt-4 flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-lg flex-shrink-0">
+            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+            <p className="text-sm font-medium text-green-900">Settings saved successfully!</p>
+          </div>
+        )}
+
+        {/* Main Content with Sidebar */}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Sidebar */}
+          <aside className="w-64 border-r border-gray-200 bg-gray-50 flex-shrink-0 overflow-y-auto">
+            <nav className="p-4 space-y-1">
+              <button
+                onClick={() => setActiveSection("api-keys")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "api-keys"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Key className="w-4 h-4" />
+                API Keys
+              </button>
+              <button
+                onClick={() => setActiveSection("models")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "models"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Settings className="w-4 h-4" />
+                Models
+              </button>
+              <button
+                onClick={() => setActiveSection("access")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "access"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Shield className="w-4 h-4" />
+                Access
+              </button>
+              <button
+                onClick={() => setActiveSection("media")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "media"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Video className="w-4 h-4" />
+                Media
+              </button>
+              <button
+                onClick={() => setActiveSection("user-management")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "user-management"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                User Management
+              </button>
+            </nav>
+          </aside>
+
+          {/* Content Area */}
+          <main className="flex-1 overflow-y-auto p-6">
+            {renderSectionContent()}
+          </main>
+        </div>
+
+        {/* Footer with Save/Cancel buttons */}
+        <div className="flex gap-3 justify-end p-6 border-t border-gray-200 flex-shrink-0">
           <button
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
@@ -693,6 +1340,50 @@ export default function PlatformSettingsModal({ onClose }: PlatformSettingsModal
           </button>
         </div>
       </div>
+
+      {/* Delete User Confirmation Modal */}
+      {deleteUserConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteUserConfirm}
+          onClose={() => setDeleteUserConfirm(null)}
+          onConfirm={() => {
+            deleteUser.mutate(deleteUserConfirm.id);
+            setDeleteUserConfirm(null);
+          }}
+          title="Remove User"
+          message={`Are you sure you want to remove ${deleteUserConfirm.email}? This action cannot be undone.`}
+          confirmText="Remove"
+          confirmVariant="danger"
+          isLoading={deleteUser.isPending}
+        />
+      )}
+
+      {/* Delete Invite Confirmation Modal */}
+      {deleteInviteConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteInviteConfirm}
+          onClose={() => setDeleteInviteConfirm(null)}
+          onConfirm={() => {
+            deleteInvite.mutate(deleteInviteConfirm.id);
+            setDeleteInviteConfirm(null);
+          }}
+          title="Cancel Invite"
+          message={`Are you sure you want to cancel the invite for ${deleteInviteConfirm.email}?`}
+          confirmText="Cancel Invite"
+          confirmVariant="danger"
+          isLoading={deleteInvite.isPending}
+        />
+      )}
+
+      {/* Alert Modal */}
+      {userManagementAlert && (
+        <AlertModal
+          isOpen={!!userManagementAlert}
+          onClose={() => setUserManagementAlert(null)}
+          message={userManagementAlert.message}
+          variant={userManagementAlert.variant || "error"}
+        />
+      )}
     </div>
   );
 }

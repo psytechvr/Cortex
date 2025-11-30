@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, Shield, LogOut, Copy, Move } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
-import UserManagementModal from "./UserManagementModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import AIAssessmentModal from "./AIAssessmentModal";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
@@ -41,7 +40,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
-  const [showUserManagement, setShowUserManagement] = useState(false);
+  const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
   const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
   const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
 
@@ -861,18 +860,14 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
           </div>
         )}
 
-        {/* User Management & Platform Settings Section */}
+        {/* Platform Settings Section */}
         {!sidebarCollapsed && (
           <div className="border-t border-gray-200 p-4 flex-shrink-0 space-y-2">
             <button
-              onClick={() => setShowUserManagement(true)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
-            >
-              <Shield className="w-5 h-5 text-gray-600" />
-              <span>User Management</span>
-            </button>
-            <button
-              onClick={() => setShowPlatformSettings(true)}
+              onClick={() => {
+                setPlatformSettingsSection("api-keys");
+                setShowPlatformSettings(true);
+              }}
               className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
             >
               <Settings className="w-5 h-5 text-gray-600" />
@@ -934,14 +929,12 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         />
       )}
 
-      {/* User Management Modal */}
-      {showUserManagement && (
-        <UserManagementModal onClose={() => setShowUserManagement(false)} />
-      )}
-
       {/* Platform Settings Modal */}
       {showPlatformSettings && (
-        <PlatformSettingsModal onClose={() => setShowPlatformSettings(false)} />
+        <PlatformSettingsModal 
+          onClose={() => setShowPlatformSettings(false)}
+          initialSection={platformSettingsSection}
+        />
       )}
 
       {/* AI Assessment Modal */}
