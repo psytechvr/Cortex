@@ -13,7 +13,8 @@ async function analyzeVideoWithGemini(
   model: string,
   apiKey: string,
   blockInstructions: string,
-  customReviewInstructions: string
+  customReviewInstructions: string,
+  platformSettings?: any
 ): Promise<string> {
   // Validate video buffer
   if (!videoBuffer || videoBuffer.length === 0) {
@@ -94,7 +95,17 @@ async function analyzeVideoWithGemini(
         },
       },
       {
-        text: `You are analyzing a video response from a candidate. Your task is to provide an objective, factual description of what you can see and hear in the video.
+        text: (() => {
+          // Get stored prompt or use default
+          const storedPrompt = platformSettings?.systemPrompts?.videoAnalysis;
+          if (storedPrompt) {
+            return storedPrompt
+              .replace(/{blockInstructions}/g, blockInstructions || "")
+              .replace(/{customReviewInstructions}/g, customReviewInstructions || "");
+          }
+          
+          // Default prompt
+          return `You are analyzing a video response from a candidate. Your task is to provide an objective, factual description of what you can see and hear in the video.
 
 CRITICAL: Before describing the scene, confirm you can process the video:
 - Can you see the video? (Briefly describe the first frame you see)
@@ -126,7 +137,8 @@ Do NOT include:
 - Assessment of quality or performance
 - Validation confirmations (just describe the scene)
 
-Keep it simple and objective - just describe what's in the video.`,
+Keep it simple and objective - just describe what's in the video.`;
+        })(),
       },
     ];
 
@@ -292,7 +304,8 @@ export async function analyzeBlockResponseVideo(
       actualModel,
       apiKey,
       blockInstructions,
-      customReviewInstructions
+      customReviewInstructions,
+      platformSettings
     );
   } else if (provider === "openai") {
     return await analyzeVideoWithOpenAI(

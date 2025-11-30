@@ -208,7 +208,8 @@ Important:
 async function generateWithOpenAI(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIResponse> {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -221,7 +222,7 @@ async function generateWithOpenAI(
       messages: [
         {
           role: "system",
-          content: "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
+          content: systemPrompt || "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
         },
         {
           role: "user",
@@ -260,7 +261,8 @@ async function generateWithOpenAI(
 async function generateWithGemini(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIResponse> {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model || "gemini-pro"}:generateContent?key=${apiKey}`,
@@ -282,7 +284,7 @@ async function generateWithGemini(
         systemInstruction: {
           parts: [
             {
-              text: "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
+              text: systemPrompt || "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
             },
           ],
         },
@@ -320,7 +322,8 @@ async function generateWithGemini(
 async function generateWithOpenRouter(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIResponse> {
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -335,7 +338,7 @@ async function generateWithOpenRouter(
       messages: [
         {
           role: "system",
-          content: "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
+          content: systemPrompt || "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
         },
         {
           role: "user",
@@ -417,8 +420,36 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     throw new Error(`Unsupported AI provider: ${provider}`);
   }
 
-  // Generate prompt
-  const prompt = generateAssessmentPrompt(params);
+  // Generate prompt - use stored prompt or default
+  const storedPrompt = platformSettings.systemPrompts?.assessmentGeneration;
+  const basePrompt = storedPrompt || generateAssessmentPrompt(params);
+  
+  // Replace placeholders in stored prompt if it's a template
+  const prompt = storedPrompt 
+    ? basePrompt
+        .replace(/{jobRole}/g, params.jobRole)
+        .replace(/{level}/g, params.level)
+        .replace(/{skills}/g, params.skills.join(", "))
+        .replace(/{jobDescription}/g, params.jobDescription)
+        .replace(/{assessmentPurpose}/g, params.intendedUse === "recruiting" 
+          ? `Create an assessment for ${params.jobRole} to evaluate candidates of ${params.level} level, focusing on ${params.skills.join(", ")}.`
+          : `Create an assessment that contains instructional materials and knowledge checks for ${params.jobRole} to enhance ${params.skills.join(", ")} for employees with ${params.level} experience.`)
+        .replace(/{blockTypes}/g, params.blockTypes.map(type => {
+          const names: Record<Block["type"], string> = {
+            multiple_choice: "Multiple Choice",
+            multi_select: "Multi-Select",
+            free_text: "Free Text",
+            coding_block: "Coding Block",
+            latex_block: "LaTeX Block",
+            audio_response: "Audio Response",
+            video_response: "Video Response",
+            media_stimulus: "Media Block",
+            comparison_block: "Comparison Block",
+          };
+          return names[type];
+        }).join(", "))
+        .replace(/{blockTypeSchema}/g, getBlockTypeSchemaDocumentation())
+    : basePrompt;
 
   // Call appropriate API
   let aiResponse: AIResponse;
@@ -477,7 +508,11 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
 
       // For video_response and audio_response blocks, ensure aiReviewPrompt is set
       if ((blockData.type === "video_response" || blockData.type === "audio_response") && !config.aiReviewPrompt) {
-        config.aiReviewPrompt = generateReviewPromptForMediaResponse(params.level);
+        const storedMediaPrompt = platformSettings.systemPrompts?.mediaResponseReview;
+        const mediaPrompt = storedMediaPrompt 
+          ? storedMediaPrompt.replace(/{level}/g, params.level)
+          : generateReviewPromptForMediaResponse(params.level);
+        config.aiReviewPrompt = mediaPrompt;
         console.log(`[AIAssessmentService] Added review prompt for ${blockData.type} block`);
       }
 

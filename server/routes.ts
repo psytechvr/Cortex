@@ -2728,6 +2728,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             llmConfig: safeLlmConfig,
             domainWhitelist: defaultSettings.domainWhitelist || { enabled: false, domains: [] },
             videoRecordingResolution: defaultSettings.videoRecordingResolution || "480p",
+            systemPrompts: defaultSettings.systemPrompts || {},
             createdAt: defaultSettings.createdAt ? new Date(defaultSettings.createdAt).toISOString() : null,
             updatedAt: defaultSettings.updatedAt ? new Date(defaultSettings.updatedAt).toISOString() : null,
           };
@@ -2778,6 +2779,7 @@ export async function registerRoutes(app: Express): Promise<void> {
             llmConfig: safeLlmConfig,
             domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
             videoRecordingResolution: settings.videoRecordingResolution || "480p",
+            systemPrompts: settings.systemPrompts || {},
             createdAt: settings.createdAt ? new Date(settings.createdAt).toISOString() : null,
             updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : null,
           };
@@ -2802,7 +2804,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
-      const { llmConfig, domainWhitelist, videoRecordingResolution, ...otherSettings } = req.body;
+      const { llmConfig, domainWhitelist, videoRecordingResolution, systemPrompts, ...otherSettings } = req.body;
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
@@ -2853,6 +2855,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         llmConfig: encryptedLlmConfig,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: videoRecordingResolution || "480p",
+        systemPrompts: systemPrompts !== undefined ? systemPrompts : currentSettings?.systemPrompts || {},
       });
       
       // Return safe version (without API keys)
@@ -2883,7 +2886,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       res.json({ 
         ...rest, 
         llmConfig: safeLlmConfig,
+        domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: settings.videoRecordingResolution || "480p",
+        systemPrompts: settings.systemPrompts || {},
       });
     } catch (error: any) {
       console.error("[Routes] Error updating platform settings:", error);

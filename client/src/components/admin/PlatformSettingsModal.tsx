@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";
 import AlertModal from "../common/AlertModal";
@@ -8,7 +8,7 @@ import type { User, Campaign, Assessment } from "@shared/schema";
 
 interface PlatformSettingsModalProps {
   onClose: () => void;
-  initialSection?: "api-keys" | "models" | "access" | "media" | "user-management";
+  initialSection?: "api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management";
 }
 
 interface LLMConfig {
@@ -40,7 +40,7 @@ interface UserWithRole extends Omit<User, "password"> {
 }
 
 export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
-  const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">(initialSection);
+  const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management">(initialSection);
 
   // Update active section when initialSection prop changes
   useEffect(() => {
@@ -71,6 +71,17 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   });
   const [newDomain, setNewDomain] = useState("");
   const [videoRecordingResolution, setVideoRecordingResolution] = useState<"480p" | "720p" | "1080p">("480p");
+  
+  // System Prompts state
+  const [systemPrompts, setSystemPrompts] = useState<{
+    assessmentGeneration?: string;
+    mediaResponseReview?: string;
+    aiReviewSystem?: string;
+    videoAnalysis?: string;
+    assessmentGenerationSystem?: string;
+  }>({});
+  const [editingPrompt, setEditingPrompt] = useState<string | null>(null);
+  const [promptEditValue, setPromptEditValue] = useState<string>("");
 
   // User Management state
   const [userManagementTab, setUserManagementTab] = useState<"users" | "invites">("users");
@@ -183,6 +194,9 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         enabled: settings.domainWhitelist.enabled || false,
         domains: settings.domainWhitelist.domains || [],
       });
+    }
+    if (settings?.systemPrompts) {
+      setSystemPrompts(settings.systemPrompts || {});
     }
   }, [settings]);
 
@@ -397,7 +411,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   };
 
   const updateSettings = useMutation({
-    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p" }) => {
+    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p"; systemPrompts?: any }) => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/platform-settings", {
         method: "PUT",
@@ -451,6 +465,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
       videoRecordingResolution: videoRecordingResolution,
+      systemPrompts: systemPrompts,
     });
   };
 
@@ -890,6 +905,217 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
           </div>
         );
 
+      case "system-prompts":
+        // Default prompts (fallback values)
+        const defaultPrompts = {
+          assessmentGeneration: `You are an expert assessment creator. Create a comprehensive assessment for evaluating candidates.
+
+## Job Information
+- **Role**: {jobRole}
+- **Level**: {level}
+- **Skills to Evaluate**: {skills}
+- **Job Description**:
+{jobDescription}
+
+## Assessment Purpose
+{assessmentPurpose}
+
+## Block Types to Use
+You must create blocks using ONLY these types: {blockTypes}
+
+## Block Type Schema Documentation
+{blockTypeSchema}
+
+## Instructions
+1. Create 5-10 blocks that comprehensively assess the required skills
+2. Mix different block types appropriately
+3. Assign points based on difficulty
+4. Set reasonable time limits (30-300 seconds) based on block complexity
+5. For multiple choice/multi-select: Create 3-5 options with clear correct/incorrect answers
+   - **CRITICAL**: Ensure ALL options (both correct and incorrect) have similar lengths (within 20% of each other)
+   - Incorrect answers should be plausible and well-written, not obviously wrong
+6. For coding blocks: Specify the programming language
+7. For free text: Include suggested response text in \`config.placeholder\` for grading (this is NOT shown to users)
+8. Make questions progressively more challenging
+9. Ensure questions are relevant to the job role and skills
+
+## Response Format
+Respond with a valid JSON object containing an array of blocks.`,
+          mediaResponseReview: `Evaluate this {level} level candidate's response based on the following criteria. Your role is to assess candidates critically, fairly, and factually. Avoid sycophantic language, default agreement, or excessive praise. Focus on accuracy, clarity, and objective performance evaluation.
+
+1. **Overall Response Quality**: Does the candidate's response effectively address the key components of the question? Assess whether all important aspects are covered and the response is complete. Be critical of incomplete or superficial responses.
+
+2. **Relevance**: Is the candidate's response relevant to the question asked? Ensure the candidate is not answering unrelated topics or going off on tangents. The response should directly address what was asked. Flag any irrelevant content.
+
+3. **Technical Accuracy**: Does the response demonstrate technical knowledge appropriate to the {level} level? Verify that technical concepts, terminology, and explanations are correct and at the appropriate depth. Identify and note any technical errors or misconceptions.
+
+4. **Clarity**: Is the response clear and well-structured? Assess the candidate's ability to communicate ideas coherently, use appropriate language, and organize their thoughts logically. Be critical of unclear, disorganized, or poorly articulated responses.
+
+5. **Understanding of Subject Matter**: Does the response show genuine understanding of the subject matter or role appropriate to the {level} level? Look for evidence of comprehension beyond surface-level knowledge, including practical application, problem-solving approach, or strategic thinking where relevant.
+
+**Review Guidelines:**
+- Be critical and objective in your assessment
+- Avoid defaulting to agreement or praise
+- Focus on factual accuracy and performance
+- Identify weaknesses and areas for improvement
+- Provide fair but honest feedback
+- Do not use sycophantic or overly positive language unless genuinely warranted
+
+Provide a comprehensive review that addresses each of these criteria and assign a score accordingly.`,
+          aiReviewSystem: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+          videoAnalysis: `You are analyzing a video response from a candidate. Your task is to provide an objective, factual description of what you can see and hear in the video.
+
+CRITICAL: Before describing the scene, confirm you can process the video:
+- Can you see the video? (Briefly describe the first frame you see)
+- Can you hear audio? (If yes, note that audio is present; if no, state "no audio")
+
+If you cannot see or hear the video, state "ERROR: Cannot process video" and stop.
+
+ANTI-HALLUCINATION RULES:
+- Describe ONLY what you can actually see and hear
+- Do NOT invent or infer content that is not visible/audible
+- Be objective and factual - no interpretations or assessments
+- If something is unclear, state that explicitly
+
+TASK INSTRUCTIONS (What the candidate was asked to do):
+{blockInstructions}
+
+CUSTOM REVIEW INSTRUCTIONS:
+{customReviewInstructions}
+
+Provide a simple, objective scene description in plain language that addresses the task instructions above. Describe:
+- Who or what is visible (person, objects, setting)
+- The environment/background
+- Any visible actions or movements
+- What is said (if audio is audible)
+
+Format: Write as a straightforward narrative description, like "A middle-aged man with glasses is in front of a computer. There is a large window behind him. [Continue describing what you see...]"
+
+Do NOT include:
+- Analysis or evaluation
+- Structured sections or numbered lists
+- Assessment of quality or performance
+- Validation confirmations (just describe the scene)
+
+Keep it simple and objective - just describe what's in the video.`,
+          assessmentGenerationSystem: "You are an expert assessment creator. Always respond with valid JSON only, no markdown formatting.",
+        };
+
+        const promptLabels: Record<string, { label: string; description: string }> = {
+          assessmentGeneration: {
+            label: "Assessment Generation Prompt",
+            description: "Main prompt used to generate AI assessments. Placeholders: {jobRole}, {level}, {skills}, {jobDescription}, {assessmentPurpose}, {blockTypes}, {blockTypeSchema}",
+          },
+          mediaResponseReview: {
+            label: "Media Response Review Prompt",
+            description: "Review prompt template for video/audio responses. Placeholder: {level} (junior, semi-senior, senior, pro)",
+          },
+          aiReviewSystem: {
+            label: "AI Review System Message",
+            description: "System message used when reviewing candidate responses (free text, coding, LaTeX blocks)",
+          },
+          videoAnalysis: {
+            label: "Video Analysis Prompt",
+            description: "Prompt used for analyzing video responses. Placeholders: {blockInstructions}, {customReviewInstructions}",
+          },
+          assessmentGenerationSystem: {
+            label: "Assessment Generation System Message",
+            description: "System message sent to AI models when generating assessments",
+          },
+        };
+
+        const handleEditPrompt = (promptKey: string) => {
+          const currentValue = systemPrompts[promptKey as keyof typeof systemPrompts] || defaultPrompts[promptKey as keyof typeof defaultPrompts] || "";
+          setPromptEditValue(currentValue);
+          setEditingPrompt(promptKey);
+        };
+
+        const handleSavePrompt = (promptKey: string) => {
+          setSystemPrompts({
+            ...systemPrompts,
+            [promptKey]: promptEditValue,
+          });
+          setEditingPrompt(null);
+          setPromptEditValue("");
+        };
+
+        const handleCancelEdit = () => {
+          setEditingPrompt(null);
+          setPromptEditValue("");
+        };
+
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">System Prompts</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Configure the prompts used by AI services. These prompts control how assessments are generated and how responses are reviewed. You can customize them to better match your needs.
+              </p>
+
+              <div className="space-y-4">
+                {Object.entries(promptLabels).map(([key, { label, description }]) => {
+                  const isEditing = editingPrompt === key;
+                  const currentValue = systemPrompts[key as keyof typeof systemPrompts] || defaultPrompts[key as keyof typeof defaultPrompts] || "";
+                  const displayValue = isEditing ? promptEditValue : currentValue;
+
+                  return (
+                    <div key={key} className="p-4 border border-gray-200 rounded-lg">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <h4 className="text-sm font-semibold text-gray-900 mb-1">{label}</h4>
+                          <p className="text-xs text-gray-500 mb-3">{description}</p>
+                        </div>
+                        {!isEditing && (
+                          <button
+                            onClick={() => handleEditPrompt(key)}
+                            className="ml-4 p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                            title="Edit prompt"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          <textarea
+                            value={promptEditValue}
+                            onChange={(e) => setPromptEditValue(e.target.value)}
+                            rows={12}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg font-mono text-sm"
+                            placeholder="Enter prompt text..."
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleSavePrompt(key)}
+                              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                            >
+                              <Save className="w-4 h-4" />
+                              Save
+                            </button>
+                            <button
+                              onClick={handleCancelEdit}
+                              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="bg-gray-50 border border-gray-200 rounded p-3">
+                          <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono overflow-x-auto max-h-64 overflow-y-auto">
+                            {displayValue}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+
       case "user-management":
         return (
           <div className="space-y-6">
@@ -1302,6 +1528,17 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
               >
                 <Video className="w-4 h-4" />
                 Media
+              </button>
+              <button
+                onClick={() => setActiveSection("system-prompts")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "system-prompts"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                System Prompts
               </button>
               <button
                 onClick={() => setActiveSection("user-management")}

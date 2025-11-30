@@ -193,7 +193,8 @@ Respond in JSON format:
 async function reviewWithOpenAI(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIReviewResult> {
   // Some models (like gpt-5, gpt-5.1, o1, o1-preview, o1-mini) don't support custom temperature values, only default (1)
   // Check if model supports custom temperature
@@ -209,7 +210,7 @@ async function reviewWithOpenAI(
     messages: [
       {
         role: "system",
-        content: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+        content: systemPrompt || "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
       },
       {
         role: "user",
@@ -268,7 +269,8 @@ async function reviewWithOpenAI(
 async function reviewWithGemini(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIReviewResult> {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model || "gemini-pro"}:generateContent?key=${apiKey}`,
@@ -290,7 +292,7 @@ async function reviewWithGemini(
         systemInstruction: {
           parts: [
             {
-              text: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback. Always respond with valid JSON containing 'status' (correct, incorrect, or partially_correct), 'feedback' (a detailed explanation), and 'score' (a number).",
+              text: systemPrompt || "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback. Always respond with valid JSON containing 'status' (correct, incorrect, or partially_correct), 'feedback' (a detailed explanation), and 'score' (a number).",
             },
           ],
         },
@@ -347,7 +349,7 @@ async function reviewWithOpenRouter(
       messages: [
         {
           role: "system",
-          content: "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+          content: systemPrompt || "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
         },
         {
           role: "user",
@@ -445,14 +447,17 @@ export async function reviewBlockResponse(
   // Generate prompt
   const prompt = generateReviewPrompt(request);
   
+  // Get stored system prompt
+  const systemPrompt = platformSettings.systemPrompts?.aiReviewSystem;
+  
   // Call appropriate API
   let result: AIReviewResult;
   if (provider === "openai") {
-    result = await reviewWithOpenAI(prompt, apiKey, actualModel);
+    result = await reviewWithOpenAI(prompt, apiKey, actualModel, systemPrompt);
   } else if (provider === "googleGemini") {
-    result = await reviewWithGemini(prompt, apiKey, actualModel);
+    result = await reviewWithGemini(prompt, apiKey, actualModel, systemPrompt);
   } else if (provider === "openRouter") {
-    result = await reviewWithOpenRouter(prompt, apiKey, actualModel);
+    result = await reviewWithOpenRouter(prompt, apiKey, actualModel, systemPrompt);
   } else {
     throw new Error(`Unsupported provider: ${provider}`);
   }
