@@ -28,6 +28,7 @@ COPY client/package*.json ./client/
 # Install production dependencies only
 # Use --omit=dev (newer npm syntax) instead of --only=production
 # Ignore scripts to avoid postinstall issues with deprecated packages
+# Cache bust: ensure fresh install (updated 2025-12-02)
 RUN npm ci --omit=dev --legacy-peer-deps --ignore-scripts
 
 # Copy built files from builder
