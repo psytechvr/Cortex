@@ -19,7 +19,7 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     with:
       ARTIFACTS_REPOSITORY: hiring-assessments
-      DOPPLER_PROJECT: hiring-assessments
+      DOPPLER_PROJECT: cortex
       DOPPLER_ENV: stg
       GCP_PROJECT_ID: invisible-workforce-one
       GCP_PROJECT_NUMBER: "695660447887"
