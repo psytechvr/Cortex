@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { Router } from "express";
 import { storage } from "./storage";
+import type { InsertClient } from "@shared/schema";
 import { getStorageService } from "./services/storage";
 import { authenticateToken } from "./middleware/auth";
 import { authenticateApiKey, requirePermission } from "./middleware/apiKeyAuth";
@@ -66,12 +67,13 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
           const userEmail = user.email || "";
           const userDomain = userEmail.split("@")[1]?.toLowerCase();
+          const allowedDomains = settings.domainWhitelist.domains;
           
-          if (!userDomain || !settings.domainWhitelist.domains.includes(userDomain)) {
+          if (!userDomain || !allowedDomains.includes(userDomain)) {
             console.log("[OAuth] Domain whitelist check failed:", {
               userEmail,
               userDomain,
-              allowedDomains: settings.domainWhitelist.domains,
+              allowedDomains: allowedDomains,
             });
             return res.redirect("/login?error=domain_not_allowed");
           }
@@ -154,11 +156,12 @@ export async function registerRoutes(app: Express): Promise<void> {
         const existingClient = await storage.getClient(clientId);
         if (!existingClient) {
           // Create dev client
-          const client = await storage.createClient({
+          const clientData: InsertClient = {
             name: "Development Client",
             description: "Development client for testing",
             active: true,
-          });
+          };
+          const client = await storage.createClient(clientData);
           res.json({ success: true, message: "Dev client initialized", clientId: client.id });
         } else {
           res.json({ success: true, message: "Dev client already exists", clientId });
@@ -183,11 +186,12 @@ export async function registerRoutes(app: Express): Promise<void> {
         // Recreate dev client after clearing
         const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
         try {
-          await storage.createClient({
+          const clientData: InsertClient = {
             name: "Development Client",
             description: "Development client for testing",
             active: true,
-          });
+          };
+          await storage.createClient(clientData);
           console.log("[DEV] Dev client recreated after clear");
         } catch (clientError: any) {
           if (clientError?.code !== "23505") {
@@ -1413,7 +1417,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Create admin router
   const adminRouter = Router();
-  adminRouter.use(authenticateToken as any);
+  adminRouter.use(authenticateToken as any as (req: any, res: any, next: any) => void);
   
   // Debug middleware to log all admin routes
   adminRouter.use((req: any, res: any, next: any) => {
@@ -1473,11 +1477,12 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (!client) {
           console.log(`[DEV] Creating dev client: ${clientId}`);
           try {
-            await storage.createClient({
+            const clientData: InsertClient = {
               name: "Development Client",
               description: "Development client for testing",
               active: true,
-            });
+            };
+            await storage.createClient(clientData);
             console.log(`[DEV] Dev client created successfully`);
           } catch (createError: any) {
             // If it's a duplicate key error, that's fine - client was created between check and create

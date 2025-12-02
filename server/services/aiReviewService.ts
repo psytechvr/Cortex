@@ -350,7 +350,7 @@ async function reviewWithOpenRouter(
       messages: [
         {
           role: "system",
-          content: systemPrompt ?? "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+          content: (systemPrompt ?? "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.") as string,
         },
         {
           role: "user",
@@ -458,7 +458,7 @@ export async function reviewBlockResponse(
   } else if (provider === "googleGemini") {
     result = await reviewWithGemini(prompt, apiKey, actualModel, systemPrompt);
   } else if (provider === "openRouter") {
-    result = await reviewWithOpenRouter(prompt, apiKey, actualModel, systemPrompt);
+    result = await reviewWithOpenRouter(prompt, apiKey, actualModel, systemPrompt ?? undefined);
   } else {
     throw new Error(`Unsupported provider: ${provider}`);
   }

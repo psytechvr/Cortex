@@ -1,4 +1,5 @@
 import helmet from "helmet";
+// @ts-ignore - cors types are available via @types/cors
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 

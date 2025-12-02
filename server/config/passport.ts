@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "../storage";
+import type { InsertUser } from "@shared/schema";
 
 // Configure Passport to use Google OAuth
 const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
@@ -66,7 +67,7 @@ passport.use(
             });
           }
 
-          user = await storage.createUser({
+          const userData: InsertUser = {
             email: googleEmail,
             googleId,
             googleEmail,
@@ -74,7 +75,8 @@ passport.use(
             lastName,
             avatarUrl,
             role: "viewer", // Default role, can be upgraded by admin
-          });
+          };
+          user = await storage.createUser(userData);
 
           // Add user to client
           await storage.addUserToClient(client.id, user.id, "viewer");
