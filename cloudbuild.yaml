@@ -1,11 +1,25 @@
 steps:
-  # Build the container image
+  # Set up Docker Buildx for cross-platform builds
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-t', 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA', '.']
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        docker buildx create --use --name multiarch || true
+        docker buildx inspect --bootstrap || true
   
-  # Push the container image
+  # Build the container image for linux/amd64 platform
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['push', 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA']
+    env:
+      - 'DOCKER_BUILDKIT=1'
+    args:
+      - 'buildx'
+      - 'build'
+      - '--platform=linux/amd64'
+      - '--tag'
+      - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
+      - '--push'
+      - '.'
   
   # Deploy to Cloud Run
   - name: 'gcr.io/cloud-builders/gcloud'
