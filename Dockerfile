@@ -25,8 +25,9 @@ WORKDIR /app
 COPY package*.json ./
 COPY client/package*.json ./client/
 
-# Install production dependencies only
-RUN npm ci --only=production --legacy-peer-deps
+# Copy node_modules from builder and prune dev dependencies
+COPY --from=builder /app/node_modules ./node_modules
+RUN npm prune --production --legacy-peer-deps || true
 
 # Copy built files from builder
 COPY --from=builder /app/dist ./dist
