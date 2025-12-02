@@ -1,0 +1,28 @@
+name: Build and Deploy (Staging)
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    uses: invisible-tech/github-actions-workflows/.github/workflows/cloud-run-build-deploy.yaml@v0.0.27
+    secrets: inherit
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    with:
+      ARTIFACTS_REPOSITORY: hiring-assessments
+      DOPPLER_PROJECT: hiring-assessments
+      DOPPLER_ENV: stg
+      GCP_PROJECT_ID: invisible-workforce-one
+      GCP_PROJECT_NUMBER: "695660447887"
+      IMAGE_NAME: cortex
+      INSTANCE_NAME: cortex-stg
+      INSTANCE_TYPE: services

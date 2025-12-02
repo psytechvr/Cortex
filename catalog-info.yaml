@@ -1,0 +1,22 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cortex
+  description: Assessments service for internal and external candidates
+  annotations:
+    github.com/project-slug: invisible-tech/alchemist-AssessmentsBuilder
+    backstage.io/source-location: url:https://github.com/invisible-tech/alchemist-AssessmentsBuilder
+    # jira.com/board-url: TK
+    invisible.io/most-active-user: Fernando Tarnogol
+    invisible.io/owner-user: Fernando Tarnogol
+    invisible.io/repo-type: Production
+  labels:
+    k8s_used: Yes
+    k8s_ingress_egress_method: Nginx
+    image_deployment_method: Argo_CD
+    serverless: No
+spec:
+  type: service
+  lifecycle: production
+  owner: cortex
+  domain: marketplace
