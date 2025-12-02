@@ -41,8 +41,8 @@ jobs:
             echo "Error: dist/index.js not found after build"
             exit 1
           fi
-          if [ ! -d "client/dist" ]; then
-            echo "Error: client/dist directory not found after build"
+          if [ ! -d "dist/client" ]; then
+            echo "Error: dist/client directory not found after build"
             exit 1
           fi
           echo "✅ Build artifacts verified"
