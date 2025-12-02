@@ -334,7 +334,8 @@ async function reviewWithGemini(
 async function reviewWithOpenRouter(
   prompt: string,
   apiKey: string,
-  model: string
+  model: string,
+  systemPrompt?: string
 ): Promise<AIReviewResult> {
   const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -349,7 +350,7 @@ async function reviewWithOpenRouter(
       messages: [
         {
           role: "system",
-          content: systemPrompt || "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
+          content: systemPrompt ?? "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback.",
         },
         {
           role: "user",

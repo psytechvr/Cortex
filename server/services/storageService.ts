@@ -94,7 +94,7 @@ export class GCSStorageService implements StorageService {
   private projectId: string;
   private storage: any; // @google-cloud/storage Storage instance
 
-  constructor(config: StorageConfig["gcs"]!) {
+  constructor(config: NonNullable<StorageConfig["gcs"]>) {
     if (!config) {
       throw new Error("GCS configuration is required");
     }
@@ -229,7 +229,7 @@ export function getStorageServiceFromEnv(): StorageService {
       },
     };
 
-    if (!config.gcs.bucketName || !config.gcs.projectId) {
+    if (!config.gcs || !config.gcs.bucketName || !config.gcs.projectId) {
       throw new Error("GCS_BUCKET_NAME and GCS_PROJECT_ID are required when STORAGE_PROVIDER=gcs");
     }
 

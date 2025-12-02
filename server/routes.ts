@@ -63,7 +63,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
         // Check domain whitelist if enabled
         const settings = await storage.getPlatformSettings(user.clientId || "");
-        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains?.length > 0) {
+        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
           const userEmail = user.email || "";
           const userDomain = userEmail.split("@")[1]?.toLowerCase();
           
@@ -154,13 +154,12 @@ export async function registerRoutes(app: Express): Promise<void> {
         const existingClient = await storage.getClient(clientId);
         if (!existingClient) {
           // Create dev client
-          await storage.createClient({
-            id: clientId,
+          const client = await storage.createClient({
             name: "Development Client",
             description: "Development client for testing",
             active: true,
           });
-          res.json({ success: true, message: "Dev client initialized", clientId });
+          res.json({ success: true, message: "Dev client initialized", clientId: client.id });
         } else {
           res.json({ success: true, message: "Dev client already exists", clientId });
         }
@@ -185,7 +184,6 @@ export async function registerRoutes(app: Express): Promise<void> {
         const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
         try {
           await storage.createClient({
-            id: clientId,
             name: "Development Client",
             description: "Development client for testing",
             active: true,
@@ -1415,7 +1413,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Create admin router
   const adminRouter = Router();
-  adminRouter.use(authenticateToken);
+  adminRouter.use(authenticateToken as any);
   
   // Debug middleware to log all admin routes
   adminRouter.use((req: any, res: any, next: any) => {
@@ -1476,7 +1474,6 @@ export async function registerRoutes(app: Express): Promise<void> {
           console.log(`[DEV] Creating dev client: ${clientId}`);
           try {
             await storage.createClient({
-              id: clientId,
               name: "Development Client",
               description: "Development client for testing",
               active: true,

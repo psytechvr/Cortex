@@ -74,7 +74,6 @@ passport.use(
             lastName,
             avatarUrl,
             role: "viewer", // Default role, can be upgraded by admin
-            clientId: client.id,
           });
 
           // Add user to client

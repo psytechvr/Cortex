@@ -275,7 +275,6 @@ export class Storage {
       settings: originalAssessment.settings ? JSON.parse(JSON.stringify(originalAssessment.settings)) : {},
       // Don't copy publicUrl, publishedAt, version - these are unique to the original
       publicUrl: null,
-      publishedAt: null,
       version: 1,
     });
 
