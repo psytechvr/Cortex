@@ -45,11 +45,21 @@ export function serveStatic(app: Express) {
   const distPath = path.resolve(process.cwd(), "dist/client");
   if (fs.existsSync(distPath)) {
     app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
+    // Catch-all route for SPA - but skip API routes
+    app.get("*", (req, res, next) => {
+      // Skip API routes - let them be handled by API route handlers
+      if (req.path.startsWith("/api")) {
+        return next();
+      }
       res.sendFile(path.join(distPath, "index.html"));
     });
   } else {
-    app.get("*", (_req, res) => {
+    // Fallback catch-all - but skip API routes
+    app.get("*", (req, res, next) => {
+      // Skip API routes
+      if (req.path.startsWith("/api")) {
+        return next();
+      }
       res.status(404).send("Build not found. Run 'npm run build' first.");
     });
   }
