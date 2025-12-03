@@ -41,64 +41,70 @@ export async function registerRoutes(app: Express): Promise<void> {
   const { auth: auth0Auth, auth0Config, isAuth0Configured } = await import("./config/auth0");
   
   // Apply Auth0 middleware only if configured
-  // Wrap it to intercept callback redirects
   if (isAuth0Configured) {
-    const auth0Middleware = auth0Auth(auth0Config);
-    
-    // Wrap Auth0 middleware to intercept redirects on callback route
-    app.use((req: any, res: any, next: any) => {
-      // Only intercept on callback route
-      if (req.path === "/api/auth/callback") {
-        const originalRedirect = res.redirect.bind(res);
-        let customHandlerCalled = false;
-        
-        // Override redirect to intercept middleware redirects
-        res.redirect = function(url: string) {
-          console.log("[Auth0] Middleware attempting redirect to:", url);
-          // If user is authenticated, let our custom handler redirect instead
-          if (req.oidc?.user && !customHandlerCalled) {
-            console.log("[Auth0] Intercepted redirect, user authenticated:", req.oidc.user.email);
-            customHandlerCalled = true;
-            // Don't redirect - let our handler do it
-            return next();
-          }
-          // Otherwise, use original redirect
-          return originalRedirect(url);
-        };
-      }
-      
-      // Call the Auth0 middleware
-      auth0Middleware(req, res, (err: any) => {
-        if (err) return next(err);
-        // If on callback route and user is authenticated, continue to our handler
-        if (req.path === "/api/auth/callback" && req.oidc?.user && !res.headersSent) {
-          return next();
-        }
-        next();
-      });
-    });
+    app.use(auth0Auth(auth0Config));
   } else {
     console.warn("[Routes] Auth0 not configured - authentication routes will not work");
   }
 
   // Auth0 callback handler - creates/updates user and generates JWT
-  // NOTE: This runs AFTER the Auth0 middleware processes the OAuth callback
-  // The middleware populates req.oidc.user, then we generate our JWT
-  app.get("/api/auth/callback", async (req: any, res) => {
+  // NOTE: The express-openid-connect middleware automatically handles /api/auth/callback
+  // It validates the state parameter, exchanges the code for tokens, and populates req.oidc.user
+  // However, it will redirect to '/' by default after processing.
+  // We need to intercept AFTER the middleware processes the callback but BEFORE it redirects.
+  // The key is to let the middleware process completely (including state validation),
+  // then intercept its redirect to handle JWT generation.
+  app.all("/api/auth/callback", async (req: any, res, next) => {
     if (!isAuth0Configured) {
       return res.status(503).json({ error: "Auth0 is not configured" });
     }
 
     console.log("[Auth0] Callback route hit, method:", req.method);
     console.log("[Auth0] Query params:", Object.keys(req.query));
-    console.log("[Auth0] Has req.oidc:", !!req.oidc);
-    console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
+    console.log("[Auth0] Has code:", !!req.query.code);
+    console.log("[Auth0] Has state:", !!req.query.state);
     
-    // Check if response was already sent
-    if (res.headersSent) {
-      console.log("[Auth0] Response already sent");
-      return;
-    }
+    // Store original redirect function BEFORE middleware processes
+    const originalRedirect = res.redirect.bind(res);
+    let redirectIntercepted = false;
+    
+    // Override redirect to intercept middleware's redirect AFTER it processes the callback
+    // res.redirect has multiple overloads: (url: string) and (status: number, url: string)
+    res.redirect = function(urlOrStatus: string | number, url?: string) {
+      const redirectUrl = typeof urlOrStatus === 'string' ? urlOrStatus : (url || '/');
+      console.log("[Auth0] Middleware attempting redirect to:", redirectUrl);
+      
+      // If user is authenticated (middleware has processed callback), intercept and handle JWT
+      if (req.oidc?.user && !redirectIntercepted) {
+        console.log("[Auth0] Intercepted redirect, user authenticated:", req.oidc.user.email);
+        redirectIntercepted = true;
+        // Restore original redirect for our use
+        res.redirect = originalRedirect;
+        // Handle JWT generation and redirect
+        handleAuthCallback(req, res);
+        return;
+      }
+      
+      // For other cases (errors, etc.), use original redirect
+      if (typeof urlOrStatus === 'number' && url) {
+        return originalRedirect(urlOrStatus, url);
+      } else {
+        return originalRedirect(redirectUrl);
+      }
+    } as typeof res.redirect;
+    
+    // Let middleware process the callback completely
+    // It will validate state, exchange code, populate req.oidc.user, then redirect
+    // Our redirect override will intercept that redirect
+    next();
+    
+    // Handler function for after middleware processes callback
+    async function handleAuthCallback(req: any, res: any) {
+      // Check if response was already sent
+      if (res.headersSent) {
+        console.log("[Auth0] Response already sent");
+        return;
+      }
 
     try {
       // Check for callback errors from Auth0
@@ -234,12 +240,14 @@ export async function registerRoutes(app: Express): Promise<void> {
       const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:3000";
       // URL encode the token to handle special characters
       const encodedToken = encodeURIComponent(token);
-      console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
-      res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
-    } catch (error: any) {
-      console.error("[Routes] Error in Auth0 callback:", error);
-      console.error("[Routes] Error stack:", error?.stack);
-      res.redirect("/login?error=server_error");
+        console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
+        res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+      } catch (error: any) {
+        console.error("[Routes] Error in Auth0 callback:", error);
+        console.error("[Routes] Error stack:", error?.stack);
+        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
+        res.redirect(`${frontendUrl}/login?error=server_error`);
+      }
     }
   });
 

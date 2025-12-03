@@ -25,8 +25,7 @@ const auth0Config = {
     callback: "/api/auth/callback", // Auth0 will redirect to: {baseURL}/api/auth/callback
     logout: "/api/auth/logout",
   },
-  // Note: onCallback is not supported in express-openid-connect
-  // Callback handling is done in the route handler at /api/auth/callback
+  // Note: We handle the callback in our custom route handler to generate JWT token
 };
 
 // Validate Auth0 configuration
