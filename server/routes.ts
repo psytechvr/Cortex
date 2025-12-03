@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { Router } from "express";
-import { storage } from "./storage";
+// Don't import storage at top level - it triggers db initialization
+// import { storage } from "./storage";
 import type { InsertClient } from "@shared/schema";
 import { getStorageService } from "./services/storage";
 import { authenticateToken } from "./middleware/auth";
@@ -19,6 +20,9 @@ import { analyzeBlockResponseVideo } from "./services/videoAnalysisService";
 
 export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
+  
+  // Lazy import storage to avoid triggering db initialization at module load time
+  const { storage } = await import("./storage");
   
   // Log all registered routes for debugging
   const logRoutes = () => {
