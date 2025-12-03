@@ -4,7 +4,9 @@ import { auth } from "express-openid-connect";
 const auth0Domain = process.env.AUTH0_DOMAIN || "";
 const auth0ClientId = process.env.AUTH0_CLIENT_ID || "";
 const auth0ClientSecret = process.env.AUTH0_CLIENT_SECRET || "";
-const appBaseUrl = process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || process.env.FRONTEND_URL || "http://localhost:5000";
+// baseURL should be the SERVER URL (where Auth0 redirects back to), not the frontend URL
+// This is the URL of the Express server, not the React app
+const serverBaseUrl = process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:5000";
 const auth0Secret = process.env.AUTH0_SECRET || process.env.SESSION_SECRET || "change-me-in-production";
 
 // Construct issuerBaseURL from domain
@@ -14,13 +16,13 @@ const auth0Config = {
   authRequired: false, // We'll handle auth per-route
   auth0Logout: true,
   secret: auth0Secret,
-  baseURL: appBaseUrl,
+  baseURL: serverBaseUrl, // This must be the server URL where Auth0 redirects back to
   clientID: auth0ClientId,
   issuerBaseURL: issuerBaseURL,
   clientSecret: auth0ClientSecret,
   routes: {
     login: "/api/auth/login",
-    callback: "/api/auth/callback",
+    callback: "/api/auth/callback", // Auth0 will redirect to: {baseURL}/api/auth/callback
     logout: "/api/auth/logout",
   },
   // Note: onCallback is not supported in express-openid-connect
@@ -39,7 +41,8 @@ if (!isAuth0Configured) {
     clientID: auth0ClientId ? `${auth0ClientId.substring(0, 20)}...` : "NOT SET",
     domain: auth0Domain,
     issuerBaseURL: issuerBaseURL,
-    baseURL: appBaseUrl,
+    baseURL: serverBaseUrl,
+    callbackURL: `${serverBaseUrl}/api/auth/callback`,
   });
 }
 

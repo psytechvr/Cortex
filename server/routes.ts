@@ -48,22 +48,34 @@ export async function registerRoutes(app: Express): Promise<void> {
   }
 
   // Auth0 callback handler - creates/updates user and generates JWT
+  // NOTE: This route must be registered AFTER the Auth0 middleware
+  // The express-openid-connect middleware processes the OAuth callback first,
+  // then our handler runs to create/update the user and generate our JWT
   app.get("/api/auth/callback", async (req: any, res) => {
     if (!isAuth0Configured) {
       return res.status(503).json({ error: "Auth0 is not configured" });
     }
 
+    console.log("[Auth0] Callback route hit, query params:", Object.keys(req.query));
+    console.log("[Auth0] Has req.oidc:", !!req.oidc);
+    console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
+
     try {
       // Check for callback errors from Auth0
       if (req.query.error) {
         console.error("[Auth0] Callback error from Auth0:", req.query.error, req.query.error_description);
-        return res.redirect(`/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`);
+        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`);
       }
 
       // Auth0 middleware handles the OAuth flow and populates req.oidc.user
+      // Wait a moment for the middleware to process if needed
       if (!req.oidc?.user) {
         console.error("[Auth0] No user in request after authentication");
-        return res.redirect("/login?error=no_user");
+        console.error("[Auth0] req.oidc:", req.oidc);
+        console.error("[Auth0] req.session:", req.session ? "exists" : "missing");
+        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
+        return res.redirect(`${frontendUrl}/login?error=no_user`);
       }
 
       const auth0User = req.oidc.user;
