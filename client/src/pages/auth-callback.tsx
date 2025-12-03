@@ -5,20 +5,27 @@ export default function AuthCallback() {
   const [, setLocation] = useLocation();
 
   useEffect(() => {
+    console.log("[AuthCallback] Component mounted");
+    console.log("[AuthCallback] Current URL:", window.location.href);
+    console.log("[AuthCallback] Search params:", window.location.search);
+    
     // Get token from URL params
     const params = new URLSearchParams(window.location.search);
     let token = params.get("token");
+
+    console.log("[AuthCallback] Token from URL (raw):", token ? `${token.substring(0, 50)}... (length: ${token?.length})` : "none");
 
     // URL decode the token if it was encoded
     if (token) {
       try {
         token = decodeURIComponent(token);
+        console.log("[AuthCallback] Token after decode:", `${token.substring(0, 50)}... (length: ${token.length})`);
       } catch (e) {
         console.warn("[AuthCallback] Failed to decode token, using as-is:", e);
       }
     }
 
-    console.log("[AuthCallback] Token received:", token ? `${token.substring(0, 20)}... (length: ${token.length})` : "none");
+    console.log("[AuthCallback] Final token:", token ? `${token.substring(0, 20)}... (length: ${token.length})` : "none");
 
     if (token) {
       // Validate token format (should be a JWT with 3 parts)
