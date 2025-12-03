@@ -66,7 +66,12 @@ app.use(
       secure: process.env.NODE_ENV === "production", // HTTPS only in production
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", // Required for Auth0 cross-site redirects
+    },
   })
+);
+
+// Auth0 middleware is initialized in routes.ts
 
 // Body parsing middleware
 const limit = process.env.MAX_BODY_MB ? `${process.env.MAX_BODY_MB}mb` : '50mb';
