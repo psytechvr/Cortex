@@ -89,7 +89,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(503).json({ error: "Auth0 is not configured" });
     }
 
-    console.log("[Auth0] Callback handler route hit");
+    console.log("[Auth0] Callback route hit, method:", req.method);
+    console.log("[Auth0] Query params:", Object.keys(req.query));
     console.log("[Auth0] Has req.oidc:", !!req.oidc);
     console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
     
