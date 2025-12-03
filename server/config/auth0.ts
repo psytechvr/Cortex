@@ -27,12 +27,24 @@ const auth0Config = {
     callback: "/api/auth/callback", // Auth0 handles OAuth callback then we redirect to post-login handler
     logout: "/api/auth/logout",
   },
+  // Configure transaction cookie (used for state storage) to work with our session setup
+  // The transaction cookie stores the OAuth state and nonce during the login flow
+  // It must be accessible during the callback to validate the state parameter
+  transactionCookie: {
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  },
+  // Ensure cookies work properly - legacySameSiteCookie helps with form_post response mode
+  legacySameSiteCookie: true,
   afterCallback: async (req: any, _res: any, session: any) => {
     // Ensure we redirect to our custom post-login handler after Auth0 completes its callback
+    // The middleware has already validated the state and processed the callback at this point
+    // We just need to set the returnTo URL for the redirect
     if (!req.openidState) {
       req.openidState = {};
     }
+    // Set returnTo to our post-login handler
     req.openidState.returnTo = auth0PostLoginPath;
+    // Return the session unchanged - the middleware will handle the redirect
     return session;
   },
 };
