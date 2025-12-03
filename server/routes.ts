@@ -163,8 +163,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("[Auth0] Token generated, redirecting to frontend");
 
       // Redirect to frontend with token
-      // Use FRONTEND_URL if set, otherwise fall back to APP_BASE_URL (for production where frontend is served from same server)
-      const frontendUrl = process.env.FRONTEND_URL || process.env.APP_BASE_URL || "http://localhost:3000";
+      // Use FRONTEND_URL if set, otherwise fall back to AUTH0_BASE_URL (for production where frontend is served from same server)
+      const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:3000";
       res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
     } catch (error: any) {
       console.error("[Routes] Error in Auth0 callback:", error);

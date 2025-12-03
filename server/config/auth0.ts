@@ -4,7 +4,7 @@ import { auth } from "express-openid-connect";
 const auth0Domain = process.env.AUTH0_DOMAIN || "";
 const auth0ClientId = process.env.AUTH0_CLIENT_ID || "";
 const auth0ClientSecret = process.env.AUTH0_CLIENT_SECRET || "";
-const appBaseUrl = process.env.APP_BASE_URL || process.env.FRONTEND_URL || "http://localhost:5000";
+const appBaseUrl = process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || process.env.FRONTEND_URL || "http://localhost:5000";
 const auth0Secret = process.env.AUTH0_SECRET || process.env.SESSION_SECRET || "change-me-in-production";
 
 // Construct issuerBaseURL from domain
@@ -32,7 +32,7 @@ const isAuth0Configured = auth0ClientId && auth0Domain && auth0ClientSecret;
 
 if (!isAuth0Configured) {
   console.warn("[Auth0] Auth0 credentials not configured. Auth0 will not work.");
-  console.warn("[Auth0] Required: AUTH0_CLIENT_ID, AUTH0_DOMAIN, AUTH0_CLIENT_SECRET, APP_BASE_URL, AUTH0_SECRET");
+  console.warn("[Auth0] Required: AUTH0_CLIENT_ID, AUTH0_DOMAIN, AUTH0_CLIENT_SECRET, AUTH0_BASE_URL, AUTH0_SECRET");
   console.warn("[Auth0] Skipping Auth0 middleware initialization for local development.");
 } else {
   console.log("[Auth0] Auth0 configuration loaded:", {
