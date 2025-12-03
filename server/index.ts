@@ -206,4 +206,3 @@ try {
     // Don't exit - server is already listening and can serve health checks
   }
 })();
-
