@@ -1,11 +1,40 @@
+// Process error handlers - MUST be first to catch all errors
+process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
+  console.error('[PROCESS] Unhandled Rejection at:', promise, 'reason:', reason);
+  // Don't exit - log and continue
+});
+
+process.on('uncaughtException', (error: Error) => {
+  console.error('[PROCESS] Uncaught Exception:', error);
+  // Log but don't exit immediately - let server try to start
+  // In production, you might want to exit gracefully here
+});
+
+// Keep process alive
+process.on('SIGTERM', () => {
+  console.log('[PROCESS] SIGTERM received, shutting down gracefully');
+  process.exit(0);
+});
+
+process.on('SIGINT', () => {
+  console.log('[PROCESS] SIGINT received, shutting down gracefully');
+  process.exit(0);
+});
+
 import * as dotenv from "dotenv";
 import express, { type Request, Response, NextFunction } from "express";
 import { createServer } from "http";
 import session from "express-session";
 // Don't import routes at top level - use dynamic import to avoid blocking startup
 // import { registerRoutes } from "./routes";
-import { setupVite, serveStatic, log } from "./vite";
+// Don't import log from vite - inline it to avoid import failures
+// import { setupVite, serveStatic, log } from "./vite";
 // Auth0 is configured in routes.ts
+
+// Inline log function to avoid import failures
+function log(message: string) {
+  console.log(`[${new Date().toISOString()}] ${message}`);
+}
 
 // Load environment variables from .env file
 dotenv.config();
@@ -80,29 +109,35 @@ app.use((req, res, next) => {
 // Start server listening FIRST, then initialize everything else
 // This ensures Cloud Run health checks pass even if initialization fails
 // Wrap in try-catch to catch any synchronous errors
+console.log("[STARTUP] About to create HTTP server...");
 let httpServer: ReturnType<typeof createServer>;
 try {
   const port = parseInt(process.env.PORT || '5000', 10);
+  console.log("[STARTUP] Creating HTTP server, port will be:", port);
   httpServer = createServer(app);
+  console.log("[STARTUP] HTTP server created successfully");
 
-  console.log("[STARTUP] Starting HTTP server on port", port);
-  httpServer.listen(port, "0.0.0.0", () => {
+  console.log("[STARTUP] Calling server.listen() on port", port, "host 0.0.0.0");
+  const server = httpServer.listen(port, "0.0.0.0", () => {
+    console.log(`[STARTUP] ✅✅✅ SERVER LISTENING CALLBACK FIRED ✅✅✅`);
     console.log(`[STARTUP] ✅ Server listening on port ${port} (0.0.0.0:${port})`);
     console.log(`[STARTUP] Health check available at: http://0.0.0.0:${port}/api/health`);
-    // Flush stdout to ensure logs are visible
-    if (process.stdout.isTTY) {
-      process.stdout.write('');
-    }
-  }).on('error', (err: any) => {
-    console.error("[STARTUP] ❌ Failed to start server:", err);
+    // Force flush stdout
+    process.stdout.write('', () => {});
+  });
+  
+  server.on('error', (err: any) => {
+    console.error("[STARTUP] ❌ Server listen error:", err);
     if (err.code === 'EADDRINUSE') {
       console.error(`[STARTUP] Port ${port} is already in use.`);
       process.exit(1);
     } else {
-      console.error("[STARTUP] Unexpected error:", err);
+      console.error("[STARTUP] Unexpected listen error:", err);
       process.exit(1);
     }
   });
+  
+  console.log("[STARTUP] server.listen() called, waiting for callback...");
 } catch (error: any) {
   console.error("[STARTUP] ❌ CRITICAL: Failed to start server:", error?.message || error);
   console.error("[STARTUP] Stack:", error?.stack);
@@ -140,6 +175,7 @@ try {
     if (app.get("env") === "development") {
       console.log("[STARTUP] 🔧 Setting up Vite dev server...");
       try {
+        const { setupVite } = await import("./vite");
         await setupVite(app, httpServer);
         console.log("[STARTUP] ✅ Vite dev server ready");
       } catch (error: any) {
@@ -147,6 +183,7 @@ try {
       }
     } else {
       try {
+        const { serveStatic } = await import("./vite");
         serveStatic(app);
         console.log("[STARTUP] ✅ Static files configured");
       } catch (error: any) {
