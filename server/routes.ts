@@ -22,28 +22,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
   
   // Lazy import storage to avoid triggering db initialization at module load time
-  // Make it defensive - if DB connection fails, routes can still be registered
-  let storage: any = null;
-  try {
-    const storageModule = await import("./storage");
-    storage = storageModule.storage;
-    console.log('[BOOT] Storage imported successfully');
-  } catch (error: any) {
-    console.error('[BOOT] Failed to import storage:', error?.message);
-    console.warn('[BOOT] Routes will be registered but database operations will fail');
-    // Create a mock storage object that throws errors when used
-    storage = {
-      getUserByAuth0Id: () => { throw new Error("Database not available"); },
-      getUserByEmail: () => { throw new Error("Database not available"); },
-      createUser: () => { throw new Error("Database not available"); },
-      updateUser: () => { throw new Error("Database not available"); },
-      getClient: () => { throw new Error("Database not available"); },
-      createClient: () => { throw new Error("Database not available"); },
-      addUserToClient: () => { throw new Error("Database not available"); },
-      getClientUsersForUser: () => { throw new Error("Database not available"); },
-      getPlatformSettings: () => { throw new Error("Database not available"); },
-    };
-  }
+  const { storage } = await import("./storage");
   
   // Log all registered routes for debugging
   const logRoutes = () => {
@@ -245,12 +224,6 @@ export async function registerRoutes(app: Express): Promise<void> {
       if (!email) {
         console.error("[Auth0] No email found in Auth0 profile");
         return res.redirect(`${frontendUrl}/login?error=no_email`);
-      }
-
-      // Check if storage is available
-      if (!storage) {
-        console.error("[Auth0] Storage not available - database connection failed");
-        return res.redirect(`${frontendUrl}/login?error=database_unavailable`);
       }
 
       // Find or create user
