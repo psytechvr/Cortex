@@ -55,8 +55,13 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
 
     console.log("[Auth0] Post-login handler hit");
+    console.log("[Auth0] Request method:", req.method);
+    console.log("[Auth0] Request path:", req.path);
+    console.log("[Auth0] Query params:", Object.keys(req.query));
     console.log("[Auth0] Has req.oidc:", !!req.oidc);
     console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
+    console.log("[Auth0] Has req.session:", !!req.session);
+    console.log("[Auth0] Session ID:", req.session?.id || "none");
 
     const frontendUrl =
       process.env.FRONTEND_URL ||
@@ -64,9 +69,12 @@ export async function registerRoutes(app: Express): Promise<void> {
       process.env.APP_BASE_URL ||
       "http://localhost:3000";
 
+    console.log("[Auth0] Frontend URL:", frontendUrl);
+
     try {
       if (req.query.error) {
         console.error("[Auth0] Error query param on post-login:", req.query.error);
+        console.error("[Auth0] Error description:", req.query.error_description);
         return res.redirect(
           `${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`
         );
@@ -74,7 +82,9 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       if (!req.oidc?.user) {
         console.error("[Auth0] No user in request during post-login");
+        console.error("[Auth0] req.oidc:", req.oidc ? "exists but no user" : "missing");
         console.error("[Auth0] req.session:", req.session ? "exists" : "missing");
+        console.error("[Auth0] req.session?.authToken:", req.session?.authToken ? "exists" : "missing");
         return res.redirect(`${frontendUrl}/login?error=no_user`);
       }
 
@@ -91,15 +101,27 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       console.log("[Auth0] Post-login user:", email);
+      console.log("[Auth0] Auth0 sub (user ID):", sub);
+      console.log("[Auth0] User profile:", {
+        email,
+        firstName,
+        lastName,
+        avatarUrl: avatarUrl ? "present" : "missing",
+      });
 
       // Find existing user by Auth0 sub (user ID) or email
+      console.log("[Auth0] Looking up user by Auth0 ID:", sub);
       let user = await storage.getUserByAuth0Id(sub);
 
       if (!user) {
+        console.log("[Auth0] User not found by Auth0 ID, trying email:", email);
         user = await storage.getUserByEmail(email);
+      } else {
+        console.log("[Auth0] Found existing user by Auth0 ID:", user.id);
       }
 
       if (user) {
+        console.log("[Auth0] Updating existing user:", user.id);
         await storage.updateUser(user.id, {
           auth0Id: sub,
           email,
@@ -107,14 +129,22 @@ export async function registerRoutes(app: Express): Promise<void> {
           lastName: lastName || user.lastName,
           avatarUrl: avatarUrl || user.avatarUrl,
         });
+        console.log("[Auth0] User updated successfully");
       } else {
+        console.log("[Auth0] Creating new user");
         const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
+        console.log("[Auth0] Using client ID:", clientId);
+        
         let client = await storage.getClient(clientId);
         if (!client) {
+          console.log("[Auth0] Client not found, creating default client");
           client = await storage.createClient({
             name: "Default Client",
             description: "Default client for Auth0 users",
           });
+          console.log("[Auth0] Default client created:", client.id);
+        } else {
+          console.log("[Auth0] Using existing client:", client.id);
         }
 
         const userData: InsertUser = {
@@ -126,15 +156,22 @@ export async function registerRoutes(app: Express): Promise<void> {
           role: "viewer",
         };
         user = await storage.createUser(userData);
+        console.log("[Auth0] New user created:", user.id);
+        
         await storage.addUserToClient(client.id, user.id, "viewer");
+        console.log("[Auth0] User added to client");
       }
 
       // Get user's client (from clientUsers relationship)
+      console.log("[Auth0] Getting user's client associations");
       const userClientUsers = await storage.getClientUsersForUser(user.id);
       const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
       const userClientId = userClient?.clientId || "";
+      console.log("[Auth0] User client ID:", userClientId || "none");
+      console.log("[Auth0] User client role:", userClient?.role || "none");
 
       // Check domain whitelist if enabled
+      console.log("[Auth0] Checking domain whitelist");
       const settings = await storage.getPlatformSettings(userClientId);
       if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
         const userEmail = user.email || "";
@@ -166,20 +203,94 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("[Auth0] Token length:", token.length);
       console.log("[Auth0] Token preview:", token.substring(0, 50) + "...");
 
+      // Store token in session with a one-time session token ID
+      // This avoids URL length limits and security issues with tokens in URLs
+      const sessionToken = randomBytes(32).toString('hex');
       (req as any).session.authToken = token;
+      (req as any).session.authTokenId = sessionToken;
+      (req as any).session.authTokenExpiry = Date.now() + 60000; // Expire after 1 minute
+      
+      console.log("[Auth0] Stored token in session with ID:", sessionToken.substring(0, 16) + "...");
+      
       (req as any).session.save((err: any) => {
         if (err) {
           console.error("[Auth0] Error saving session:", err);
+          // Fallback to URL-based approach if session save fails
+          const encodedToken = encodeURIComponent(token);
+          console.warn("[Auth0] Session save failed, falling back to URL token passing");
+          return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
         }
+        
+        // Redirect to frontend with session token ID (not the actual JWT)
+        const redirectUrl = `${frontendUrl}/auth/callback?sessionToken=${sessionToken}`;
+        console.log("[Auth0] Redirecting to frontend with session token:", redirectUrl);
+        res.redirect(redirectUrl);
       });
-
-      const encodedToken = encodeURIComponent(token);
-      console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
-      res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
     } catch (error: any) {
       console.error("[Routes] Error in Auth0 post-login handler:", error);
       console.error("[Routes] Error stack:", error?.stack);
       res.redirect(`${frontendUrl}/login?error=server_error`);
+    }
+  });
+
+  // Token retrieval endpoint - fetches JWT token from session using session token ID
+  // This is called by the frontend after redirect from post-login handler
+  app.get("/api/auth/token", async (req: any, res) => {
+    try {
+      const sessionToken = req.query.sessionToken as string;
+      
+      if (!sessionToken) {
+        console.error("[Auth0] Token endpoint called without sessionToken");
+        return res.status(400).json({ error: "sessionToken parameter required" });
+      }
+
+      console.log("[Auth0] Token retrieval request, sessionToken:", sessionToken.substring(0, 16) + "...");
+      console.log("[Auth0] Session exists:", !!req.session);
+      console.log("[Auth0] Session authTokenId:", req.session?.authTokenId ? req.session.authTokenId.substring(0, 16) + "..." : "missing");
+      console.log("[Auth0] Session authToken:", req.session?.authToken ? "exists" : "missing");
+
+      // Check if session token matches
+      if (!req.session?.authTokenId || req.session.authTokenId !== sessionToken) {
+        console.error("[Auth0] Session token mismatch or missing");
+        return res.status(404).json({ error: "Token not found or expired" });
+      }
+
+      // Check if token has expired (1 minute expiry)
+      const expiry = req.session.authTokenExpiry;
+      if (expiry && Date.now() > expiry) {
+        console.error("[Auth0] Session token expired");
+        delete req.session.authToken;
+        delete req.session.authTokenId;
+        delete req.session.authTokenExpiry;
+        return res.status(410).json({ error: "Token expired" });
+      }
+
+      // Retrieve token from session
+      const token = req.session.authToken;
+      if (!token) {
+        console.error("[Auth0] Token not found in session");
+        return res.status(404).json({ error: "Token not found" });
+      }
+
+      console.log("[Auth0] Token retrieved successfully, length:", token.length);
+
+      // Clear session data after retrieval (one-time use)
+      delete req.session.authToken;
+      delete req.session.authTokenId;
+      delete req.session.authTokenExpiry;
+
+      req.session.save((err: any) => {
+        if (err) {
+          console.error("[Auth0] Error saving session after token retrieval:", err);
+        }
+      });
+
+      // Return token to frontend
+      res.json({ token });
+    } catch (error: any) {
+      console.error("[Auth0] Error in token retrieval endpoint:", error);
+      console.error("[Auth0] Error stack:", error?.stack);
+      res.status(500).json({ error: "Internal server error" });
     }
   });
 
