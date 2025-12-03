@@ -285,21 +285,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       } catch (dbError: any) {
         console.error("[Auth0] Database error during user lookup/creation:", dbError);
-        console.error("[Auth0] Error message:", dbError?.message);
-        console.error("[Auth0] Error code:", dbError?.code);
-        console.error("[Auth0] Error stack:", dbError?.stack);
-        
-        // Provide more specific error message based on error type
-        let errorParam = "database_error";
-        if (dbError?.code === "ETIMEDOUT" || dbError?.message?.includes("ETIMEDOUT")) {
-          errorParam = "database_timeout";
-          console.error("[Auth0] Database connection timeout - check Cloud SQL connection configuration");
-        } else if (dbError?.code === "ECONNREFUSED" || dbError?.message?.includes("ECONNREFUSED")) {
-          errorParam = "database_connection_refused";
-          console.error("[Auth0] Database connection refused - check Cloud SQL access and network configuration");
-        }
-        
-        return res.redirect(`${frontendUrl}/login?error=${errorParam}`);
+        return res.redirect(`${frontendUrl}/login?error=database_error`);
       }
 
       // Generate JWT token
