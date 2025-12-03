@@ -2,7 +2,8 @@ import * as dotenv from "dotenv";
 import express, { type Request, Response, NextFunction } from "express";
 import { createServer } from "http";
 import session from "express-session";
-import { registerRoutes } from "./routes";
+// Don't import routes at top level - use dynamic import to avoid blocking startup
+// import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 // Auth0 is configured in routes.ts
 
@@ -78,23 +79,35 @@ app.use((req, res, next) => {
 
 // Start server listening FIRST, then initialize everything else
 // This ensures Cloud Run health checks pass even if initialization fails
-const port = parseInt(process.env.PORT || '5000', 10);
-const httpServer = createServer(app);
+// Wrap in try-catch to catch any synchronous errors
+let httpServer: ReturnType<typeof createServer>;
+try {
+  const port = parseInt(process.env.PORT || '5000', 10);
+  httpServer = createServer(app);
 
-console.log("[STARTUP] Starting HTTP server on port", port);
-httpServer.listen(port, "0.0.0.0", () => {
-  console.log(`[STARTUP] ✅ Server listening on port ${port} (0.0.0.0:${port})`);
-  console.log(`[STARTUP] Health check available at: http://0.0.0.0:${port}/api/health`);
-}).on('error', (err: any) => {
-  console.error("[STARTUP] ❌ Failed to start server:", err);
-  if (err.code === 'EADDRINUSE') {
-    console.error(`[STARTUP] Port ${port} is already in use.`);
-    process.exit(1);
-  } else {
-    console.error("[STARTUP] Unexpected error:", err);
-    process.exit(1);
-  }
-});
+  console.log("[STARTUP] Starting HTTP server on port", port);
+  httpServer.listen(port, "0.0.0.0", () => {
+    console.log(`[STARTUP] ✅ Server listening on port ${port} (0.0.0.0:${port})`);
+    console.log(`[STARTUP] Health check available at: http://0.0.0.0:${port}/api/health`);
+    // Flush stdout to ensure logs are visible
+    if (process.stdout.isTTY) {
+      process.stdout.write('');
+    }
+  }).on('error', (err: any) => {
+    console.error("[STARTUP] ❌ Failed to start server:", err);
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[STARTUP] Port ${port} is already in use.`);
+      process.exit(1);
+    } else {
+      console.error("[STARTUP] Unexpected error:", err);
+      process.exit(1);
+    }
+  });
+} catch (error: any) {
+  console.error("[STARTUP] ❌ CRITICAL: Failed to start server:", error?.message || error);
+  console.error("[STARTUP] Stack:", error?.stack);
+  process.exit(1);
+}
 
 // Initialize everything else asynchronously after server is listening
 (async () => {
@@ -111,8 +124,9 @@ httpServer.listen(port, "0.0.0.0", () => {
       // Continue even if storage service fails (will use local fallback)
     }
     
-    // Register API routes
+    // Register API routes (dynamic import to avoid blocking startup)
     try {
+      const { registerRoutes } = await import("./routes");
       await registerRoutes(app);
       console.log("[STARTUP] ✅ Routes registered successfully");
     } catch (error: any) {
