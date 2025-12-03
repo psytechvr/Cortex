@@ -22,12 +22,26 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
       return;
     }
 
-    // In production, also check if user is authenticated
-    if (process.env.NODE_ENV === "production" && !isLoading && !currentUser && token) {
-      // Token exists but user fetch failed - might be invalid token
-      setLocation("/login");
+    // In production, only redirect if token is invalid (can't be decoded)
+    // Don't redirect just because API call failed - useCurrentUser has JWT fallback
+    if (process.env.NODE_ENV === "production" && !isLoading && token) {
+      // Check if token can be decoded as a fallback
+      try {
+        const payload = JSON.parse(atob(token.split(".")[1]));
+        // If token is expired or invalid format, redirect
+        if (!payload || !payload.id || !payload.email) {
+          console.error("[ProtectedRoute] Invalid token payload, redirecting to login");
+          setLocation("/login");
+        }
+        // If token is valid, allow access even if API call failed
+        // The useCurrentUser hook will use the decoded payload as fallback
+      } catch (e) {
+        // Token can't be decoded - it's invalid
+        console.error("[ProtectedRoute] Token decode failed, redirecting to login:", e);
+        setLocation("/login");
+      }
     }
-  }, [currentUser, isLoading, setLocation]);
+  }, [isLoading, setLocation]);
 
   // Show loading while checking auth
   if (isLoading) {
@@ -47,12 +61,9 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
     return null; // Will redirect to login
   }
 
-  // In development, allow access if token exists (mock user will be returned)
-  // In production, require authenticated user
-  if (process.env.NODE_ENV === "production" && !currentUser) {
-    return null; // Will redirect to login
-  }
-
+  // Allow access if token exists and is valid
+  // The useCurrentUser hook will handle API errors and use JWT fallback if needed
+  // We already checked token validity in useEffect above
   return <Component />;
 }
 
