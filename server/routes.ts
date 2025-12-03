@@ -89,24 +89,33 @@ export async function registerRoutes(app: Express): Promise<void> {
     // Generate state for CSRF protection
     const state = randomBytes(32).toString('hex');
     req.session.auth0State = state;
+    
+    console.log("[Auth0] Generated state:", state.substring(0, 16) + "...");
+    console.log("[Auth0] Session ID:", req.session.id);
+    console.log("[Auth0] Saving session before redirect...");
+    
+    // Save session before redirecting - this is critical for state validation
     req.session.save((err: any) => {
       if (err) {
         console.error("[Auth0] Error saving session:", err);
+        return res.status(500).json({ error: "Failed to initialize login" });
       }
-    });
+      
+      console.log("[Auth0] Session saved successfully");
+      
+      // Build authorization URL
+      const params = new URLSearchParams({
+        response_type: 'code',
+        client_id: auth0ClientId,
+        redirect_uri: callbackURL,
+        scope: 'openid profile email',
+        state: state,
+      });
 
-    // Build authorization URL
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: auth0ClientId,
-      redirect_uri: callbackURL,
-      scope: 'openid profile email',
-      state: state,
+      const authUrl = `${auth0AuthorizationURL}?${params.toString()}`;
+      console.log("[Auth0] Redirecting to Auth0:", authUrl);
+      res.redirect(authUrl);
     });
-
-    const authUrl = `${auth0AuthorizationURL}?${params.toString()}`;
-    console.log("[Auth0] Redirecting to Auth0:", authUrl);
-    res.redirect(authUrl);
   });
   
   // Verify routes are registered
@@ -158,10 +167,22 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       // Validate state parameter (CSRF protection)
       const state = req.query.state;
-      if (!state || state !== req.session?.auth0State) {
+      const storedState = req.session?.auth0State;
+      
+      console.log("[Auth0] Callback received - validating state");
+      console.log("[Auth0] Session ID:", req.session?.id);
+      console.log("[Auth0] State from callback:", state ? state.substring(0, 16) + "..." : "missing");
+      console.log("[Auth0] State from session:", storedState ? storedState.substring(0, 16) + "..." : "missing");
+      console.log("[Auth0] Session exists:", !!req.session);
+      console.log("[Auth0] Session keys:", req.session ? Object.keys(req.session).join(", ") : "none");
+      
+      if (!state || !storedState || state !== storedState) {
         console.error("[Auth0] Invalid or missing state parameter");
+        console.error("[Auth0] State mismatch - callback:", state, "session:", storedState);
         return res.redirect(`${frontendUrl}/login?error=invalid_state`);
       }
+      
+      console.log("[Auth0] State validation passed");
 
       // Clear state from session
       delete req.session.auth0State;
