@@ -41,24 +41,63 @@ export async function registerRoutes(app: Express): Promise<void> {
   const { auth: auth0Auth, auth0Config, isAuth0Configured } = await import("./config/auth0");
   
   // Apply Auth0 middleware only if configured
+  // Wrap it to intercept callback redirects
   if (isAuth0Configured) {
-    app.use(auth0Auth(auth0Config));
+    const auth0Middleware = auth0Auth(auth0Config);
+    
+    // Wrap Auth0 middleware to intercept redirects on callback route
+    app.use((req: any, res: any, next: any) => {
+      // Only intercept on callback route
+      if (req.path === "/api/auth/callback") {
+        const originalRedirect = res.redirect.bind(res);
+        let customHandlerCalled = false;
+        
+        // Override redirect to intercept middleware redirects
+        res.redirect = function(url: string) {
+          console.log("[Auth0] Middleware attempting redirect to:", url);
+          // If user is authenticated, let our custom handler redirect instead
+          if (req.oidc?.user && !customHandlerCalled) {
+            console.log("[Auth0] Intercepted redirect, user authenticated:", req.oidc.user.email);
+            customHandlerCalled = true;
+            // Don't redirect - let our handler do it
+            return next();
+          }
+          // Otherwise, use original redirect
+          return originalRedirect(url);
+        };
+      }
+      
+      // Call the Auth0 middleware
+      auth0Middleware(req, res, (err: any) => {
+        if (err) return next(err);
+        // If on callback route and user is authenticated, continue to our handler
+        if (req.path === "/api/auth/callback" && req.oidc?.user && !res.headersSent) {
+          return next();
+        }
+        next();
+      });
+    });
   } else {
     console.warn("[Routes] Auth0 not configured - authentication routes will not work");
   }
 
   // Auth0 callback handler - creates/updates user and generates JWT
-  // NOTE: This route must be registered AFTER the Auth0 middleware
-  // The express-openid-connect middleware processes the OAuth callback first,
-  // then our handler runs to create/update the user and generate our JWT
+  // NOTE: This runs AFTER the Auth0 middleware processes the OAuth callback
+  // The middleware populates req.oidc.user, then we generate our JWT
   app.get("/api/auth/callback", async (req: any, res) => {
     if (!isAuth0Configured) {
       return res.status(503).json({ error: "Auth0 is not configured" });
     }
 
-    console.log("[Auth0] Callback route hit, query params:", Object.keys(req.query));
+    console.log("[Auth0] Callback handler route hit");
     console.log("[Auth0] Has req.oidc:", !!req.oidc);
     console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
+    
+    // Check if response was already sent
+    if (res.headersSent) {
+      console.log("[Auth0] Response already sent");
+      return;
+    }
 
     try {
       // Check for callback errors from Auth0
@@ -69,11 +108,15 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       // Auth0 middleware handles the OAuth flow and populates req.oidc.user
-      // Wait a moment for the middleware to process if needed
+      // If user is not populated, the middleware might not have finished processing
       if (!req.oidc?.user) {
         console.error("[Auth0] No user in request after authentication");
-        console.error("[Auth0] req.oidc:", req.oidc);
+        console.error("[Auth0] req.oidc:", req.oidc ? "exists" : "missing");
         console.error("[Auth0] req.session:", req.session ? "exists" : "missing");
+        console.error("[Auth0] req.query:", req.query);
+        
+        // If we have a code, the middleware should process it
+        // But if user is still not populated, something went wrong
         const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
         return res.redirect(`${frontendUrl}/login?error=no_user`);
       }
