@@ -34,13 +34,21 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Auth0 routes - MUST be defined BEFORE security middleware
   // to avoid CORS/Helmet blocking the OAuth callback
-  const { auth: auth0Auth, auth0Config } = await import("./config/auth0");
+  const { auth: auth0Auth, auth0Config, isAuth0Configured } = await import("./config/auth0");
   
-  // Apply Auth0 middleware
-  app.use(auth0Auth(auth0Config));
+  // Apply Auth0 middleware only if configured
+  if (isAuth0Configured) {
+    app.use(auth0Auth(auth0Config));
+  } else {
+    console.warn("[Routes] Auth0 not configured - authentication routes will not work");
+  }
 
   // Auth0 callback handler - creates/updates user and generates JWT
   app.get("/api/auth/callback", async (req: any, res) => {
+    if (!isAuth0Configured) {
+      return res.status(503).json({ error: "Auth0 is not configured" });
+    }
+
     try {
       // Check for callback errors from Auth0
       if (req.query.error) {

@@ -37,9 +37,12 @@ const auth0Config = {
 };
 
 // Validate Auth0 configuration
-if (!auth0ClientId || !auth0Domain || !auth0ClientSecret) {
+const isAuth0Configured = auth0ClientId && auth0Domain && auth0ClientSecret;
+
+if (!isAuth0Configured) {
   console.warn("[Auth0] Auth0 credentials not configured. Auth0 will not work.");
   console.warn("[Auth0] Required: AUTH0_CLIENT_ID, AUTH0_DOMAIN, AUTH0_CLIENT_SECRET, APP_BASE_URL, AUTH0_SECRET");
+  console.warn("[Auth0] Skipping Auth0 middleware initialization for local development.");
 } else {
   console.log("[Auth0] Auth0 configuration loaded:", {
     clientID: auth0ClientId ? `${auth0ClientId.substring(0, 20)}...` : "NOT SET",
@@ -49,5 +52,5 @@ if (!auth0ClientId || !auth0Domain || !auth0ClientSecret) {
   });
 }
 
-export { auth, auth0Config };
+export { auth, auth0Config, isAuth0Configured };
 
