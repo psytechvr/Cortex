@@ -93,6 +93,16 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
 }
 
 function App() {
+  // Log route changes for debugging
+  useEffect(() => {
+    const logRoute = () => {
+      console.log("[App] Current route:", window.location.pathname, window.location.search);
+    };
+    logRoute();
+    window.addEventListener("popstate", logRoute);
+    return () => window.removeEventListener("popstate", logRoute);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <Switch>
