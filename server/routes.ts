@@ -38,7 +38,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Auth0 routes - MUST be defined BEFORE security middleware
   // to avoid CORS/Helmet blocking the OAuth callback
-  const { auth: auth0Auth, auth0Config, isAuth0Configured } = await import("./config/auth0");
+  const { auth: auth0Auth, auth0Config, isAuth0Configured, auth0PostLoginPath } = await import("./config/auth0");
   
   // Apply Auth0 middleware only if configured
   if (isAuth0Configured) {
@@ -47,84 +47,34 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.warn("[Routes] Auth0 not configured - authentication routes will not work");
   }
 
-  // Auth0 callback handler - creates/updates user and generates JWT
-  // NOTE: The express-openid-connect middleware automatically handles /api/auth/callback
-  // It validates the state parameter, exchanges the code for tokens, and populates req.oidc.user
-  // However, it will redirect to '/' by default after processing.
-  // We need to intercept AFTER the middleware processes the callback but BEFORE it redirects.
-  // The key is to let the middleware process completely (including state validation),
-  // then intercept its redirect to handle JWT generation.
-  app.all("/api/auth/callback", async (req: any, res, next) => {
+  // Auth0 post-login handler
+  // Auth0 middleware processes /api/auth/callback and then redirects here (configured via afterCallback)
+  app.get(auth0PostLoginPath, async (req: any, res) => {
     if (!isAuth0Configured) {
       return res.status(503).json({ error: "Auth0 is not configured" });
     }
 
-    console.log("[Auth0] Callback route hit, method:", req.method);
-    console.log("[Auth0] Query params:", Object.keys(req.query));
-    console.log("[Auth0] Has code:", !!req.query.code);
-    console.log("[Auth0] Has state:", !!req.query.state);
-    
-    // Store original redirect function BEFORE middleware processes
-    const originalRedirect = res.redirect.bind(res);
-    let redirectIntercepted = false;
-    
-    // Override redirect to intercept middleware's redirect AFTER it processes the callback
-    // res.redirect has multiple overloads: (url: string) and (status: number, url: string)
-    res.redirect = function(urlOrStatus: string | number, url?: string) {
-      const redirectUrl = typeof urlOrStatus === 'string' ? urlOrStatus : (url || '/');
-      console.log("[Auth0] Middleware attempting redirect to:", redirectUrl);
-      
-      // If user is authenticated (middleware has processed callback), intercept and handle JWT
-      if (req.oidc?.user && !redirectIntercepted) {
-        console.log("[Auth0] Intercepted redirect, user authenticated:", req.oidc.user.email);
-        redirectIntercepted = true;
-        // Restore original redirect for our use
-        res.redirect = originalRedirect;
-        // Handle JWT generation and redirect
-        handleAuthCallback(req, res);
-        return;
-      }
-      
-      // For other cases (errors, etc.), use original redirect
-      if (typeof urlOrStatus === 'number' && url) {
-        return originalRedirect(urlOrStatus, url);
-      } else {
-        return originalRedirect(redirectUrl);
-      }
-    } as typeof res.redirect;
-    
-    // Let middleware process the callback completely
-    // It will validate state, exchange code, populate req.oidc.user, then redirect
-    // Our redirect override will intercept that redirect
-    next();
-    
-    // Handler function for after middleware processes callback
-    async function handleAuthCallback(req: any, res: any) {
-      // Check if response was already sent
-      if (res.headersSent) {
-        console.log("[Auth0] Response already sent");
-        return;
-      }
+    console.log("[Auth0] Post-login handler hit");
+    console.log("[Auth0] Has req.oidc:", !!req.oidc);
+    console.log("[Auth0] Has req.oidc.user:", !!req.oidc?.user);
+
+    const frontendUrl =
+      process.env.FRONTEND_URL ||
+      process.env.AUTH0_BASE_URL ||
+      process.env.APP_BASE_URL ||
+      "http://localhost:3000";
 
     try {
-      // Check for callback errors from Auth0
       if (req.query.error) {
-        console.error("[Auth0] Callback error from Auth0:", req.query.error, req.query.error_description);
-        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
-        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`);
+        console.error("[Auth0] Error query param on post-login:", req.query.error);
+        return res.redirect(
+          `${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`
+        );
       }
 
-      // Auth0 middleware handles the OAuth flow and populates req.oidc.user
-      // If user is not populated, the middleware might not have finished processing
       if (!req.oidc?.user) {
-        console.error("[Auth0] No user in request after authentication");
-        console.error("[Auth0] req.oidc:", req.oidc ? "exists" : "missing");
+        console.error("[Auth0] No user in request during post-login");
         console.error("[Auth0] req.session:", req.session ? "exists" : "missing");
-        console.error("[Auth0] req.query:", req.query);
-        
-        // If we have a code, the middleware should process it
-        // But if user is still not populated, something went wrong
-        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
         return res.redirect(`${frontendUrl}/login?error=no_user`);
       }
 
@@ -137,21 +87,19 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       if (!email) {
         console.error("[Auth0] No email found in Auth0 profile");
-        return res.redirect("/login?error=no_email");
+        return res.redirect(`${frontendUrl}/login?error=no_email`);
       }
 
-      console.log("[Auth0] Callback successful, user:", email);
+      console.log("[Auth0] Post-login user:", email);
 
       // Find existing user by Auth0 sub (user ID) or email
       let user = await storage.getUserByAuth0Id(sub);
-      
+
       if (!user) {
-        // Try to find by email
         user = await storage.getUserByEmail(email);
       }
 
       if (user) {
-        // Update existing user with Auth0 info
         await storage.updateUser(user.id, {
           auth0Id: sub,
           email,
@@ -160,10 +108,7 @@ export async function registerRoutes(app: Express): Promise<void> {
           avatarUrl: avatarUrl || user.avatarUrl,
         });
       } else {
-        // Create new user
         const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
-        
-        // Check if client exists, create if not
         let client = await storage.getClient(clientId);
         if (!client) {
           client = await storage.createClient({
@@ -178,11 +123,9 @@ export async function registerRoutes(app: Express): Promise<void> {
           firstName,
           lastName,
           avatarUrl,
-          role: "viewer", // Default role, can be upgraded by admin
+          role: "viewer",
         };
         user = await storage.createUser(userData);
-
-        // Add user to client
         await storage.addUserToClient(client.id, user.id, "viewer");
       }
 
@@ -197,23 +140,20 @@ export async function registerRoutes(app: Express): Promise<void> {
         const userEmail = user.email || "";
         const userDomain = userEmail.split("@")[1]?.toLowerCase();
         const allowedDomains = settings.domainWhitelist.domains;
-        
+
         if (!userDomain || !allowedDomains.includes(userDomain)) {
           console.log("[Auth0] Domain whitelist check failed:", {
             userEmail,
             userDomain,
             allowedDomains: allowedDomains,
           });
-          return res.redirect("/login?error=domain_not_allowed");
+          return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
         }
-        
+
         console.log("[Auth0] Domain whitelist check passed:", userDomain);
       }
 
-      // Get client role (from clientUsers relationship, or fallback to user.role)
       const clientRole = userClient?.role || user.role;
-
-      // Generate JWT token
       const { generateToken } = await import("./middleware/auth");
       const token = generateToken({
         id: user.id,
@@ -225,9 +165,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("[Auth0] Token generated for user:", user.email);
       console.log("[Auth0] Token length:", token.length);
       console.log("[Auth0] Token preview:", token.substring(0, 50) + "...");
-      
-      // Store token in a temporary session/cookie for retrieval
-      // This avoids URL length issues with long JWT tokens
+
       (req as any).session.authToken = token;
       (req as any).session.save((err: any) => {
         if (err) {
@@ -235,19 +173,13 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       });
 
-      // Redirect to frontend with token in URL (fallback) and session
-      // Use FRONTEND_URL if set, otherwise fall back to AUTH0_BASE_URL (for production where frontend is served from same server)
-      const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:3000";
-      // URL encode the token to handle special characters
       const encodedToken = encodeURIComponent(token);
-        console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
-        res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
-      } catch (error: any) {
-        console.error("[Routes] Error in Auth0 callback:", error);
-        console.error("[Routes] Error stack:", error?.stack);
-        const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || "http://localhost:3000";
-        res.redirect(`${frontendUrl}/login?error=server_error`);
-      }
+      console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
+      res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+    } catch (error: any) {
+      console.error("[Routes] Error in Auth0 post-login handler:", error);
+      console.error("[Routes] Error stack:", error?.stack);
+      res.redirect(`${frontendUrl}/login?error=server_error`);
     }
   });
 

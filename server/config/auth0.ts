@@ -12,6 +12,8 @@ const auth0Secret = process.env.AUTH0_SECRET || process.env.SESSION_SECRET || "c
 // Construct issuerBaseURL from domain
 const issuerBaseURL = auth0Domain ? `https://${auth0Domain}` : "";
 
+const auth0PostLoginPath = "/api/auth/post-login";
+
 const auth0Config = {
   authRequired: false, // We'll handle auth per-route
   auth0Logout: true,
@@ -22,10 +24,17 @@ const auth0Config = {
   clientSecret: auth0ClientSecret,
   routes: {
     login: "/api/auth/login",
-    callback: "/api/auth/callback", // Auth0 will redirect to: {baseURL}/api/auth/callback
+    callback: "/api/auth/callback", // Auth0 handles OAuth callback then we redirect to post-login handler
     logout: "/api/auth/logout",
   },
-  // Note: We handle the callback in our custom route handler to generate JWT token
+  afterCallback: async (req: any, _res: any, session: any) => {
+    // Ensure we redirect to our custom post-login handler after Auth0 completes its callback
+    if (!req.openidState) {
+      req.openidState = {};
+    }
+    req.openidState.returnTo = auth0PostLoginPath;
+    return session;
+  },
 };
 
 // Validate Auth0 configuration
@@ -45,5 +54,5 @@ if (!isAuth0Configured) {
   });
 }
 
-export { auth, auth0Config, isAuth0Configured };
+export { auth, auth0Config, isAuth0Configured, auth0PostLoginPath };
 
