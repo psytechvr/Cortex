@@ -37,8 +37,9 @@ function getDatabaseUrl(): string {
     );
   }
 
-  // Check if using Cloud SQL Unix socket (POSTGRES_CONNECTION provided)
-  const connectionName = process.env.POSTGRES_CONNECTION;
+  // Check if using Cloud SQL Unix socket (POSTGRES_CONNECTION or POSTGRES_CONNECTION_NAME provided)
+  // Support both names for compatibility
+  const connectionName = process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
   if (connectionName) {
     // Use Unix socket format for Cloud Run (recommended when Public IP is disabled)
     return `postgresql://${user}:${password}@/${database}?host=/cloudsql/${connectionName}`;
@@ -47,7 +48,7 @@ function getDatabaseUrl(): string {
   // Otherwise, use host:port format (for VPC/internal connections)
   if (!host) {
     throw new Error(
-      "POSTGRES_HOST must be set in Doppler environment variables, or set POSTGRES_CONNECTION for Cloud SQL Unix socket."
+      "POSTGRES_HOST must be set in Doppler environment variables, or set POSTGRES_CONNECTION or POSTGRES_CONNECTION_NAME for Cloud SQL Unix socket."
     );
   }
 

@@ -79,7 +79,14 @@ app.use((req, res, next) => {
     }
     
     // Register API routes first
-    await registerRoutes(app);
+    try {
+      await registerRoutes(app);
+      log("✅ Routes registered successfully");
+    } catch (error: any) {
+      console.error("⚠️  Route registration error:", error);
+      // Continue anyway - server can still start and serve basic endpoints
+      // Some routes may not work, but health checks should still work
+    }
 
     // Setup Vite in development, serve static in production
     if (app.get("env") === "development") {
