@@ -23,15 +23,35 @@ export function useCurrentUser() {
     queryFn: async () => {
       const token = localStorage.getItem("token");
       console.log("[useCurrentUser] Fetching user, token exists:", !!token);
+      if (token) {
+        console.log("[useCurrentUser] Token preview:", `${token.substring(0, 30)}... (length: ${token.length})`);
+        // Check token format
+        const parts = token.split(".");
+        console.log("[useCurrentUser] Token parts:", parts.length);
+        if (parts.length === 3) {
+          try {
+            const payload = JSON.parse(atob(parts[1]));
+            console.log("[useCurrentUser] Token payload:", { id: payload.id, email: payload.email, exp: payload.exp });
+          } catch (e) {
+            console.error("[useCurrentUser] Failed to decode token payload:", e);
+          }
+        }
+      }
       
       // In development, try to fetch from API first (handles mock user)
       // If no token, still try the API (development mode may not require token)
       try {
-        const res = await fetch("/api/admin/users/me", {
-          headers: token ? {
-            Authorization: `Bearer ${token}`,
-          } : {},
-        });
+        const headers: HeadersInit = {};
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+          console.log("[useCurrentUser] Sending Authorization header:", `Bearer ${token.substring(0, 30)}...`);
+        } else {
+          console.warn("[useCurrentUser] No token, making request without Authorization header");
+        }
+        
+        const res = await fetch("/api/admin/users/me", { headers });
+        
+        console.log("[useCurrentUser] Response status:", res.status, res.statusText);
         
         if (res.ok) {
           const user = await res.json();
@@ -39,7 +59,13 @@ export function useCurrentUser() {
           return user;
         }
         
-        console.warn("[useCurrentUser] API call failed:", res.status, res.statusText);
+        // Try to get error details
+        try {
+          const errorData = await res.json();
+          console.warn("[useCurrentUser] API call failed:", res.status, errorData);
+        } catch (e) {
+          console.warn("[useCurrentUser] API call failed:", res.status, res.statusText);
+        }
       } catch (error) {
         console.warn("[useCurrentUser] API call error:", error);
       }
