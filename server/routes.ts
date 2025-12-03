@@ -38,31 +38,62 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Auth0 routes - MUST be defined BEFORE security middleware
   // to avoid CORS/Helmet blocking the OAuth callback
-  const { 
-    isAuth0Configured,
-    auth0AuthorizationURL,
-    auth0TokenURL,
-    auth0UserInfoURL,
-    callbackURL,
-    auth0ClientId,
-    auth0ClientSecret,
-    serverBaseUrl,
-  } = await import("./config/auth0");
-  
-  if (!isAuth0Configured) {
-    console.warn("[Routes] Auth0 not configured - authentication routes will not work");
+  let isAuth0Configured: boolean = false;
+  let auth0AuthorizationURL: string = "";
+  let auth0TokenURL: string = "";
+  let auth0UserInfoURL: string = "";
+  let callbackURL: string = "";
+  let auth0ClientId: string = "";
+  let auth0ClientSecret: string = "";
+  let serverBaseUrl: string = "";
+
+  try {
+    const auth0Config = await import("./config/auth0");
+    isAuth0Configured = Boolean(auth0Config.isAuth0Configured);
+    auth0AuthorizationURL = String(auth0Config.auth0AuthorizationURL || "");
+    auth0TokenURL = String(auth0Config.auth0TokenURL || "");
+    auth0UserInfoURL = String(auth0Config.auth0UserInfoURL || "");
+    callbackURL = String(auth0Config.callbackURL || "");
+    auth0ClientId = String(auth0Config.auth0ClientId || "");
+    auth0ClientSecret = String(auth0Config.auth0ClientSecret || "");
+    serverBaseUrl = String(auth0Config.serverBaseUrl || "");
+    
+    if (!isAuth0Configured) {
+      console.warn("[Routes] Auth0 not configured - authentication routes will not work");
+    } else {
+      console.log("[Routes] Auth0 routes will be registered");
+    }
+  } catch (error: any) {
+    console.error("[Routes] Error loading Auth0 config:", error);
+    console.warn("[Routes] Auth0 routes will not be available");
   }
 
   // Simple Auth0 login - redirects to Auth0 authorization
+  // Always register the route, even if Auth0 isn't configured (returns 503)
   app.get("/api/auth/login", (req: any, res) => {
+    console.log("[Auth0] /api/auth/login route hit");
+    
     if (!isAuth0Configured) {
+      console.warn("[Auth0] Auth0 not configured, returning 503");
       return res.status(503).json({ error: "Auth0 is not configured" });
+    }
+
+    if (!auth0AuthorizationURL || !auth0ClientId) {
+      console.error("[Auth0] Missing Auth0 configuration:", {
+        hasAuth0AuthorizationURL: !!auth0AuthorizationURL,
+        hasAuth0ClientId: !!auth0ClientId,
+      });
+      return res.status(503).json({ error: "Auth0 is not properly configured" });
     }
 
     // Generate state for CSRF protection
     const state = randomBytes(32).toString('hex');
     req.session.auth0State = state;
-    req.session.save();
+    req.session.save((err: any) => {
+      if (err) {
+        console.error("[Auth0] Error saving session:", err);
+      }
+    });
 
     // Build authorization URL
     const params = new URLSearchParams({
@@ -77,11 +108,23 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.log("[Auth0] Redirecting to Auth0:", authUrl);
     res.redirect(authUrl);
   });
+  
+  console.log("[Routes] ✅ Auth0 login route registered at /api/auth/login");
+  console.log("[Routes] ✅ Auth0 callback route registered at /api/auth/callback");
+  console.log("[Routes] ✅ Auth0 token route registered at /api/auth/token");
+  console.log("[Routes] ✅ Auth0 logout route registered at /api/auth/logout");
 
   // Simple Auth0 callback - handles OAuth callback manually
+  // Always register the route, even if Auth0 isn't configured (returns 503)
   app.get("/api/auth/callback", async (req: any, res) => {
+    console.log("[Auth0] /api/auth/callback route hit");
     if (!isAuth0Configured) {
       return res.status(503).json({ error: "Auth0 is not configured" });
+    }
+
+    if (!auth0TokenURL || !auth0UserInfoURL || !auth0ClientId || !auth0ClientSecret) {
+      console.error("[Auth0] Missing Auth0 configuration");
+      return res.status(503).json({ error: "Auth0 is not properly configured" });
     }
 
     const frontendUrl =
@@ -259,6 +302,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Token retrieval endpoint - fetches JWT token from session using session token ID
   // This is called by the frontend after redirect from post-login handler
   app.get("/api/auth/token", async (req: any, res) => {
+    console.log("[Auth0] /api/auth/token route hit");
     try {
       const sessionToken = req.query.sessionToken as string;
       
@@ -321,6 +365,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   // This is a fallback for API calls (Auth0 handles web logout automatically)
   // Simple logout - just clear session
   app.post("/api/auth/logout", (req: any, res) => {
+    console.log("[Auth0] /api/auth/logout route hit");
     req.session.destroy((err: any) => {
       if (err) {
         console.error("[Auth0] Logout error:", err);
