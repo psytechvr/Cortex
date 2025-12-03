@@ -22,7 +22,28 @@ export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
   
   // Lazy import storage to avoid triggering db initialization at module load time
-  const { storage } = await import("./storage");
+  // Make it defensive - if DB connection fails, routes can still be registered
+  let storage: any = null;
+  try {
+    const storageModule = await import("./storage");
+    storage = storageModule.storage;
+    console.log('[BOOT] Storage imported successfully');
+  } catch (error: any) {
+    console.error('[BOOT] Failed to import storage:', error?.message);
+    console.warn('[BOOT] Routes will be registered but database operations will fail');
+    // Create a mock storage object that throws errors when used
+    storage = {
+      getUserByAuth0Id: () => { throw new Error("Database not available"); },
+      getUserByEmail: () => { throw new Error("Database not available"); },
+      createUser: () => { throw new Error("Database not available"); },
+      updateUser: () => { throw new Error("Database not available"); },
+      getClient: () => { throw new Error("Database not available"); },
+      createClient: () => { throw new Error("Database not available"); },
+      addUserToClient: () => { throw new Error("Database not available"); },
+      getClientUsersForUser: () => { throw new Error("Database not available"); },
+      getPlatformSettings: () => { throw new Error("Database not available"); },
+    };
+  }
   
   // Log all registered routes for debugging
   const logRoutes = () => {
@@ -109,10 +130,24 @@ export async function registerRoutes(app: Express): Promise<void> {
     res.redirect(authUrl);
   });
   
-  console.log("[Routes] ✅ Auth0 login route registered at /api/auth/login");
-  console.log("[Routes] ✅ Auth0 callback route registered at /api/auth/callback");
-  console.log("[Routes] ✅ Auth0 token route registered at /api/auth/token");
-  console.log("[Routes] ✅ Auth0 logout route registered at /api/auth/logout");
+  // Verify routes are registered
+  const registeredRoutes = app._router?.stack?.filter((layer: any) => {
+    if (layer.route) {
+      const path = layer.route.path;
+      return path === "/api/auth/login" || 
+             path === "/api/auth/callback" || 
+             path === "/api/auth/token" || 
+             path === "/api/auth/logout";
+    }
+    return false;
+  }) || [];
+  
+  console.log("[Routes] ✅ Auth0 routes registered:", {
+    login: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/login"),
+    callback: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/callback"),
+    token: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/token"),
+    logout: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/logout"),
+  });
 
   // Simple Auth0 callback - handles OAuth callback manually
   // Always register the route, even if Auth0 isn't configured (returns 503)
@@ -212,57 +247,72 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.redirect(`${frontendUrl}/login?error=no_email`);
       }
 
+      // Check if storage is available
+      if (!storage) {
+        console.error("[Auth0] Storage not available - database connection failed");
+        return res.redirect(`${frontendUrl}/login?error=database_unavailable`);
+      }
+
       // Find or create user
-      let user = await storage.getUserByAuth0Id(sub);
-      if (!user) {
-        user = await storage.getUserByEmail(email);
-      }
+      let user;
+      let userClient: any = null;
+      let userClientId = "";
+      
+      try {
+        user = await storage.getUserByAuth0Id(sub);
+        if (!user) {
+          user = await storage.getUserByEmail(email);
+        }
 
-      if (user) {
-        await storage.updateUser(user.id, {
-          auth0Id: sub,
-          email,
-          firstName: firstName || user.firstName,
-          lastName: lastName || user.lastName,
-          avatarUrl: avatarUrl || user.avatarUrl,
-        });
-      } else {
-        const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
-        let client = await storage.getClient(clientId);
-        if (!client) {
-          client = await storage.createClient({
-            name: "Default Client",
-            description: "Default client for Auth0 users",
+        if (user) {
+          await storage.updateUser(user.id, {
+            auth0Id: sub,
+            email,
+            firstName: firstName || user.firstName,
+            lastName: lastName || user.lastName,
+            avatarUrl: avatarUrl || user.avatarUrl,
           });
+        } else {
+          const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
+          let client = await storage.getClient(clientId);
+          if (!client) {
+            client = await storage.createClient({
+              name: "Default Client",
+              description: "Default client for Auth0 users",
+            });
+          }
+
+          const userData: InsertUser = {
+            email,
+            auth0Id: sub,
+            firstName,
+            lastName,
+            avatarUrl,
+            role: "viewer",
+          };
+          user = await storage.createUser(userData);
+          await storage.addUserToClient(client.id, user.id, "viewer");
         }
 
-        const userData: InsertUser = {
-          email,
-          auth0Id: sub,
-          firstName,
-          lastName,
-          avatarUrl,
-          role: "viewer",
-        };
-        user = await storage.createUser(userData);
-        await storage.addUserToClient(client.id, user.id, "viewer");
-      }
+        // Get user's client
+        const userClientUsers = await storage.getClientUsersForUser(user.id);
+        userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
+        userClientId = userClient?.clientId || "";
 
-      // Get user's client
-      const userClientUsers = await storage.getClientUsersForUser(user.id);
-      const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
-      const userClientId = userClient?.clientId || "";
+        // Check domain whitelist if enabled
+        const settings = await storage.getPlatformSettings(userClientId);
+        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
+          const userEmail = user.email || "";
+          const userDomain = userEmail.split("@")[1]?.toLowerCase();
+          const allowedDomains = settings.domainWhitelist.domains;
 
-      // Check domain whitelist if enabled
-      const settings = await storage.getPlatformSettings(userClientId);
-      if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
-        const userEmail = user.email || "";
-        const userDomain = userEmail.split("@")[1]?.toLowerCase();
-        const allowedDomains = settings.domainWhitelist.domains;
-
-        if (!userDomain || !allowedDomains.includes(userDomain)) {
-          return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
+          if (!userDomain || !allowedDomains.includes(userDomain)) {
+            return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
+          }
         }
+      } catch (dbError: any) {
+        console.error("[Auth0] Database error during user lookup/creation:", dbError);
+        return res.redirect(`${frontendUrl}/login?error=database_error`);
       }
 
       // Generate JWT token
