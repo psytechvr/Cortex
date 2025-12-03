@@ -57,8 +57,26 @@ function getDatabaseUrl(): string {
   return `postgresql://${user}:${password}@${host}:${port}/${database}`;
 }
 
-const databaseUrl = getDatabaseUrl();
+// Initialize database connection with error handling
+// This allows the server to start even if database connection fails
+let databaseUrl: string | null = null;
+let _pool: Pool | null = null;
+let _db: ReturnType<typeof drizzle> | null = null;
 
-export const pool = new Pool({ connectionString: databaseUrl });
-export const db = drizzle(pool, { schema });
+try {
+  databaseUrl = getDatabaseUrl();
+  console.log("[DB] Database URL constructed successfully");
+  _pool = new Pool({ connectionString: databaseUrl });
+  _db = drizzle(_pool, { schema });
+  console.log("[DB] Database connection pool initialized");
+} catch (error: any) {
+  console.error("[DB] ⚠️  Database connection initialization failed:", error.message);
+  console.error("[DB] Server will start, but database operations will fail until connection is configured.");
+  // Don't throw - allow server to start without database
+}
+
+// Export pool and db - will be null if initialization failed
+// This allows the server to start, but database operations will fail
+export const pool = _pool!;
+export const db = _db!;
 
