@@ -6,12 +6,59 @@ import * as schema from "../shared/schema";
 // Load environment variables from .env file
 dotenv.config();
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Please create a .env file with DATABASE_URL. See env.example for reference.",
-  );
+// Construct DATABASE_URL from POSTGRES_* environment variables (from Doppler)
+function getDatabaseUrl(): string {
+  // If DATABASE_URL is set directly, use it (backward compatibility)
+  if (process.env.DATABASE_URL) {
+    return process.env.DATABASE_URL;
+  }
+
+  // Get individual PostgreSQL components from environment (Doppler)
+  const user = process.env.POSTGRES_USER;
+  const password = process.env.POSTGRES_PASSWORD;
+  const host = process.env.POSTGRES_HOST;
+  const port = process.env.POSTGRES_PORT || '5432';
+  const database = process.env.POSTGRES_DB;
+
+  // Validate required fields
+  if (!user) {
+    throw new Error(
+      "POSTGRES_USER must be set in Doppler environment variables."
+    );
+  }
+
+  if (!password) {
+    throw new Error(
+      "POSTGRES_PASSWORD must be set in Doppler environment variables."
+    );
+  }
+
+  if (!database) {
+    throw new Error(
+      "POSTGRES_DB must be set in Doppler environment variables."
+    );
+  }
+
+  // Check if using Cloud SQL Unix socket (POSTGRES_CONNECTION provided)
+  const connectionName = process.env.POSTGRES_CONNECTION;
+  if (connectionName) {
+    // Use Unix socket format for Cloud Run (recommended when Public IP is disabled)
+    return `postgresql://${user}:${password}@/${database}?host=/cloudsql/${connectionName}`;
+  }
+
+  // Otherwise, use host:port format (for VPC/internal connections)
+  if (!host) {
+    throw new Error(
+      "POSTGRES_HOST must be set in Doppler environment variables, or set POSTGRES_CONNECTION for Cloud SQL Unix socket."
+    );
+  }
+
+  // Construct PostgreSQL connection string with host:port
+  return `postgresql://${user}:${password}@${host}:${port}/${database}`;
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const databaseUrl = getDatabaseUrl();
+
+export const pool = new Pool({ connectionString: databaseUrl });
 export const db = drizzle(pool, { schema });
 

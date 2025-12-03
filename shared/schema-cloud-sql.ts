@@ -26,10 +26,11 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(), // Email is used as username
-  password: text("password"), // Nullable for Google OAuth users
+  password: text("password"), // Nullable for OAuth users
   role: text("role").notNull().default("viewer"), // owner, admin, editor, viewer
-  googleId: text("google_id").unique(), // For Google OAuth integration
-  googleEmail: text("google_email"), // For Google OAuth integration
+  googleId: text("google_id").unique(), // For Google OAuth integration (deprecated)
+  googleEmail: text("google_email"), // For Google OAuth integration (deprecated)
+  auth0Id: text("auth0_id").unique(), // For Auth0 integration
   firstName: text("first_name"),
   lastName: text("last_name"),
   avatarUrl: text("avatar_url"), // For Google profile picture
@@ -41,6 +42,7 @@ export const users = pgTable("users", {
 }, (table) => ({
   emailIdx: index("users_email_idx").on(table.email),
   googleIdIdx: index("users_google_id_idx").on(table.googleId),
+  auth0IdIdx: index("users_auth0_id_idx").on(table.auth0Id),
   activeIdx: index("users_active_idx").on(table.active),
 }));
 

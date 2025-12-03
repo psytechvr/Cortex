@@ -4,7 +4,7 @@ import { createServer } from "http";
 import session from "express-session";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import passport from "./config/passport";
+// Auth0 is configured in routes.ts
 
 // Load environment variables from .env file
 dotenv.config();
@@ -28,9 +28,7 @@ app.use(
   })
 );
 
-// Initialize Passport
-app.use(passport.initialize());
-app.use(passport.session());
+// Auth0 middleware is initialized in routes.ts
 
 // Body parsing middleware
 const limit = process.env.MAX_BODY_MB ? `${process.env.MAX_BODY_MB}mb` : '50mb';

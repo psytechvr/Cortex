@@ -798,7 +798,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Domain Whitelisting</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Google OAuth.
+                Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Auth0.
               </p>
 
               <div className="space-y-4">

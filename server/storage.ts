@@ -1070,6 +1070,7 @@ export class Storage {
         role: users.role,
         googleId: users.googleId,
         googleEmail: users.googleEmail,
+        auth0Id: users.auth0Id,
         firstName: users.firstName,
         lastName: users.lastName,
         avatarUrl: users.avatarUrl,
@@ -1102,6 +1103,23 @@ export class Storage {
       .where(eq(users.googleId, googleId))
       .limit(1);
     return user || undefined;
+  }
+
+  async getUserByAuth0Id(auth0Id: string): Promise<User | undefined> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.auth0Id, auth0Id))
+      .limit(1);
+    return user || undefined;
+  }
+
+  async getClientUsersForUser(userId: string): Promise<(ClientUser & { clientId: string; role: string })[]> {
+    const result = await db
+      .select()
+      .from(clientUsers)
+      .where(eq(clientUsers.userId, userId));
+    return result;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {

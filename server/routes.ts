@@ -5,6 +5,7 @@ import type { InsertClient } from "@shared/schema";
 import { getStorageService } from "./services/storage";
 import { authenticateToken } from "./middleware/auth";
 import { authenticateApiKey, requirePermission } from "./middleware/apiKeyAuth";
+import type { InsertUser } from "@shared/schema";
 import { configureCORS, configureHelmet, publicRateLimit, adminRateLimit } from "./middleware/security";
 import { webhookService } from "./services/webhookService";
 import { encryptApiKey, isEncrypted } from "./utils/encryption";
@@ -31,107 +32,144 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.log('[BOOT] Registered routes:', routes.filter(r => r.includes('/api/admin')));
   };
 
-  // Google OAuth routes - MUST be defined BEFORE security middleware
+  // Auth0 routes - MUST be defined BEFORE security middleware
   // to avoid CORS/Helmet blocking the OAuth callback
-  const passport = await import("./config/passport");
-  const defaultPassport = passport.default;
-
-  app.get("/api/auth/google", defaultPassport.authenticate("google", { scope: ["profile", "email"] }));
-
-  app.get(
-    "/api/auth/google/callback",
-    (req: any, res, next) => {
-      // Log callback attempt for debugging
-      console.log("[OAuth] Callback received:", {
-        query: req.query,
-        params: req.params,
-        url: req.url,
-      });
-      next();
-    },
-    defaultPassport.authenticate("google", { 
-      failureRedirect: "/login?error=auth_failed",
-      session: false, // Don't use sessions, we'll generate JWT instead
-    }),
-    async (req: any, res) => {
-      try {
-        console.log("[OAuth] Callback successful, user:", req.user?.email);
-        const user = req.user;
-        if (!user) {
-          console.error("[OAuth] No user in request after authentication");
-          return res.redirect("/login?error=no_user");
-        }
-
-        // Check domain whitelist if enabled
-        const settings = await storage.getPlatformSettings(user.clientId || "");
-        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
-          const userEmail = user.email || "";
-          const userDomain = userEmail.split("@")[1]?.toLowerCase();
-          const allowedDomains = settings.domainWhitelist.domains;
-          
-          if (!userDomain || !allowedDomains.includes(userDomain)) {
-            console.log("[OAuth] Domain whitelist check failed:", {
-              userEmail,
-              userDomain,
-              allowedDomains: allowedDomains,
-            });
-            return res.redirect("/login?error=domain_not_allowed");
-          }
-          
-          console.log("[OAuth] Domain whitelist check passed:", userDomain);
-        }
+  const { auth: auth0Auth, auth0Config } = await import("./config/auth0");
   
-        // Get client role
-        const clientUsers = await storage.getUsersForClient(user.clientId || "");
-        const clientUser = clientUsers.find((u) => u.id === user.id);
-        const clientRole = clientUser?.clientRole || user.role;
+  // Apply Auth0 middleware
+  app.use(auth0Auth(auth0Config));
 
-        // Generate JWT token
-        const { generateToken } = await import("./middleware/auth");
-        const token = generateToken({
-          id: user.id,
-          email: user.email,
-          clientId: user.clientId || "",
-          role: clientRole,
-        });
-
-        console.log("[OAuth] Token generated, redirecting to frontend");
-
-        // Redirect to frontend with token
-        const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-        res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
-      } catch (error: any) {
-        console.error("[Routes] Error in Google OAuth callback:", error);
-        console.error("[Routes] Error stack:", error?.stack);
-        res.redirect("/login?error=server_error");
-      }
-    }
-  );
-
-  // Logout route
-  app.post("/api/auth/logout", (req: any, res) => {
+  // Auth0 callback handler - creates/updates user and generates JWT
+  app.get("/api/auth/callback", async (req: any, res) => {
     try {
-      // Destroy session if it exists (for OAuth flow)
-      if (req.session) {
-        req.logout((err: any) => {
-          if (err) {
-            console.error("[Routes] Logout error:", err);
-          }
-          req.session.destroy((err: any) => {
-            if (err) {
-              console.error("[Routes] Session destroy error:", err);
-            }
-            res.json({ success: true });
-          });
+      // Check for callback errors from Auth0
+      if (req.query.error) {
+        console.error("[Auth0] Callback error from Auth0:", req.query.error, req.query.error_description);
+        return res.redirect(`/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`);
+      }
+
+      // Auth0 middleware handles the OAuth flow and populates req.oidc.user
+      if (!req.oidc?.user) {
+        console.error("[Auth0] No user in request after authentication");
+        return res.redirect("/login?error=no_user");
+      }
+
+      const auth0User = req.oidc.user;
+      const email = auth0User.email || auth0User["https://your-namespace/email"];
+      const sub = auth0User.sub; // Auth0 user ID
+      const firstName = auth0User.given_name || auth0User.name?.split(" ")[0] || "";
+      const lastName = auth0User.family_name || auth0User.name?.split(" ").slice(1).join(" ") || "";
+      const avatarUrl = auth0User.picture || "";
+
+      if (!email) {
+        console.error("[Auth0] No email found in Auth0 profile");
+        return res.redirect("/login?error=no_email");
+      }
+
+      console.log("[Auth0] Callback successful, user:", email);
+
+      // Find existing user by Auth0 sub (user ID) or email
+      let user = await storage.getUserByAuth0Id(sub);
+      
+      if (!user) {
+        // Try to find by email
+        user = await storage.getUserByEmail(email);
+      }
+
+      if (user) {
+        // Update existing user with Auth0 info
+        await storage.updateUser(user.id, {
+          auth0Id: sub,
+          email,
+          firstName: firstName || user.firstName,
+          lastName: lastName || user.lastName,
+          avatarUrl: avatarUrl || user.avatarUrl,
         });
       } else {
-        // No session (JWT-based auth), just return success
-        res.json({ success: true });
+        // Create new user
+        const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
+        
+        // Check if client exists, create if not
+        let client = await storage.getClient(clientId);
+        if (!client) {
+          client = await storage.createClient({
+            name: "Default Client",
+            description: "Default client for Auth0 users",
+          });
+        }
+
+        const userData: InsertUser = {
+          email,
+          auth0Id: sub,
+          firstName,
+          lastName,
+          avatarUrl,
+          role: "viewer", // Default role, can be upgraded by admin
+        };
+        user = await storage.createUser(userData);
+
+        // Add user to client
+        await storage.addUserToClient(client.id, user.id, "viewer");
       }
+
+      // Get user's client (from clientUsers relationship)
+      const userClientUsers = await storage.getClientUsersForUser(user.id);
+      const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
+      const userClientId = userClient?.clientId || "";
+
+      // Check domain whitelist if enabled
+      const settings = await storage.getPlatformSettings(userClientId);
+      if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
+        const userEmail = user.email || "";
+        const userDomain = userEmail.split("@")[1]?.toLowerCase();
+        const allowedDomains = settings.domainWhitelist.domains;
+        
+        if (!userDomain || !allowedDomains.includes(userDomain)) {
+          console.log("[Auth0] Domain whitelist check failed:", {
+            userEmail,
+            userDomain,
+            allowedDomains: allowedDomains,
+          });
+          return res.redirect("/login?error=domain_not_allowed");
+        }
+        
+        console.log("[Auth0] Domain whitelist check passed:", userDomain);
+      }
+
+      // Get client role (from clientUsers relationship, or fallback to user.role)
+      const clientRole = userClient?.role || user.role;
+
+      // Generate JWT token
+      const { generateToken } = await import("./middleware/auth");
+      const token = generateToken({
+        id: user.id,
+        email: user.email,
+        clientId: userClientId,
+        role: clientRole,
+      });
+
+      console.log("[Auth0] Token generated, redirecting to frontend");
+
+      // Redirect to frontend with token
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+      res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
+    } catch (error: any) {
+      console.error("[Routes] Error in Auth0 callback:", error);
+      console.error("[Routes] Error stack:", error?.stack);
+      res.redirect("/login?error=server_error");
+    }
+  });
+
+  // Logout route - Auth0 middleware handles logout at /api/auth/logout
+  // This is a fallback for API calls (Auth0 handles web logout automatically)
+  app.post("/api/auth/logout", (req: any, res) => {
+    try {
+      // Auth0 middleware handles logout, but for API calls we just return success
+      // The actual logout is handled by the Auth0 middleware at GET /api/auth/logout
+      res.json({ success: true, message: "Logged out successfully" });
     } catch (error: any) {
       console.error("[Routes] Logout error:", error);
-      // Still return success to allow client-side cleanup
-      res.json({ success: true });
+      res.json({ success: true }); // Still return success to allow client-side cleanup
     }
   });
 
