@@ -2,7 +2,7 @@
 const auth0Domain = process.env.AUTH0_DOMAIN || "";
 const auth0ClientId = process.env.AUTH0_CLIENT_ID || "";
 const auth0ClientSecret = process.env.AUTH0_CLIENT_SECRET || "";
-const serverBaseUrl = process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:5000";
+const serverBaseUrl = process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "https://cortex.invsta.systems";
 
 // Construct Auth0 URLs
 const auth0AuthorizationURL = auth0Domain ? `https://${auth0Domain}/authorize` : "";
