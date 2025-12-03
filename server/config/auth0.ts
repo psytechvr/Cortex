@@ -23,16 +23,8 @@ const auth0Config = {
     callback: "/api/auth/callback",
     logout: "/api/auth/logout",
   },
-  async onCallback(error: any, context: any, session: any) {
-    if (error) {
-      console.error("[Auth0] Callback error in onCallback:", error);
-      // The error will be handled by the route handler which can redirect
-      // to a custom error page
-      throw error;
-    }
-    // Return the session if no error
-    return session;
-  },
+  // Note: onCallback is not supported in express-openid-connect
+  // Callback handling is done in the route handler at /api/auth/callback
 };
 
 // Validate Auth0 configuration
