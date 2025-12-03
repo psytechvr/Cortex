@@ -19,6 +19,10 @@ export default function Login() {
       setError("Server error. Please try again later.");
     } else if (errorParam === "domain_not_allowed") {
       setError("Your email domain is not authorized to access this platform. Please contact an administrator.");
+    } else if (errorParam === "invalid_state") {
+      setError("Session expired. Please try logging in again.");
+    } else if (errorParam === "database_error" || errorParam === "database_timeout") {
+      setError("Database connection issue. Please try again in a moment.");
     }
   }, []);
 
