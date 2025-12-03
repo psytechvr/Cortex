@@ -18,7 +18,6 @@ const auth0Config = {
   clientID: auth0ClientId,
   issuerBaseURL: issuerBaseURL,
   clientSecret: auth0ClientSecret,
-  enableParallelTransactions: false,
   routes: {
     login: "/api/auth/login",
     callback: "/api/auth/callback",
