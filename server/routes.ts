@@ -160,12 +160,26 @@ export async function registerRoutes(app: Express): Promise<void> {
         role: clientRole,
       });
 
-      console.log("[Auth0] Token generated, redirecting to frontend");
+      console.log("[Auth0] Token generated for user:", user.email);
+      console.log("[Auth0] Token length:", token.length);
+      console.log("[Auth0] Token preview:", token.substring(0, 50) + "...");
+      
+      // Store token in a temporary session/cookie for retrieval
+      // This avoids URL length issues with long JWT tokens
+      (req as any).session.authToken = token;
+      (req as any).session.save((err: any) => {
+        if (err) {
+          console.error("[Auth0] Error saving session:", err);
+        }
+      });
 
-      // Redirect to frontend with token
+      // Redirect to frontend with token in URL (fallback) and session
       // Use FRONTEND_URL if set, otherwise fall back to AUTH0_BASE_URL (for production where frontend is served from same server)
       const frontendUrl = process.env.FRONTEND_URL || process.env.AUTH0_BASE_URL || process.env.APP_BASE_URL || "http://localhost:3000";
-      res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
+      // URL encode the token to handle special characters
+      const encodedToken = encodeURIComponent(token);
+      console.log("[Auth0] Redirecting to frontend:", `${frontendUrl}/auth/callback?token=${encodedToken.substring(0, 50)}...`);
+      res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
     } catch (error: any) {
       console.error("[Routes] Error in Auth0 callback:", error);
       console.error("[Routes] Error stack:", error?.stack);

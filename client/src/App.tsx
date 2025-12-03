@@ -17,27 +17,52 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   useEffect(() => {
     // Check if token exists - if not, redirect to login (even in dev mode after logout)
     const token = localStorage.getItem("token");
+    console.log("[ProtectedRoute] Token check:", token ? "exists" : "missing", "isLoading:", isLoading);
+    
     if (!token && !isLoading) {
+      console.log("[ProtectedRoute] No token and not loading, redirecting to login");
       setLocation("/login");
       return;
     }
 
-    // In production, only redirect if token is invalid (can't be decoded)
+    // In production, only redirect if token is completely invalid (can't be decoded at all)
     // Don't redirect just because API call failed - useCurrentUser has JWT fallback
     if (process.env.NODE_ENV === "production" && !isLoading && token) {
       // Check if token can be decoded as a fallback
       try {
-        const payload = JSON.parse(atob(token.split(".")[1]));
+        // JWT format: header.payload.signature
+        const parts = token.split(".");
+        if (parts.length !== 3) {
+          console.error("[ProtectedRoute] Invalid token format (not 3 parts), redirecting to login");
+          setLocation("/login");
+          return;
+        }
+        
+        const payload = JSON.parse(atob(parts[1]));
+        console.log("[ProtectedRoute] Token decoded successfully, payload:", { id: payload.id, email: payload.email });
+        
+        // Check if token is expired (if exp field exists)
+        if (payload.exp && payload.exp * 1000 < Date.now()) {
+          console.error("[ProtectedRoute] Token expired, redirecting to login");
+          localStorage.removeItem("token");
+          setLocation("/login");
+          return;
+        }
+        
         // If token is expired or invalid format, redirect
         if (!payload || !payload.id || !payload.email) {
-          console.error("[ProtectedRoute] Invalid token payload, redirecting to login");
+          console.error("[ProtectedRoute] Invalid token payload (missing id or email), redirecting to login");
           setLocation("/login");
+          return;
         }
+        
         // If token is valid, allow access even if API call failed
         // The useCurrentUser hook will use the decoded payload as fallback
+        console.log("[ProtectedRoute] Token is valid, allowing access");
       } catch (e) {
         // Token can't be decoded - it's invalid
         console.error("[ProtectedRoute] Token decode failed, redirecting to login:", e);
+        localStorage.removeItem("token");
         setLocation("/login");
       }
     }

@@ -22,23 +22,46 @@ export function useCurrentUser() {
     queryKey: ["current-user"],
     queryFn: async () => {
       const token = localStorage.getItem("token");
+      console.log("[useCurrentUser] Fetching user, token exists:", !!token);
       
       // In development, try to fetch from API first (handles mock user)
       // If no token, still try the API (development mode may not require token)
-      const res = await fetch("/api/admin/users/me", {
-        headers: token ? {
-          Authorization: `Bearer ${token}`,
-        } : {},
-      });
-      
-      if (res.ok) {
-        return res.json();
+      try {
+        const res = await fetch("/api/admin/users/me", {
+          headers: token ? {
+            Authorization: `Bearer ${token}`,
+          } : {},
+        });
+        
+        if (res.ok) {
+          const user = await res.json();
+          console.log("[useCurrentUser] User fetched from API:", user.email);
+          return user;
+        }
+        
+        console.warn("[useCurrentUser] API call failed:", res.status, res.statusText);
+      } catch (error) {
+        console.warn("[useCurrentUser] API call error:", error);
       }
       
       // Fallback: try to decode JWT if available
       if (token) {
         try {
-          const payload = JSON.parse(atob(token.split(".")[1]));
+          const parts = token.split(".");
+          if (parts.length !== 3) {
+            throw new Error("Invalid token format");
+          }
+          
+          const payload = JSON.parse(atob(parts[1]));
+          console.log("[useCurrentUser] Using JWT fallback, decoded payload:", payload.email);
+          
+          // Check if token is expired
+          if (payload.exp && payload.exp * 1000 < Date.now()) {
+            console.error("[useCurrentUser] Token expired");
+            localStorage.removeItem("token");
+            throw new Error("Token expired");
+          }
+          
           return {
             id: payload.id,
             email: payload.email,
@@ -46,8 +69,9 @@ export function useCurrentUser() {
             role: payload.role || "owner", // Default to owner if not set
           } as CurrentUser;
         } catch (error) {
-          // If decoding fails, throw the original API error
-          throw new Error("Failed to fetch current user");
+          // If decoding fails, throw error
+          console.error("[useCurrentUser] JWT decode failed:", error);
+          throw new Error("Failed to decode token");
         }
       }
       

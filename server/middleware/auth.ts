@@ -35,18 +35,26 @@ export function authenticateToken(req: Request & { user?: AuthUser }, res: Respo
 
   // Production: require valid token
   const authHeader = req.headers["authorization"];
+  console.log("[AUTH] Authorization header:", authHeader ? `${authHeader.substring(0, 20)}...` : "missing");
+  
   const token = authHeader && authHeader.split(" ")[1];
+  console.log("[AUTH] Token extracted:", token ? `${token.substring(0, 20)}...` : "missing");
+  console.log("[AUTH] JWT_SECRET configured:", JWT_SECRET !== "change-me-in-production" ? "YES" : "NO (using default)");
 
   if (!token) {
+    console.error("[AUTH] No token provided in Authorization header");
     return res.status(401).json({ error: "Authentication required" });
   }
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
+    console.log("[AUTH] Token verified successfully, user:", decoded.email);
     req.user = decoded;
     next();
-  } catch (error) {
-    return res.status(403).json({ error: "Invalid or expired token" });
+  } catch (error: any) {
+    console.error("[AUTH] Token verification failed:", error.message);
+    console.error("[AUTH] Error details:", error.name);
+    return res.status(403).json({ error: "Invalid or expired token", details: error.message });
   }
 }
 
