@@ -39,7 +39,7 @@ function getDatabaseUrl(): string {
 
   // Check if using Cloud SQL Unix socket (POSTGRES_CONNECTION or POSTGRES_CONNECTION_NAME provided)
   // Support both names for compatibility
-  const connectionName = process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
+  const connectionName = process.env.DB_INSTANCE_CONNECTION_NAME || process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
   if (connectionName) {
     // Use Unix socket format for Cloud Run (recommended when Public IP is disabled)
     return `postgresql://${user}:${password}@/${database}?host=/cloudsql/${connectionName}`;
