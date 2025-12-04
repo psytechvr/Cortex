@@ -58,6 +58,15 @@ function getDatabaseUrl(): string {
 
 const databaseUrl = getDatabaseUrl();
 
+const connectionName = process.env.DB_INSTANCE_CONNECTION_NAME || process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
+if (connectionName) {
+  console.log("[Drizzle] Using Cloud SQL Unix socket");
+  console.log("[Drizzle] Connection name:", connectionName);
+  console.log("[Drizzle] Expected socket path: /cloudsql/" + connectionName);
+} else {
+  console.log("[Drizzle] Using TCP/IP connection");
+}
+
 export default defineConfig({
   out: "./migrations",
   schema: "./shared/schema.ts",

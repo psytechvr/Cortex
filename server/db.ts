@@ -67,7 +67,29 @@ let _db: ReturnType<typeof drizzle> | null = null;
 try {
   databaseUrl = getDatabaseUrl();
   console.log("[DB] Database URL constructed successfully");
-  _pool = new Pool({ connectionString: databaseUrl });
+  
+  const connectionName = process.env.DB_INSTANCE_CONNECTION_NAME || process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
+  if (connectionName) {
+    console.log("[DB] Expected socket path: /cloudsql/" + connectionName);
+    
+    // For Unix socket connections, configure Pool explicitly
+    // This ensures the pg library uses the Unix socket instead of trying TCP/IP
+    const user = process.env.POSTGRES_USER!;
+    const password = process.env.POSTGRES_PASSWORD!;
+    const database = process.env.POSTGRES_DB!;
+    const socketPath = `/cloudsql/${connectionName}`;
+    
+    _pool = new Pool({
+      user,
+      password,
+      database,
+      host: socketPath,
+    });
+    console.log("[DB] Pool configured for Unix socket connection at:", socketPath);
+  } else {
+    _pool = new Pool({ connectionString: databaseUrl });
+  }
+  
   _db = drizzle(_pool, { schema });
   console.log("[DB] Database connection pool initialized");
 } catch (error: any) {
