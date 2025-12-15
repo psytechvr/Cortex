@@ -77,14 +77,57 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.warn("[Routes] Google OAuth routes will not be available");
   }
 
+  // Debug endpoint to check OAuth configuration
+  app.get("/api/auth/debug", (req: any, res) => {
+    const strategy = passport._strategies.google as any;
+    const oauth2 = strategy?._oauth2;
+    const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
+    
+    res.json({
+      isConfigured: isGoogleConfigured,
+      callbackURL: callbackURL,
+      actualRedirectUri: actualRedirectUri,
+      env: {
+        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+        FRONTEND_URL: process.env.FRONTEND_URL || "NOT_SET",
+        GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ? "SET" : "NOT_SET",
+        GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ? "SET" : "NOT_SET",
+      },
+      strategyExists: !!strategy,
+    });
+  });
+
   // Google OAuth login - redirects to Google authorization
   // Always register the route, even if Google OAuth isn't configured (returns 503)
-  app.get("/api/auth/login", (req: any, res) => {
-    console.log("[Google OAuth] /api/auth/login route hit, callbackURL:", callbackURL);
+  app.get("/api/auth/login", async (req: any, res) => {
+    // Re-read callback URL fresh from environment
+    const passportConfig = await import("./config/passport");
+    const currentCallbackURL = passportConfig.getCallbackURL();
+    
+    const strategy = passport._strategies.google as any;
+    const oauth2 = strategy?._oauth2;
+    const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
+    
+    console.log("[Google OAuth] /api/auth/login route hit");
+    console.log("[Google OAuth] Current callbackURL from env:", currentCallbackURL);
+    console.log("[Google OAuth] Actual redirect URI in strategy:", actualRedirectUri);
+    console.log("[Google OAuth] Environment variables:", {
+      GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+      APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+    });
     
     if (!isGoogleConfigured) {
       console.warn("[Google OAuth] Google OAuth not configured, returning 503");
       return res.status(503).json({ error: "Google OAuth is not configured" });
+    }
+
+    // If there's a mismatch, reconfigure the strategy
+    if (actualRedirectUri !== currentCallbackURL && currentCallbackURL !== "http://localhost:5000/api/auth/google/callback") {
+      console.warn("[Google OAuth] MISMATCH DETECTED! Reconfiguring strategy...");
+      console.warn("[Google OAuth] Expected:", currentCallbackURL);
+      console.warn("[Google OAuth] Actual in strategy:", actualRedirectUri);
+      passportConfig.configureGoogleStrategy();
     }
 
     // Passport handles the redirect to Google
