@@ -115,7 +115,16 @@ export async function registerRoutes(app: Express): Promise<void> {
     const oauth2 = strategy?._oauth2;
     const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
     
+    // Log request details to debug header-based URL construction
     console.log("[Google OAuth] /api/auth/login route hit");
+    console.log("[Google OAuth] Request details:", {
+      protocol: req.protocol,
+      host: req.get('host'),
+      'x-forwarded-proto': req.get('x-forwarded-proto'),
+      'x-forwarded-host': req.get('x-forwarded-host'),
+      'x-forwarded-for': req.get('x-forwarded-for'),
+      secure: req.secure,
+    });
     console.log("[Google OAuth] Current callbackURL from env:", currentCallbackURL);
     console.log("[Google OAuth] Actual redirect URI in strategy:", actualRedirectUri);
     console.log("[Google OAuth] Environment variables:", {
@@ -127,16 +136,105 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.warn("[Google OAuth] Google OAuth not configured, returning 503");
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
+    
+    // CRITICAL: In production, req.protocol must be 'https' (Cloud Run sets X-Forwarded-Proto: https)
+    // If it's not, trust proxy might not be working correctly
+    const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.K_SERVICE);
+    if (isProduction && req.protocol !== 'https') {
+      console.error("[Google OAuth] ❌❌❌ CRITICAL: req.protocol is not 'https' in production:", req.protocol);
+      console.error("[Google OAuth] This means trust proxy is not working or X-Forwarded-Proto header is missing");
+      console.error("[Google OAuth] X-Forwarded-Proto header:", req.get('x-forwarded-proto'));
+      // Don't fail - just log, but our override should prevent this from affecting the redirect URI
+    }
 
-    // If there's a mismatch, reconfigure the strategy
-    if (actualRedirectUri !== currentCallbackURL) {
-      console.warn("[Google OAuth] MISMATCH DETECTED! Reconfiguring strategy...");
-      console.warn("[Google OAuth] Expected:", currentCallbackURL);
-      console.warn("[Google OAuth] Actual in strategy:", actualRedirectUri);
-      passportConfig.configureGoogleStrategy();
+    // CRITICAL: If there's a mismatch OR if localhost is detected, reconfigure the strategy
+    if (actualRedirectUri !== currentCallbackURL || actualRedirectUri.includes("localhost") || actualRedirectUri.includes("127.0.0.1")) {
+      console.error("[Google OAuth] ❌❌❌ CRITICAL MISMATCH OR LOCALHOST DETECTED!");
+      console.error("[Google OAuth] Expected callbackURL:", currentCallbackURL);
+      console.error("[Google OAuth] Actual redirect URI in strategy:", actualRedirectUri);
+      console.error("[Google OAuth] Environment check:", {
+        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+        FRONTEND_URL: process.env.FRONTEND_URL || "NOT_SET",
+        NODE_ENV: process.env.NODE_ENV || "NOT_SET",
+        K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+      });
+      
+      // Force reconfigure
+      try {
+        passportConfig.configureGoogleStrategy();
+        
+        // Verify it was fixed
+        const strategyAfter = passportAny._strategies?.google;
+        const oauth2After = strategyAfter?._oauth2;
+        const actualAfter = oauth2After?._redirectUri || "NOT_CONFIGURED";
+        console.log("[Google OAuth] After reconfiguration, redirect URI:", actualAfter);
+        
+        if (actualAfter.includes("localhost") || actualAfter.includes("127.0.0.1")) {
+          const errorMsg = `FATAL: After reconfiguration, redirect URI still contains localhost: ${actualAfter}. Environment variables are not set correctly in Cloud Run.`;
+          console.error("[Google OAuth] ❌❌❌", errorMsg);
+          return res.status(500).json({ 
+            error: "OAuth misconfiguration", 
+            details: errorMsg,
+            env: {
+              GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+              APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+            }
+          });
+        }
+      } catch (reconfigError: any) {
+        console.error("[Google OAuth] ❌❌❌ Failed to reconfigure strategy:", reconfigError);
+        return res.status(500).json({ 
+          error: "OAuth configuration error", 
+          details: reconfigError.message 
+        });
+      }
+    }
+
+    // CRITICAL: Override the OAuth2 instance to ALWAYS use our explicit callbackURL
+    // The passport-google-oauth20 library might construct redirect_uri from request headers
+    // (req.protocol + req.get('host')) when getAuthorizeUrl() is called, so we override it
+    const strategy = passportAny._strategies?.google;
+    if (!strategy || !strategy._oauth2) {
+      console.error("[Google OAuth] ❌❌❌ Strategy or OAuth2 instance not found - cannot force redirect URI");
+      return res.status(500).json({ error: "OAuth strategy not configured" });
+    }
+    
+    // Store the original getAuthorizeUrl method
+    const originalGetAuthorizeUrl = strategy._oauth2.getAuthorizeUrl.bind(strategy._oauth2);
+    
+    // Override getAuthorizeUrl to ALWAYS use our explicit callbackURL
+    strategy._oauth2.getAuthorizeUrl = function(params: any) {
+      // Force our callbackURL - ignore any redirect_uri in params
+      const forcedParams = {
+        ...params,
+        redirect_uri: currentCallbackURL
+      };
+      console.log("[Google OAuth] getAuthorizeUrl called - forcing redirect_uri to:", currentCallbackURL);
+      return originalGetAuthorizeUrl(forcedParams);
+    };
+    
+    // Also set _redirectUri directly on the OAuth2 instance
+    strategy._oauth2._redirectUri = currentCallbackURL;
+    console.log("[Google OAuth] ✅ Overrode getAuthorizeUrl and set _redirectUri to:", currentCallbackURL);
+    
+    // Verify it was set correctly
+    if (strategy._oauth2._redirectUri !== currentCallbackURL) {
+      const errorMsg = `FATAL: Failed to set redirect URI. Expected: ${currentCallbackURL}, Got: ${strategy._oauth2._redirectUri}`;
+      console.error("[Google OAuth] ❌❌❌", errorMsg);
+      return res.status(500).json({ error: "OAuth configuration error", details: errorMsg });
+    }
+    
+    // Final check for localhost
+    if (currentCallbackURL.includes("localhost") || currentCallbackURL.includes("127.0.0.1")) {
+      const errorMsg = `FATAL: Callback URL contains localhost: ${currentCallbackURL}`;
+      console.error("[Google OAuth] ❌❌❌", errorMsg);
+      return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
     }
 
     // Passport handles the redirect to Google
+    // Note: passport.authenticate() doesn't accept callbackURL as an option,
+    // but we've already forced it on the OAuth2 instance above
     passport.authenticate('google', {
       scope: ['profile', 'email']
     })(req, res);
@@ -170,10 +268,15 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
 
-    const frontendUrl =
-      process.env.FRONTEND_URL ||
-      process.env.APP_BASE_URL ||
-      "http://localhost:3000";
+    // CRITICAL: Never use localhost fallback - fail if not configured
+    const frontendUrl = process.env.FRONTEND_URL || process.env.APP_BASE_URL;
+    if (!frontendUrl) {
+      console.error("[Google OAuth] ❌❌❌ FATAL: FRONTEND_URL or APP_BASE_URL not set for redirect after OAuth callback");
+      return res.status(500).json({ 
+        error: "Server misconfiguration: Frontend URL not set",
+        details: "FRONTEND_URL or APP_BASE_URL must be set in Cloud Run environment variables"
+      });
+    }
 
     try {
       // Check for errors from Google
@@ -3312,7 +3415,12 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       // TODO: Send email invite (implement email service)
       console.log(`[User Invite] Invite created for ${email}. Token: ${token}`);
-      console.log(`[User Invite] Invite URL: ${process.env.FRONTEND_URL || "http://localhost:5173"}/accept-invite/${token}`);
+      const inviteBaseUrl = process.env.FRONTEND_URL || process.env.APP_BASE_URL;
+      if (!inviteBaseUrl) {
+        console.error("[User Invite] ❌ FRONTEND_URL or APP_BASE_URL not set - cannot generate invite URL");
+        throw new Error("FRONTEND_URL or APP_BASE_URL must be set to generate invite URLs");
+      }
+      console.log(`[User Invite] Invite URL: ${inviteBaseUrl}/accept-invite/${token}`);
 
       res.json(invite);
     } catch (error: any) {

@@ -43,6 +43,15 @@ dotenv.config();
 console.log("[STARTUP] Server starting... [passport-log-marker:v4]");
 console.log("[STARTUP] NODE_ENV:", process.env.NODE_ENV);
 console.log("[STARTUP] PORT:", process.env.PORT || "5000");
+console.log("[STARTUP] OAuth Environment Variables Check:", {
+  GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "❌ NOT_SET",
+  APP_BASE_URL: process.env.APP_BASE_URL || "❌ NOT_SET",
+  FRONTEND_URL: process.env.FRONTEND_URL || "❌ NOT_SET",
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ? "✅ SET" : "❌ NOT_SET",
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ? "✅ SET" : "❌ NOT_SET",
+  K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+  GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT || "NOT_SET",
+});
 
 const app = express();
 

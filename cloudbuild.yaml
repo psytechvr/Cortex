@@ -12,48 +12,93 @@ steps:
   - name: 'gcr.io/cloud-builders/docker'
     env:
       - 'DOCKER_BUILDKIT=1'
+      - 'COMMIT_SHA=$COMMIT_SHA'
+      - 'BUILD_ID=$BUILD_ID'
+      - 'PROJECT_ID=$PROJECT_ID'
     entrypoint: 'bash'
     args:
       - '-c'
       - |
-        TAG="$COMMIT_SHA"
-        if [ -z "$TAG" ]; then
-          TAG="$BUILD_ID"
+        # Debug: Log environment variables to verify Cloud Build substitution worked
+        # Use $$ to escape $ so Cloud Build doesn't interpret as substitution variable
+        echo "Build step - Environment variables:"
+        if [ -z "$$COMMIT_SHA" ]; then
+          echo "  COMMIT_SHA=EMPTY"
+        else
+          echo "  COMMIT_SHA=$$COMMIT_SHA"
         fi
-        if [ -z "$TAG" ]; then
-          TAG="manual-$(date +%s)"
+        if [ -z "$$BUILD_ID" ]; then
+          echo "  BUILD_ID=EMPTY"
+        else
+          echo "  BUILD_ID=$$BUILD_ID"
         fi
-        if [ -z "$PROJECT_ID" ]; then
+        if [ -z "$$PROJECT_ID" ]; then
+          echo "  PROJECT_ID=EMPTY"
+        else
+          echo "  PROJECT_ID=$$PROJECT_ID"
+        fi
+        
+        TAG="$$COMMIT_SHA"
+        if [ -z "$$TAG" ]; then
+          TAG="$$BUILD_ID"
+        fi
+        if [ -z "$$TAG" ]; then
+          TAG="manual-$$(date +%s)"
+        fi
+        if [ -z "$$PROJECT_ID" ]; then
           echo "PROJECT_ID is empty; aborting build" >&2
           exit 1
         fi
-        echo "Using image tag: $TAG for project $PROJECT_ID"
+        echo "Using image tag: $$TAG for project $$PROJECT_ID"
         docker buildx build \
           --platform=linux/amd64 \
-          --tag "gcr.io/$PROJECT_ID/cortex:$TAG" \
+          --tag "gcr.io/$$PROJECT_ID/cortex:$$TAG" \
           --push \
           .
   
   # Deploy to Cloud Run
   - name: 'gcr.io/cloud-builders/gcloud'
+    env:
+      - 'COMMIT_SHA=$COMMIT_SHA'
+      - 'BUILD_ID=$BUILD_ID'
+      - 'PROJECT_ID=$PROJECT_ID'
     entrypoint: 'bash'
     args:
       - '-c'
       - |
-        TAG="$COMMIT_SHA"
-        if [ -z "$TAG" ]; then
-          TAG="$BUILD_ID"
+        # Debug: Log environment variables to verify Cloud Build substitution worked
+        # Use $$ to escape $ so Cloud Build doesn't interpret as substitution variable
+        echo "Deploy step - Environment variables:"
+        if [ -z "$$COMMIT_SHA" ]; then
+          echo "  COMMIT_SHA=EMPTY"
+        else
+          echo "  COMMIT_SHA=$$COMMIT_SHA"
         fi
-        if [ -z "$TAG" ]; then
-          TAG="manual-$(date +%s)"
+        if [ -z "$$BUILD_ID" ]; then
+          echo "  BUILD_ID=EMPTY"
+        else
+          echo "  BUILD_ID=$$BUILD_ID"
         fi
-        if [ -z "$PROJECT_ID" ]; then
+        if [ -z "$$PROJECT_ID" ]; then
+          echo "  PROJECT_ID=EMPTY"
+        else
+          echo "  PROJECT_ID=$$PROJECT_ID"
+        fi
+        
+        TAG="$$COMMIT_SHA"
+        if [ -z "$$TAG" ]; then
+          TAG="$$BUILD_ID"
+        fi
+        if [ -z "$$TAG" ]; then
+          TAG="manual-$$(date +%s)"
+        fi
+        if [ -z "$$PROJECT_ID" ]; then
           echo "PROJECT_ID is empty; aborting deploy" >&2
           exit 1
         fi
-        echo "Deploying image tag: $TAG for project $PROJECT_ID"
+        echo "Deploying image tag: $$TAG for project $$PROJECT_ID"
         gcloud run deploy cortex \
-          --image "gcr.io/$PROJECT_ID/cortex:$TAG" \
+          --image "gcr.io/$$PROJECT_ID/cortex:$$TAG" \
           --region us-west1 \
           --platform managed \
           --allow-unauthenticated \
