@@ -5,7 +5,6 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
-COPY client/package*.json ./client/
 
 # Install all dependencies (including dev dependencies for build)
 RUN npm ci --legacy-peer-deps
@@ -23,7 +22,6 @@ WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
-COPY client/package*.json ./client/
 
 # Install production dependencies only
 # Use --omit=dev (newer npm syntax) instead of --only=production
