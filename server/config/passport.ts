@@ -52,6 +52,12 @@ export function updateCallbackURL(): void {
     });
     fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:21',message:'updateCallbackURL: callbackURL updated',data:{newCallbackURL:callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
     // #endregion
+    
+    // If strategy is already configured, reconfigure it with the new callback URL
+    if (passport._strategies.google && googleClientId && googleClientSecret) {
+      console.log("[Passport] Reconfiguring strategy with new callback URL");
+      configureGoogleStrategy();
+    }
   }
 }
 
@@ -105,10 +111,18 @@ export function configureGoogleStrategy(): void {
     return;
   }
 
-  // Only configure if not already configured
-  if (passport._strategies.google) {
-    console.log("[Passport] Google Strategy already configured, skipping");
-    return;
+  // Check if strategy exists and if callbackURL has changed
+  const existingStrategy = passport._strategies.google;
+  if (existingStrategy) {
+    const currentStrategyCallbackURL = existingStrategy._oauth2?._redirectUri || '';
+    if (currentStrategyCallbackURL === callbackURL) {
+      console.log("[Passport] Google Strategy already configured with correct callbackURL, skipping");
+      return;
+    } else {
+      console.log("[Passport] Callback URL changed, reconfiguring strategy:", currentStrategyCallbackURL, "->", callbackURL);
+      // Remove old strategy
+      passport._strategies.google = undefined;
+    }
   }
 
   console.log("[Passport] Configuring Google OAuth strategy...");
