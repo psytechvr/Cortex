@@ -82,11 +82,19 @@ After creating the database, you'll need to apply the schema with performance in
 4. Secret value: Generate a 32+ character random string (you can use: `openssl rand -base64 32` in terminal)
 5. Click "Create Secret"
 
-**Create Additional Secrets (if needed):**
-- `jwt-secret` - For JWT token signing
-- `session-secret` - For session management
-- `google-client-id` - If using Google OAuth
-- `google-client-secret` - If using Google OAuth
+**Create Additional Secrets (Required for production):**
+- `JWT_SECRET` - For JWT token signing (required)
+- `SESSION_SECRET` - For session management (required)
+- `ENCRYPTION_KEY` - For API key encryption (required, already created above as `encryption-key` - rename to `ENCRYPTION_KEY` or update code)
+- `POSTGRES_USER` - Database username (if not using DATABASE_URL)
+- `POSTGRES_PASSWORD` - Database password (if not using DATABASE_URL)
+- `POSTGRES_HOST` - Database host (if not using Cloud SQL Unix socket)
+- `POSTGRES_DB` - Database name (if not using DATABASE_URL)
+- `GOOGLE_CLIENT_ID` - If using Google OAuth
+- `GOOGLE_CLIENT_SECRET` - If using Google OAuth
+
+**Note:** The application automatically uses Google Secret Manager in production (when running on GCP). 
+Secrets are loaded from Secret Manager with fallback to environment variables for local development.
 
 ### Step 5: Set Up Cloud Storage (Optional - for media files)
 

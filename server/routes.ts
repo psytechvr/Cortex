@@ -17,6 +17,7 @@ import { getAvailableLLMModels } from "./services/llmModelService";
 import { generateAIAssessment } from "./services/aiAssessmentService";
 import { transcribeBlockResponse } from "./services/transcriptionService";
 import { analyzeBlockResponseVideo } from "./services/videoAnalysisService";
+import passport from "passport";
 
 export async function registerRoutes(app: Express): Promise<void> {
   console.log('[BOOT] Routes file loaded');
@@ -36,86 +37,45 @@ export async function registerRoutes(app: Express): Promise<void> {
     console.log('[BOOT] Registered routes:', routes.filter(r => r.includes('/api/admin')));
   };
 
-  // Auth0 routes - MUST be defined BEFORE security middleware
+  // Google OAuth routes - MUST be defined BEFORE security middleware
   // to avoid CORS/Helmet blocking the OAuth callback
-  let isAuth0Configured: boolean = false;
-  let auth0AuthorizationURL: string = "";
-  let auth0TokenURL: string = "";
-  let auth0UserInfoURL: string = "";
+  let isGoogleConfigured: boolean = false;
   let callbackURL: string = "";
-  let auth0ClientId: string = "";
-  let auth0ClientSecret: string = "";
-  let serverBaseUrl: string = "";
 
   try {
-    const auth0Config = await import("./config/auth0");
-    isAuth0Configured = Boolean(auth0Config.isAuth0Configured);
-    auth0AuthorizationURL = String(auth0Config.auth0AuthorizationURL || "");
-    auth0TokenURL = String(auth0Config.auth0TokenURL || "");
-    auth0UserInfoURL = String(auth0Config.auth0UserInfoURL || "");
-    callbackURL = String(auth0Config.callbackURL || "");
-    auth0ClientId = String(auth0Config.auth0ClientId || "");
-    auth0ClientSecret = String(auth0Config.auth0ClientSecret || "");
-    serverBaseUrl = String(auth0Config.serverBaseUrl || "");
+    // Initialize Passport
+    app.use(passport.initialize());
+    app.use(passport.session());
     
-    if (!isAuth0Configured) {
-      console.warn("[Routes] Auth0 not configured - authentication routes will not work");
+    // Import and configure Passport Google strategy
+    const passportConfig = await import("./config/passport");
+    isGoogleConfigured = Boolean(passportConfig.isGoogleConfigured);
+    callbackURL = String(passportConfig.callbackURL || "");
+    
+    if (!isGoogleConfigured) {
+      console.warn("[Routes] Google OAuth not configured - authentication routes will not work");
     } else {
-      console.log("[Routes] Auth0 routes will be registered");
+      console.log("[Routes] Google OAuth routes will be registered");
     }
   } catch (error: any) {
-    console.error("[Routes] Error loading Auth0 config:", error);
-    console.warn("[Routes] Auth0 routes will not be available");
+    console.error("[Routes] Error loading Passport config:", error);
+    console.warn("[Routes] Google OAuth routes will not be available");
   }
 
-  // Simple Auth0 login - redirects to Auth0 authorization
-  // Always register the route, even if Auth0 isn't configured (returns 503)
+  // Google OAuth login - redirects to Google authorization
+  // Always register the route, even if Google OAuth isn't configured (returns 503)
   app.get("/api/auth/login", (req: any, res) => {
-    console.log("[Auth0] /api/auth/login route hit");
+    console.log("[Google OAuth] /api/auth/login route hit");
     
-    if (!isAuth0Configured) {
-      console.warn("[Auth0] Auth0 not configured, returning 503");
-      return res.status(503).json({ error: "Auth0 is not configured" });
+    if (!isGoogleConfigured) {
+      console.warn("[Google OAuth] Google OAuth not configured, returning 503");
+      return res.status(503).json({ error: "Google OAuth is not configured" });
     }
 
-    if (!auth0AuthorizationURL || !auth0ClientId) {
-      console.error("[Auth0] Missing Auth0 configuration:", {
-        hasAuth0AuthorizationURL: !!auth0AuthorizationURL,
-        hasAuth0ClientId: !!auth0ClientId,
-      });
-      return res.status(503).json({ error: "Auth0 is not properly configured" });
-    }
-
-    // Generate state for CSRF protection
-    const state = randomBytes(32).toString('hex');
-    req.session.auth0State = state;
-    
-    console.log("[Auth0] Generated state:", state.substring(0, 16) + "...");
-    console.log("[Auth0] Session ID:", req.session.id);
-    console.log("[Auth0] Saving session before redirect...");
-    
-    // Save session before redirecting - this is critical for state validation
-    req.session.save((err: any) => {
-      if (err) {
-        console.error("[Auth0] Error saving session:", err);
-        return res.status(500).json({ error: "Failed to initialize login" });
-      }
-      
-      console.log("[Auth0] Session saved successfully");
-      
-      // Build authorization URL
-      const params = new URLSearchParams({
-        response_type: 'code',
-        client_id: auth0ClientId,
-        redirect_uri: callbackURL,
-        scope: 'openid profile email',
-        state: state,
-      });
-
-      const authUrl = `${auth0AuthorizationURL}?${params.toString()}`;
-      console.log("[Auth0] Redirecting to Auth0:", authUrl);
-      res.redirect(authUrl);
-    });
+    // Passport handles the redirect to Google
+    passport.authenticate('google', {
+      scope: ['profile', 'email']
+    })(req, res);
   });
   
   // Verify routes are registered
@@ -123,221 +83,107 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (layer.route) {
       const path = layer.route.path;
       return path === "/api/auth/login" || 
-             path === "/api/auth/callback" || 
+             path === "/api/auth/google/callback" || 
              path === "/api/auth/token" || 
              path === "/api/auth/logout";
     }
     return false;
   }) || [];
   
-  console.log("[Routes] ✅ Auth0 routes registered:", {
+  console.log("[Routes] ✅ Google OAuth routes registered:", {
     login: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/login"),
-    callback: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/callback"),
+    callback: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/google/callback"),
     token: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/token"),
     logout: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/logout"),
   });
 
-  // Simple Auth0 callback - handles OAuth callback manually
-  // Always register the route, even if Auth0 isn't configured (returns 503)
-  app.get("/api/auth/callback", async (req: any, res) => {
-    console.log("[Auth0] /api/auth/callback route hit");
-    if (!isAuth0Configured) {
-      return res.status(503).json({ error: "Auth0 is not configured" });
-    }
-
-    if (!auth0TokenURL || !auth0UserInfoURL || !auth0ClientId || !auth0ClientSecret) {
-      console.error("[Auth0] Missing Auth0 configuration");
-      return res.status(503).json({ error: "Auth0 is not properly configured" });
+  // Google OAuth callback - handles OAuth callback
+  // Always register the route, even if Google OAuth isn't configured (returns 503)
+  app.get("/api/auth/google/callback", async (req: any, res, next) => {
+    console.log("[Google OAuth] /api/auth/google/callback route hit");
+    
+    if (!isGoogleConfigured) {
+      return res.status(503).json({ error: "Google OAuth is not configured" });
     }
 
     const frontendUrl =
       process.env.FRONTEND_URL ||
-      process.env.AUTH0_BASE_URL ||
       process.env.APP_BASE_URL ||
       "http://localhost:3000";
 
     try {
-      // Check for errors from Auth0
+      // Check for errors from Google
       if (req.query.error) {
-        console.error("[Auth0] OAuth error:", req.query.error, req.query.error_description);
+        console.error("[Google OAuth] OAuth error:", req.query.error, req.query.error_description);
         return res.redirect(
           `${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent(req.query.error_description || req.query.error)}`
         );
       }
 
-      // Validate state parameter (CSRF protection)
-      const state = req.query.state;
-      const storedState = req.session?.auth0State;
-      
-      console.log("[Auth0] Callback received - validating state");
-      console.log("[Auth0] Session ID:", req.session?.id);
-      console.log("[Auth0] State from callback:", state ? state.substring(0, 16) + "..." : "missing");
-      console.log("[Auth0] State from session:", storedState ? storedState.substring(0, 16) + "..." : "missing");
-      console.log("[Auth0] Session exists:", !!req.session);
-      console.log("[Auth0] Session keys:", req.session ? Object.keys(req.session).join(", ") : "none");
-      
-      if (!state || !storedState || state !== storedState) {
-        console.error("[Auth0] Invalid or missing state parameter");
-        console.error("[Auth0] State mismatch - callback:", state, "session:", storedState);
-        return res.redirect(`${frontendUrl}/login?error=invalid_state`);
-      }
-      
-      console.log("[Auth0] State validation passed");
-
-      // Clear state from session
-      delete req.session.auth0State;
-
-      // Get authorization code
-      const code = req.query.code;
-      if (!code) {
-        console.error("[Auth0] No authorization code in callback");
-        return res.redirect(`${frontendUrl}/login?error=no_code`);
-      }
-
-      // Exchange code for access token
-      console.log("[Auth0] Exchanging code for token");
-      const tokenResponse = await fetch(auth0TokenURL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          grant_type: 'authorization_code',
-          client_id: auth0ClientId,
-          client_secret: auth0ClientSecret,
-          code: code,
-          redirect_uri: callbackURL,
-        }),
-      });
-
-      if (!tokenResponse.ok) {
-        const error = await tokenResponse.text();
-        console.error("[Auth0] Token exchange failed:", error);
-        return res.redirect(`${frontendUrl}/login?error=token_exchange_failed`);
-      }
-
-      const tokenData = await tokenResponse.json();
-      const accessToken = tokenData.access_token;
-
-      // Get user info from Auth0
-      console.log("[Auth0] Fetching user info");
-      const userInfoResponse = await fetch(auth0UserInfoURL, {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-        },
-      });
-
-      if (!userInfoResponse.ok) {
-        const error = await userInfoResponse.text();
-        console.error("[Auth0] User info fetch failed:", error);
-        return res.redirect(`${frontendUrl}/login?error=userinfo_failed`);
-      }
-
-      const auth0User = await userInfoResponse.json();
-      console.log("[Auth0] User info received:", { email: auth0User.email, sub: auth0User.sub });
-
-      const email = auth0User.email;
-      const sub = auth0User.sub; // Auth0 user ID
-      const firstName = auth0User.given_name || auth0User.name?.split(" ")[0] || "";
-      const lastName = auth0User.family_name || auth0User.name?.split(" ").slice(1).join(" ") || "";
-      const avatarUrl = auth0User.picture || "";
-
-      if (!email) {
-        console.error("[Auth0] No email found in Auth0 profile");
-        return res.redirect(`${frontendUrl}/login?error=no_email`);
-      }
-
-      // Find or create user
-      let user;
-      let userClient: any = null;
-      let userClientId = "";
-      
-      try {
-        user = await storage.getUserByAuth0Id(sub);
-        if (!user) {
-          user = await storage.getUserByEmail(email);
-        }
-
-        if (user) {
-          await storage.updateUser(user.id, {
-            auth0Id: sub,
-            email,
-            firstName: firstName || user.firstName,
-            lastName: lastName || user.lastName,
-            avatarUrl: avatarUrl || user.avatarUrl,
-          });
-        } else {
-          const clientId = process.env.DEV_CLIENT_ID || "dev-client-id";
-          let client = await storage.getClient(clientId);
-          if (!client) {
-            client = await storage.createClient({
-              name: "Default Client",
-              description: "Default client for Auth0 users",
-            });
-          }
-
-          const userData: InsertUser = {
-            email,
-            auth0Id: sub,
-            firstName,
-            lastName,
-            avatarUrl,
-            role: "viewer",
-          };
-          user = await storage.createUser(userData);
-          await storage.addUserToClient(client.id, user.id, "viewer");
-        }
-
-        // Get user's client
-        const userClientUsers = await storage.getClientUsersForUser(user.id);
-        userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
-        userClientId = userClient?.clientId || "";
-
-        // Check domain whitelist if enabled
-        const settings = await storage.getPlatformSettings(userClientId);
-        if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
-          const userEmail = user.email || "";
-          const userDomain = userEmail.split("@")[1]?.toLowerCase();
-          const allowedDomains = settings.domainWhitelist.domains;
-
-          if (!userDomain || !allowedDomains.includes(userDomain)) {
-            return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
-          }
-        }
-      } catch (dbError: any) {
-        console.error("[Auth0] Database error during user lookup/creation:", dbError);
-        return res.redirect(`${frontendUrl}/login?error=database_error`);
-      }
-
-      // Generate JWT token
-      const clientRole = userClient?.role || user.role;
-      const { generateToken } = await import("./middleware/auth");
-      const token = generateToken({
-        id: user.id,
-        email: user.email,
-        clientId: userClientId,
-        role: clientRole,
-      });
-
-      // Store token in session with a one-time session token ID
-      const sessionToken = randomBytes(32).toString('hex');
-      (req as any).session.authToken = token;
-      (req as any).session.authTokenId = sessionToken;
-      (req as any).session.authTokenExpiry = Date.now() + 60000; // Expire after 1 minute
-      
-      (req as any).session.save((err: any) => {
+      // Use Passport to authenticate
+      passport.authenticate('google', async (err: any, user: any) => {
         if (err) {
-          console.error("[Auth0] Error saving session:", err);
-          // Fallback to URL-based approach if session save fails
-          const encodedToken = encodeURIComponent(token);
-          return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+          console.error("[Google OAuth] Authentication error:", err);
+          return res.redirect(`${frontendUrl}/login?error=auth_failed`);
         }
-        
-        // Redirect to frontend with session token ID
-        res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
-      });
+
+        if (!user) {
+          console.error("[Google OAuth] No user returned from authentication");
+          return res.redirect(`${frontendUrl}/login?error=no_user`);
+        }
+
+        try {
+          // Get user's client
+          const userClientUsers = await storage.getClientUsersForUser(user.id);
+          const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
+          const userClientId = userClient?.clientId || "";
+
+          // Check domain whitelist if enabled
+          const settings = await storage.getPlatformSettings(userClientId);
+          if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
+            const userEmail = user.email || "";
+            const userDomain = userEmail.split("@")[1]?.toLowerCase();
+            const allowedDomains = settings.domainWhitelist.domains;
+
+            if (!userDomain || !allowedDomains.includes(userDomain)) {
+              return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
+            }
+          }
+
+          // Generate JWT token
+          const clientRole = userClient?.role || user.role;
+          const { generateToken } = await import("./middleware/auth");
+          const token = generateToken({
+            id: user.id,
+            email: user.email,
+            clientId: userClientId,
+            role: clientRole,
+          });
+
+          // Store token in session with a one-time session token ID
+          const sessionToken = randomBytes(32).toString('hex');
+          (req as any).session.authToken = token;
+          (req as any).session.authTokenId = sessionToken;
+          (req as any).session.authTokenExpiry = Date.now() + 60000; // Expire after 1 minute
+          
+          (req as any).session.save((err: any) => {
+            if (err) {
+              console.error("[Google OAuth] Error saving session:", err);
+              // Fallback to URL-based approach if session save fails
+              const encodedToken = encodeURIComponent(token);
+              return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+            }
+            
+            // Redirect to frontend with session token ID
+            res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
+          });
+        } catch (dbError: any) {
+          console.error("[Google OAuth] Database error:", dbError);
+          return res.redirect(`${frontendUrl}/login?error=database_error`);
+        }
+      })(req, res, next);
     } catch (error: any) {
-      console.error("[Routes] Error in Auth0 callback:", error);
+      console.error("[Routes] Error in Google OAuth callback:", error);
       console.error("[Routes] Error stack:", error?.stack);
       res.redirect(`${frontendUrl}/login?error=server_error`);
     }
@@ -346,30 +192,30 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Token retrieval endpoint - fetches JWT token from session using session token ID
   // This is called by the frontend after redirect from post-login handler
   app.get("/api/auth/token", async (req: any, res) => {
-    console.log("[Auth0] /api/auth/token route hit");
+    console.log("[Google OAuth] /api/auth/token route hit");
     try {
       const sessionToken = req.query.sessionToken as string;
       
       if (!sessionToken) {
-        console.error("[Auth0] Token endpoint called without sessionToken");
+        console.error("[Google OAuth] Token endpoint called without sessionToken");
         return res.status(400).json({ error: "sessionToken parameter required" });
       }
 
-      console.log("[Auth0] Token retrieval request, sessionToken:", sessionToken.substring(0, 16) + "...");
-      console.log("[Auth0] Session exists:", !!req.session);
-      console.log("[Auth0] Session authTokenId:", req.session?.authTokenId ? req.session.authTokenId.substring(0, 16) + "..." : "missing");
-      console.log("[Auth0] Session authToken:", req.session?.authToken ? "exists" : "missing");
+      console.log("[Google OAuth] Token retrieval request, sessionToken:", sessionToken.substring(0, 16) + "...");
+      console.log("[Google OAuth] Session exists:", !!req.session);
+      console.log("[Google OAuth] Session authTokenId:", req.session?.authTokenId ? req.session.authTokenId.substring(0, 16) + "..." : "missing");
+      console.log("[Google OAuth] Session authToken:", req.session?.authToken ? "exists" : "missing");
 
       // Check if session token matches
       if (!req.session?.authTokenId || req.session.authTokenId !== sessionToken) {
-        console.error("[Auth0] Session token mismatch or missing");
+        console.error("[Google OAuth] Session token mismatch or missing");
         return res.status(404).json({ error: "Token not found or expired" });
       }
 
       // Check if token has expired (1 minute expiry)
       const expiry = req.session.authTokenExpiry;
       if (expiry && Date.now() > expiry) {
-        console.error("[Auth0] Session token expired");
+        console.error("[Google OAuth] Session token expired");
         delete req.session.authToken;
         delete req.session.authTokenId;
         delete req.session.authTokenExpiry;
@@ -379,11 +225,11 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Retrieve token from session
       const token = req.session.authToken;
       if (!token) {
-        console.error("[Auth0] Token not found in session");
+        console.error("[Google OAuth] Token not found in session");
         return res.status(404).json({ error: "Token not found" });
       }
 
-      console.log("[Auth0] Token retrieved successfully, length:", token.length);
+      console.log("[Google OAuth] Token retrieved successfully, length:", token.length);
 
       // Clear session data after retrieval (one-time use)
       delete req.session.authToken;
@@ -392,27 +238,25 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       req.session.save((err: any) => {
         if (err) {
-          console.error("[Auth0] Error saving session after token retrieval:", err);
+          console.error("[Google OAuth] Error saving session after token retrieval:", err);
         }
       });
 
       // Return token to frontend
       res.json({ token });
     } catch (error: any) {
-      console.error("[Auth0] Error in token retrieval endpoint:", error);
-      console.error("[Auth0] Error stack:", error?.stack);
+      console.error("[Google OAuth] Error in token retrieval endpoint:", error);
+      console.error("[Google OAuth] Error stack:", error?.stack);
       res.status(500).json({ error: "Internal server error" });
     }
   });
 
-  // Logout route - Auth0 middleware handles logout at /api/auth/logout
-  // This is a fallback for API calls (Auth0 handles web logout automatically)
-  // Simple logout - just clear session
+  // Logout route - Simple logout - just clear session
   app.post("/api/auth/logout", (req: any, res) => {
-    console.log("[Auth0] /api/auth/logout route hit");
+    console.log("[Google OAuth] /api/auth/logout route hit");
     req.session.destroy((err: any) => {
       if (err) {
-        console.error("[Auth0] Logout error:", err);
+        console.error("[Google OAuth] Logout error:", err);
       }
       res.json({ success: true, message: "Logged out successfully" });
     });

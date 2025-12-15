@@ -1,23 +1,32 @@
 import crypto from "crypto";
+import { getCachedSecret } from "./secretsCache";
 
 const ALGORITHM = "aes-256-gcm";
 
 /**
- * Get encryption key from environment variable or generate a default one
- * In production (Google Cloud), use Secret Manager for ENCRYPTION_KEY
+ * Get encryption key from Secret Manager cache or environment variable
+ * In production (Google Cloud), uses Google Secret Manager
  */
 function getEncryptionKey(): Buffer {
-  const key = process.env.ENCRYPTION_KEY;
-  if (!key) {
+  try {
+    const key = getCachedSecret("ENCRYPTION_KEY", "");
+    if (!key) {
+      console.warn(
+        "[Encryption] ENCRYPTION_KEY not set. Using a default key. " +
+        "This is insecure for production! Set ENCRYPTION_KEY in Google Secret Manager or environment variables."
+      );
+      // Generate a deterministic key from a default value (NOT SECURE for production)
+      return crypto.createHash("sha256").update("default-insecure-key-change-in-production").digest();
+    }
+    // Use a 32-byte key (256 bits) for AES-256
+    return crypto.createHash("sha256").update(key).digest();
+  } catch (error: any) {
     console.warn(
-      "[Encryption] ENCRYPTION_KEY not set. Using a default key. " +
-      "This is insecure for production! Set ENCRYPTION_KEY in environment variables."
+      "[Encryption] Failed to get ENCRYPTION_KEY from cache. Using default key. " +
+      "This is insecure for production!"
     );
-    // Generate a deterministic key from a default value (NOT SECURE for production)
     return crypto.createHash("sha256").update("default-insecure-key-change-in-production").digest();
   }
-  // Use a 32-byte key (256 bits) for AES-256
-  return crypto.createHash("sha256").update(key).digest();
 }
 
 /**

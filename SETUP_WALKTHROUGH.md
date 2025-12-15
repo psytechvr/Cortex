@@ -142,19 +142,27 @@ Let's set up Cortex on Google Cloud together, step by step! 🚀
      - Paste it into the "Secret value" field
    - Click "Create Secret"
 
-3. **Create JWT Secret (Optional but Recommended):**
+3. **Create JWT Secret (Required):**
    - Click "Create Secret" again
-   - **Name:** `jwt-secret`
+   - **Name:** `JWT_SECRET` (must match exactly)
    - **Secret value:** Run `openssl rand -base64 32` again, copy the output
    - Click "Create Secret"
 
-4. **Create Session Secret (Optional but Recommended):**
+4. **Create Session Secret (Required):**
    - Click "Create Secret" again
-   - **Name:** `session-secret`
+   - **Name:** `SESSION_SECRET` (must match exactly)
    - **Secret value:** Run `openssl rand -base64 32` again, copy the output
    - Click "Create Secret"
 
-**✅ Checkpoint:** You should have at least `encryption-key` secret created.
+5. **Create Database Secrets (if not using DATABASE_URL):**
+   - If you're using individual POSTGRES_* environment variables instead of DATABASE_URL:
+   - Create secrets: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_DB`
+   - Use the values from your Cloud SQL instance
+
+**Note:** The application automatically detects GCP environment and uses Secret Manager.
+In local development, it falls back to environment variables from your `.env` file.
+
+**✅ Checkpoint:** You should have at least `ENCRYPTION_KEY`, `JWT_SECRET`, and `SESSION_SECRET` secrets created.
 
 ---
 

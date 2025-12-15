@@ -29,7 +29,7 @@ import session from "express-session";
 // import { registerRoutes } from "./routes";
 // Don't import log from vite - inline it to avoid import failures
 // import { setupVite, serveStatic, log } from "./vite";
-// Auth0 is configured in routes.ts
+// Passport Google OAuth is configured in routes.ts
 
 // Inline log function to avoid import failures
 function log(message: string) {
@@ -57,21 +57,25 @@ app.get("/api/health", (_req: Request, res: Response) => {
 console.log("[STARTUP] Health check route registered");
 
 // Session configuration
+// Note: SESSION_SECRET will be loaded from secrets cache during initialization
+// For now, use environment variable with fallback (will be updated after secrets cache init)
+let sessionSecret = process.env.SESSION_SECRET || "change-me-in-production";
+
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "change-me-in-production",
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     cookie: {
       secure: process.env.NODE_ENV === "production", // HTTPS only in production
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", // Required for Auth0 cross-site redirects
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", // Required for OAuth cross-site redirects
     },
   })
 );
 
-// Auth0 middleware is initialized in routes.ts
+// Passport middleware is initialized in routes.ts
 
 // Body parsing middleware
 const limit = process.env.MAX_BODY_MB ? `${process.env.MAX_BODY_MB}mb` : '50mb';
@@ -149,6 +153,18 @@ try {
 (async () => {
   try {
     console.log("[STARTUP] Initializing services...");
+    
+    // Initialize secrets cache first (loads from Secret Manager or environment variables)
+    try {
+      const { initializeSecretsCache, getCachedSecret } = await import("./services/secretsCache");
+      await initializeSecretsCache();
+      // Update session secret from cache
+      sessionSecret = getCachedSecret("SESSION_SECRET", "change-me-in-production");
+      console.log("[STARTUP] ✅ Secrets cache initialized");
+    } catch (error: any) {
+      console.warn("[STARTUP] ⚠️  Secrets cache initialization warning:", error?.message || error);
+      // Continue - will use environment variables as fallback
+    }
     
     // Initialize storage service (will use local or GCS based on env vars)
     try {

@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import { getCachedSecret } from "../services/secretsCache";
 
-const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
+// Get JWT secret from cache (initialized at server startup)
+function getJWTSecret(): string {
+  return getCachedSecret("JWT_SECRET", "change-me-in-production");
+}
 
 // Log environment on module load
 console.log("[AUTH] NODE_ENV:", process.env.NODE_ENV);
@@ -15,7 +19,7 @@ export interface AuthUser {
 }
 
 export function generateToken(payload: AuthUser): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign(payload, getJWTSecret(), { expiresIn: "7d" });
 }
 
 export function authenticateToken(req: Request & { user?: AuthUser }, res: Response, next: NextFunction) {
@@ -38,8 +42,9 @@ export function authenticateToken(req: Request & { user?: AuthUser }, res: Respo
   console.log("[AUTH] Authorization header:", authHeader ? `${authHeader.substring(0, 20)}...` : "missing");
   
   const token = authHeader && authHeader.split(" ")[1];
+  const jwtSecret = getJWTSecret();
   console.log("[AUTH] Token extracted:", token ? `${token.substring(0, 20)}...` : "missing");
-  console.log("[AUTH] JWT_SECRET configured:", JWT_SECRET !== "change-me-in-production" ? "YES" : "NO (using default)");
+  console.log("[AUTH] JWT_SECRET configured:", jwtSecret !== "change-me-in-production" ? "YES" : "NO (using default)");
 
   if (!token) {
     console.error("[AUTH] No token provided in Authorization header");
@@ -47,7 +52,7 @@ export function authenticateToken(req: Request & { user?: AuthUser }, res: Respo
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
+    const decoded = jwt.verify(token, jwtSecret) as AuthUser;
     console.log("[AUTH] Token verified successfully, user:", decoded.email);
     req.user = decoded;
     next();

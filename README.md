@@ -378,8 +378,10 @@ Key environment variables (see `env.example` for full list):
 
 - `DATABASE_URL` - PostgreSQL connection string
 - `PORT` - Server port (default: 5000)
-- `JWT_SECRET` - Secret for JWT tokens
-- `ENCRYPTION_KEY` - Encryption key for API keys (32+ characters, use Secret Manager in production)
+- `JWT_SECRET` - Secret for JWT tokens (automatically loaded from Google Secret Manager in production)
+- `ENCRYPTION_KEY` - Encryption key for API keys (32+ characters, automatically loaded from Google Secret Manager in production)
+- `SESSION_SECRET` - Secret for session management (automatically loaded from Google Secret Manager in production)
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_DB` - Database credentials (automatically loaded from Google Secret Manager in production if not using DATABASE_URL)
 - `STORAGE_PROVIDER` - Storage provider: "local" (default) or "gcs"
 - `GCS_BUCKET_NAME` - Google Cloud Storage bucket name (required if STORAGE_PROVIDER=gcs)
 - `GCS_PROJECT_ID` - Google Cloud project ID (required if STORAGE_PROVIDER=gcs)
@@ -465,7 +467,9 @@ npm run db:push
 
 ### API Key Encryption
 - LLM API keys are encrypted at rest using AES-256-GCM
-- Encryption key should be stored in Google Cloud Secret Manager (production)
+- Secrets are automatically loaded from Google Cloud Secret Manager in production (GCP environments)
+- In local development, secrets are loaded from environment variables (.env file)
+- Required secrets in Secret Manager: `ENCRYPTION_KEY`, `JWT_SECRET`, `SESSION_SECRET`, and database credentials if not using DATABASE_URL
 - Keys are never returned in API responses
 
 ### User Authentication
@@ -520,7 +524,13 @@ The platform is designed for deployment on Google Cloud:
 - **Cloud Storage**: Media file storage (abstraction layer ready, see `STORAGE_SETUP.md`)
 
 ### Environment Setup
-1. Set `ENCRYPTION_KEY` in Secret Manager
+1. Create secrets in Google Secret Manager:
+   - `ENCRYPTION_KEY` - 32+ character encryption key
+   - `JWT_SECRET` - JWT token signing secret
+   - `SESSION_SECRET` - Session management secret
+   - Database credentials (`POSTGRES_USER`, `POSTGRES_PASSWORD`, etc.) if not using DATABASE_URL
+   
+   The application automatically detects GCP environment and loads secrets from Secret Manager.
 2. Configure `DATABASE_URL` for Cloud SQL
 3. Set up Cloud Storage buckets (if using GCS storage - see `STORAGE_SETUP.md`)
 4. Configure CORS origins for production domain

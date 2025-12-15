@@ -4,14 +4,18 @@ import * as dotenv from "dotenv";
 // Load environment variables from .env file
 dotenv.config();
 
-// Construct DATABASE_URL from POSTGRES_* environment variables (from Doppler)
+// Construct DATABASE_URL from POSTGRES_* environment variables or Google Secret Manager
+// Note: For migrations, environment variables are typically used (local/dev environments)
+// In production, ensure environment variables are set or use DATABASE_URL directly
 function getDatabaseUrl(): string {
   // If DATABASE_URL is set directly, use it (backward compatibility)
   if (process.env.DATABASE_URL) {
     return process.env.DATABASE_URL;
   }
 
-  // Get individual PostgreSQL components from environment (Doppler)
+  // Get individual PostgreSQL components from environment variables
+  // In production, these should be set via Cloud Run environment variables
+  // which can be populated from Google Secret Manager using --set-secrets flag
   const user = process.env.POSTGRES_USER;
   const password = process.env.POSTGRES_PASSWORD;
   const host = process.env.POSTGRES_HOST;
@@ -21,19 +25,22 @@ function getDatabaseUrl(): string {
   // Validate required fields
   if (!user) {
     throw new Error(
-      "POSTGRES_USER must be set in Doppler environment variables."
+      "POSTGRES_USER must be set in environment variables or Google Secret Manager. " +
+      "For migrations, set it in your .env file or export it as an environment variable."
     );
   }
 
   if (!password) {
     throw new Error(
-      "POSTGRES_PASSWORD must be set in Doppler environment variables."
+      "POSTGRES_PASSWORD must be set in environment variables or Google Secret Manager. " +
+      "For migrations, set it in your .env file or export it as an environment variable."
     );
   }
 
   if (!database) {
     throw new Error(
-      "POSTGRES_DB must be set in Doppler environment variables."
+      "POSTGRES_DB must be set in environment variables or Google Secret Manager. " +
+      "For migrations, set it in your .env file or export it as an environment variable."
     );
   }
 
@@ -48,7 +55,9 @@ function getDatabaseUrl(): string {
   // Otherwise, use host:port format (for VPC/internal connections)
   if (!host) {
     throw new Error(
-      "POSTGRES_HOST must be set in Doppler environment variables, or set POSTGRES_CONNECTION or POSTGRES_CONNECTION_NAME for Cloud SQL Unix socket."
+      "POSTGRES_HOST must be set in environment variables or Google Secret Manager, " +
+      "or set POSTGRES_CONNECTION or POSTGRES_CONNECTION_NAME for Cloud SQL Unix socket. " +
+      "For migrations, set it in your .env file or export it as an environment variable."
     );
   }
 
