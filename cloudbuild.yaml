@@ -45,7 +45,9 @@ steps:
       - '--max-instances'
       - '10'
       - '--set-env-vars'
-      - 'GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback,APP_BASE_URL=https://cortex-916037870846.us-west1.run.app'
+      - 'GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback,APP_BASE_URL=https://cortex-916037870846.us-west1.run.app,FRONTEND_URL=https://cortex-916037870846.us-west1.run.app'
+      - '--set-secrets'
+      - 'GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest'
 
 images:
   - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
