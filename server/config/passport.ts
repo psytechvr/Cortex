@@ -237,6 +237,8 @@ export function configureGoogleStrategy(): void {
     callbackURL: strategyConfig.callbackURL,
   });
   
+  // Create the strategy with explicit absolute callbackURL
+  // The library should use this callbackURL and NOT construct from request headers
   passport.use(
     new GoogleStrategy(
       strategyConfig,

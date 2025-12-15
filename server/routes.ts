@@ -191,52 +191,31 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
     }
 
-    // CRITICAL: Override the OAuth2 instance to ALWAYS use our explicit callbackURL
-    // The passport-google-oauth20 library might construct redirect_uri from request headers
-    // (req.protocol + req.get('host')) when getAuthorizeUrl() is called, so we override it
-    // Reuse the strategy variable declared earlier
-    if (!strategy || !strategy._oauth2) {
-      console.error("[Google OAuth] ❌❌❌ Strategy or OAuth2 instance not found - cannot force redirect URI");
-      return res.status(500).json({ error: "OAuth strategy not configured" });
-    }
-    
-    // Store the original getAuthorizeUrl method
-    const originalGetAuthorizeUrl = strategy._oauth2.getAuthorizeUrl.bind(strategy._oauth2);
-    
-    // Override getAuthorizeUrl to ALWAYS use our explicit callbackURL
-    strategy._oauth2.getAuthorizeUrl = function(params: any) {
-      // Force our callbackURL - ignore any redirect_uri in params
-      const forcedParams = {
-        ...params,
-        redirect_uri: currentCallbackURL
-      };
-      console.log("[Google OAuth] getAuthorizeUrl called - forcing redirect_uri to:", currentCallbackURL);
-      return originalGetAuthorizeUrl(forcedParams);
-    };
-    
-    // Also set _redirectUri directly on the OAuth2 instance
-    strategy._oauth2._redirectUri = currentCallbackURL;
-    console.log("[Google OAuth] ✅ Overrode getAuthorizeUrl and set _redirectUri to:", currentCallbackURL);
-    
-    // Verify it was set correctly
-    if (strategy._oauth2._redirectUri !== currentCallbackURL) {
-      const errorMsg = `FATAL: Failed to set redirect URI. Expected: ${currentCallbackURL}, Got: ${strategy._oauth2._redirectUri}`;
-      console.error("[Google OAuth] ❌❌❌", errorMsg);
-      return res.status(500).json({ error: "OAuth configuration error", details: errorMsg });
-    }
-    
-    // Final check for localhost
+    // Verify the callbackURL is correct and not localhost
     if (currentCallbackURL.includes("localhost") || currentCallbackURL.includes("127.0.0.1")) {
       const errorMsg = `FATAL: Callback URL contains localhost: ${currentCallbackURL}`;
       console.error("[Google OAuth] ❌❌❌", errorMsg);
       return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
     }
-
+    
+    // Verify the strategy has the correct callbackURL
+    // The GoogleStrategy should use the callbackURL we passed during initialization
+    if (strategy && strategy._oauth2) {
+      const strategyRedirectUri = strategy._oauth2._redirectUri;
+      console.log("[Google OAuth] Strategy redirect URI:", strategyRedirectUri);
+      console.log("[Google OAuth] Expected callbackURL:", currentCallbackURL);
+      
+      if (strategyRedirectUri && strategyRedirectUri !== currentCallbackURL) {
+        console.warn("[Google OAuth] Strategy redirect URI mismatch - reconfigure strategy");
+        passportConfig.configureGoogleStrategy();
+      }
+    }
+    
     // Passport handles the redirect to Google
-    // Note: passport.authenticate() doesn't accept callbackURL as an option,
-    // but we've already forced it on the OAuth2 instance above
+    // Pass callbackURL explicitly to ensure it's used (some versions of passport-google-oauth20 support this)
     passport.authenticate('google', {
-      scope: ['profile', 'email']
+      scope: ['profile', 'email'],
+      callbackURL: currentCallbackURL  // Explicitly pass to ensure it's used
     })(req, res);
   });
   
