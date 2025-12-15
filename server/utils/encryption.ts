@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getCachedSecret } from "../services/secretsCache";
+import { getCachedSecret } from "../services/secretsCache.js";
 
 const ALGORITHM = "aes-256-gcm";
 

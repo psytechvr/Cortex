@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { getCachedSecret } from "../services/secretsCache";
+import { getCachedSecret } from "../services/secretsCache.js";
 
 // Get JWT secret from cache (initialized at server startup)
 function getJWTSecret(): string {
