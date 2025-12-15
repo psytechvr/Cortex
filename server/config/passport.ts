@@ -59,6 +59,7 @@ export function configureGoogleStrategy(): void {
   }
 
   console.log("[Passport] Configuring Google OAuth strategy...");
+  console.log("[Passport] Callback URL being used:", callbackURL);
   passport.use(
     new GoogleStrategy(
       {
