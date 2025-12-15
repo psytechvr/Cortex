@@ -17,6 +17,14 @@ export async function initializeGoogleOAuth(): Promise<void> {
     return;
   }
 
+  // Log current state
+  console.log("[Passport] Initializing Google OAuth credentials...");
+  console.log("[Passport] GOOGLE_CLIENT_ID from env:", process.env.GOOGLE_CLIENT_ID ? "SET" : "NOT SET");
+  console.log("[Passport] GOOGLE_CLIENT_SECRET from env:", process.env.GOOGLE_CLIENT_SECRET ? "SET" : "NOT SET");
+  console.log("[Passport] GOOGLE_CALLBACK_URL from env:", process.env.GOOGLE_CALLBACK_URL || "NOT SET");
+  console.log("[Passport] APP_BASE_URL from env:", process.env.APP_BASE_URL || "NOT SET");
+  console.log("[Passport] Current callbackURL:", callbackURL);
+
   // Try to load from Secret Manager if not in environment
   if (!googleClientId || !googleClientSecret) {
     try {

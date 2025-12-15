@@ -50,14 +50,27 @@ export async function registerRoutes(app: Express): Promise<void> {
     // Import and configure Passport Google strategy
     const passportConfig = await import("./config/passport");
     
+    // Update callback URL in case environment variables are now available
+    passportConfig.updateCallbackURL();
+    
     // Initialize Google OAuth credentials (loads from Secret Manager if needed)
     await passportConfig.initializeGoogleOAuth();
+    
+    // Update callback URL again after initialization
+    passportConfig.updateCallbackURL();
     
     // Configure the strategy after credentials are loaded
     passportConfig.configureGoogleStrategy();
     
     isGoogleConfigured = passportConfig.getIsGoogleConfigured();
-    callbackURL = String(passportConfig.callbackURL || "");
+    callbackURL = String(passportConfig.getCallbackURL() || "");
+    
+    console.log("[Routes] Google OAuth configuration:", {
+      isConfigured: isGoogleConfigured,
+      callbackURL: callbackURL,
+      hasClientId: !!process.env.GOOGLE_CLIENT_ID,
+      hasClientSecret: !!process.env.GOOGLE_CLIENT_SECRET,
+    });
     
     if (!isGoogleConfigured) {
       console.warn("[Routes] Google OAuth not configured - authentication routes will not work");
