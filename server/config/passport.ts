@@ -7,18 +7,57 @@ import type { InsertUser } from "../../shared/schema";
 let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
 let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
 
+// Check if running in production (Cloud Run)
+function isProduction(): boolean {
+  return process.env.NODE_ENV === "production" || 
+         Boolean(process.env.K_SERVICE) || // Cloud Run sets this
+         Boolean(process.env.GOOGLE_CLOUD_PROJECT); // GCP environment indicator
+}
+
+// Validate callback URL is production-safe
+function validateCallbackURL(url: string): void {
+  if (isProduction()) {
+    // In production, must be HTTPS and not localhost
+    if (url.includes("localhost") || url.includes("127.0.0.1")) {
+      throw new Error(
+        `INVALID CALLBACK URL FOR PRODUCTION: ${url}. ` +
+        `Production requires HTTPS URL (e.g., https://your-service.run.app/api/auth/google/callback). ` +
+        `Set GOOGLE_CALLBACK_URL environment variable in Cloud Run.`
+      );
+    }
+    if (!url.startsWith("https://")) {
+      throw new Error(
+        `INVALID CALLBACK URL FOR PRODUCTION: ${url}. ` +
+        `Production requires HTTPS. Set GOOGLE_CALLBACK_URL to an HTTPS URL in Cloud Run.`
+      );
+    }
+  }
+}
+
 // Get callback URL LAZILY - reads from environment each time it's called
 // This ensures we get the correct value even if env vars are set after module load
 function getCallbackURLFromEnv(): string {
+  const isProd = isProduction();
+  
   // REQUIRED: GOOGLE_CALLBACK_URL or APP_BASE_URL must be set
+  let callbackURL: string;
+  
   if (process.env.GOOGLE_CALLBACK_URL) {
-    return process.env.GOOGLE_CALLBACK_URL;
+    callbackURL = process.env.GOOGLE_CALLBACK_URL;
+  } else if (process.env.APP_BASE_URL) {
+    callbackURL = `${process.env.APP_BASE_URL}/api/auth/google/callback`;
+  } else {
+    // No fallback - fail loudly if not configured
+    const envHint = isProd 
+      ? "Set GOOGLE_CALLBACK_URL in Cloud Run environment variables"
+      : "Set GOOGLE_CALLBACK_URL or APP_BASE_URL in your .env file";
+    throw new Error(`GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in environment variables. ${envHint}`);
   }
-  if (process.env.APP_BASE_URL) {
-    return `${process.env.APP_BASE_URL}/api/auth/google/callback`;
-  }
-  // No fallback - fail loudly if not configured
-  throw new Error("GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in environment variables");
+  
+  // Validate the URL is production-safe
+  validateCallbackURL(callbackURL);
+  
+  return callbackURL;
 }
 
 // Function to initialize Google OAuth credentials (can be called asynchronously)
@@ -27,12 +66,24 @@ export async function initializeGoogleOAuth(): Promise<void> {
   googleClientId = process.env.GOOGLE_CLIENT_ID || "";
   googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
   
+  const isProd = isProduction();
   console.log("[Passport] Initializing Google OAuth credentials...");
+  console.log("[Passport] Environment:", isProd ? "PRODUCTION (Cloud Run)" : "DEVELOPMENT");
   console.log("[Passport] GOOGLE_CLIENT_ID from env:", googleClientId ? "SET" : "NOT SET");
   console.log("[Passport] GOOGLE_CLIENT_SECRET from env:", googleClientSecret ? "SET" : "NOT SET");
   console.log("[Passport] GOOGLE_CALLBACK_URL from env:", process.env.GOOGLE_CALLBACK_URL || "NOT SET");
   console.log("[Passport] APP_BASE_URL from env:", process.env.APP_BASE_URL || "NOT SET");
-  console.log("[Passport] Computed callbackURL:", getCallbackURLFromEnv());
+  
+  try {
+    const callbackURL = getCallbackURLFromEnv();
+    console.log("[Passport] Computed callbackURL:", callbackURL);
+    if (isProd) {
+      console.log("[Passport] ✅ Production callback URL validated (HTTPS, not localhost)");
+    }
+  } catch (error: any) {
+    console.error("[Passport] ❌ Callback URL validation failed:", error.message);
+    throw error; // Re-throw to prevent misconfiguration
+  }
 
   // Try to load from Secret Manager if not in environment
   if (!googleClientId || !googleClientSecret) {
@@ -81,8 +132,20 @@ export function configureGoogleStrategy(): void {
     delete passportAny._strategies.google;
   }
 
+  const isProd = isProduction();
   console.log("[Passport] Configuring Google OAuth strategy...");
+  console.log("[Passport] Environment:", isProd ? "PRODUCTION" : "DEVELOPMENT");
   console.log("[Passport] Callback URL being used:", callbackURL);
+  
+  if (isProd && !callbackURL.startsWith("https://")) {
+    console.error("[Passport] ❌ CRITICAL: Production callback URL must use HTTPS!");
+    throw new Error(`Invalid callback URL for production: ${callbackURL}. Must be HTTPS.`);
+  }
+  
+  if (isProd && (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1"))) {
+    console.error("[Passport] ❌ CRITICAL: Production callback URL cannot be localhost!");
+    throw new Error(`Invalid callback URL for production: ${callbackURL}. Cannot use localhost in production.`);
+  }
   
   passport.use(
     new GoogleStrategy(
