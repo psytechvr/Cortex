@@ -16,11 +16,21 @@ steps:
     args:
       - '-c'
       - |
-        TAG="${COMMIT_SHA:-${BUILD_ID:-manual-$(date +%s)}}"
-        echo "Using image tag: ${TAG}"
+        TAG="$COMMIT_SHA"
+        if [ -z "$TAG" ]; then
+          TAG="$BUILD_ID"
+        fi
+        if [ -z "$TAG" ]; then
+          TAG="manual-$(date +%s)"
+        fi
+        if [ -z "$PROJECT_ID" ]; then
+          echo "PROJECT_ID is empty; aborting build" >&2
+          exit 1
+        fi
+        echo "Using image tag: $TAG for project $PROJECT_ID"
         docker buildx build \
           --platform=linux/amd64 \
-          --tag "gcr.io/${PROJECT_ID}/cortex:${TAG}" \
+          --tag "gcr.io/$PROJECT_ID/cortex:$TAG" \
           --push \
           .
   
@@ -30,10 +40,20 @@ steps:
     args:
       - '-c'
       - |
-        TAG="${COMMIT_SHA:-${BUILD_ID:-manual-$(date +%s)}}"
-        echo "Deploying image tag: ${TAG}"
+        TAG="$COMMIT_SHA"
+        if [ -z "$TAG" ]; then
+          TAG="$BUILD_ID"
+        fi
+        if [ -z "$TAG" ]; then
+          TAG="manual-$(date +%s)"
+        fi
+        if [ -z "$PROJECT_ID" ]; then
+          echo "PROJECT_ID is empty; aborting deploy" >&2
+          exit 1
+        fi
+        echo "Deploying image tag: $TAG for project $PROJECT_ID"
         gcloud run deploy cortex \
-          --image "gcr.io/${PROJECT_ID}/cortex:${TAG}" \
+          --image "gcr.io/$PROJECT_ID/cortex:$TAG" \
           --region us-west1 \
           --platform managed \
           --allow-unauthenticated \
