@@ -39,8 +39,8 @@ function log(message: string) {
 // Load environment variables from .env file
 dotenv.config();
 
-// Log startup immediately
-console.log("[STARTUP] Server starting...");
+// Log startup immediately with a unique marker to verify deployed revision
+console.log("[STARTUP] Server starting... [passport-log-marker:v4]");
 console.log("[STARTUP] NODE_ENV:", process.env.NODE_ENV);
 console.log("[STARTUP] PORT:", process.env.PORT || "5000");
 
