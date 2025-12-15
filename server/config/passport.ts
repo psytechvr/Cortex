@@ -11,6 +11,9 @@ let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
 let callbackURL = process.env.GOOGLE_CALLBACK_URL || 
   `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
 
+// Track the callbackURL we used when configuring the strategy
+let configuredCallbackURL: string | null = null;
+
 // #region agent log
 console.log("[DEBUG] Module load: callbackURL initialized", {
   callbackURL,
@@ -112,17 +115,15 @@ export function configureGoogleStrategy(): void {
   }
 
   // Check if strategy exists and if callbackURL has changed
-  const existingStrategy = passport._strategies.google;
-  if (existingStrategy) {
-    const currentStrategyCallbackURL = existingStrategy._oauth2?._redirectUri || '';
-    if (currentStrategyCallbackURL === callbackURL) {
-      console.log("[Passport] Google Strategy already configured with correct callbackURL, skipping");
-      return;
-    } else {
-      console.log("[Passport] Callback URL changed, reconfiguring strategy:", currentStrategyCallbackURL, "->", callbackURL);
-      // Remove old strategy
-      passport._strategies.google = undefined;
-    }
+  if (passport._strategies.google && configuredCallbackURL === callbackURL) {
+    console.log("[Passport] Google Strategy already configured with correct callbackURL, skipping");
+    return;
+  }
+  
+  if (passport._strategies.google && configuredCallbackURL !== callbackURL) {
+    console.log("[Passport] Callback URL changed, reconfiguring strategy:", configuredCallbackURL, "->", callbackURL);
+    // Remove old strategy
+    delete passport._strategies.google;
   }
 
   console.log("[Passport] Configuring Google OAuth strategy...");
@@ -131,9 +132,10 @@ export function configureGoogleStrategy(): void {
   console.log("[DEBUG] configureGoogleStrategy: creating strategy with callbackURL", {
     callbackURL,
     hasStrategy: !!passport._strategies.google,
+    configuredCallbackURL,
     hypothesisId: 'D'
   });
-  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:82',message:'configureGoogleStrategy: creating strategy with callbackURL',data:{callbackURL,hasStrategy:!!passport._strategies.google},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
+  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:82',message:'configureGoogleStrategy: creating strategy with callbackURL',data:{callbackURL,hasStrategy:!!passport._strategies.google,configuredCallbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
   // #endregion
   passport.use(
     new GoogleStrategy(
@@ -209,7 +211,9 @@ export function configureGoogleStrategy(): void {
       }
     )
   );
-  console.log("[Passport] Google OAuth strategy configured successfully");
+  // Track the callbackURL we used for this configuration
+  configuredCallbackURL = callbackURL;
+  console.log("[Passport] Google OAuth strategy configured successfully with callbackURL:", callbackURL);
 }
 
 // Configure immediately if credentials are available at module load
