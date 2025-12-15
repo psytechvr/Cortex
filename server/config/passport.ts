@@ -88,12 +88,27 @@ export async function initializeGoogleOAuth(): Promise<void> {
   googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
   
   const isProd = isProduction();
-  console.log("[Passport] Initializing Google OAuth credentials...");
+  console.log("[Passport] ========== INITIALIZING GOOGLE OAUTH ==========");
   console.log("[Passport] Environment:", isProd ? "PRODUCTION (Cloud Run)" : "DEVELOPMENT");
-  console.log("[Passport] GOOGLE_CLIENT_ID from env:", googleClientId ? "SET" : "NOT SET");
+  console.log("[Passport] Environment indicators:", {
+    NODE_ENV: process.env.NODE_ENV || "NOT_SET",
+    K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+    GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT || "NOT_SET",
+  });
+  console.log("[Passport] GOOGLE_CLIENT_ID from env:", googleClientId ? `SET (${googleClientId.substring(0, 20)}...)` : "NOT SET");
   console.log("[Passport] GOOGLE_CLIENT_SECRET from env:", googleClientSecret ? "SET" : "NOT SET");
-  console.log("[Passport] GOOGLE_CALLBACK_URL from env:", process.env.GOOGLE_CALLBACK_URL || "NOT SET");
-  console.log("[Passport] APP_BASE_URL from env:", process.env.APP_BASE_URL || "NOT SET");
+  console.log("[Passport] GOOGLE_CALLBACK_URL from env:", process.env.GOOGLE_CALLBACK_URL ? `SET: ${process.env.GOOGLE_CALLBACK_URL}` : "NOT_SET");
+  console.log("[Passport] APP_BASE_URL from env:", process.env.APP_BASE_URL ? `SET: ${process.env.APP_BASE_URL}` : "NOT_SET");
+  console.log("[Passport] FRONTEND_URL from env:", process.env.FRONTEND_URL ? `SET: ${process.env.FRONTEND_URL}` : "NOT_SET");
+  
+  // Log ALL environment variables that start with GOOGLE, APP, or FRONTEND
+  const relevantEnvVars = Object.keys(process.env)
+    .filter(key => key.includes("GOOGLE") || key.includes("APP") || key.includes("FRONTEND") || key.includes("CALLBACK"))
+    .reduce((obj: any, key) => {
+      obj[key] = process.env[key];
+      return obj;
+    }, {});
+  console.log("[Passport] All relevant environment variables:", relevantEnvVars);
   
   try {
     const callbackURL = getCallbackURLFromEnv();
@@ -184,19 +199,47 @@ export function configureGoogleStrategy(): void {
     throw new Error(errorMsg);
   }
   
+  // FINAL CHECK - callbackURL must NEVER be localhost
+  if (!callbackURL || callbackURL.trim() === "") {
+    const errorMsg = "FATAL: callbackURL is empty or undefined";
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
+  }
+  
+  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
+    const errorMsg = `FATAL: callbackURL contains localhost: ${callbackURL}`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
+  }
+  
+  if (!callbackURL.startsWith("https://")) {
+    const errorMsg = `FATAL: callbackURL must use HTTPS: ${callbackURL}`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
+  }
+  
   console.log("[Passport] Creating GoogleStrategy with:", {
     clientID: googleClientId ? `${googleClientId.substring(0, 20)}...` : "MISSING",
     clientSecret: googleClientSecret ? "SET" : "MISSING",
     callbackURL: callbackURL,
   });
   
+  // Create strategy with EXPLICIT callbackURL - never let it default
+  const strategyConfig = {
+    clientID: googleClientId,
+    clientSecret: googleClientSecret,
+    callbackURL: callbackURL, // Explicitly set - no defaults
+  };
+  
+  console.log("[Passport] Strategy config object:", {
+    hasClientID: !!strategyConfig.clientID,
+    hasClientSecret: !!strategyConfig.clientSecret,
+    callbackURL: strategyConfig.callbackURL,
+  });
+  
   passport.use(
     new GoogleStrategy(
-      {
-        clientID: googleClientId,
-        clientSecret: googleClientSecret,
-        callbackURL: callbackURL,
-      },
+      strategyConfig,
       async (accessToken, refreshToken, profile, done) => {
         try {
           const email = profile.emails?.[0]?.value;
