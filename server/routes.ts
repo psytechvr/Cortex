@@ -50,8 +50,16 @@ export async function registerRoutes(app: Express): Promise<void> {
     // Import and configure Passport Google strategy
     const passportConfig = await import("./config/passport");
     
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:51',message:'registerRoutes: before updateCallbackURL',data:{GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL||'NOT_SET',APP_BASE_URL:process.env.APP_BASE_URL||'NOT_SET'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+    // #endregion
+    
     // Update callback URL in case environment variables are now available
     passportConfig.updateCallbackURL();
+    
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:57',message:'registerRoutes: after first updateCallbackURL',data:{callbackURL:passportConfig.getCallbackURL()},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    // #endregion
     
     // Initialize Google OAuth credentials (loads from Secret Manager if needed)
     await passportConfig.initializeGoogleOAuth();
@@ -59,11 +67,19 @@ export async function registerRoutes(app: Express): Promise<void> {
     // Update callback URL again after initialization
     passportConfig.updateCallbackURL();
     
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:63',message:'registerRoutes: after initializeGoogleOAuth and second updateCallbackURL',data:{callbackURL:passportConfig.getCallbackURL()},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    // #endregion
+    
     // Configure the strategy after credentials are loaded
     passportConfig.configureGoogleStrategy();
     
     isGoogleConfigured = passportConfig.getIsGoogleConfigured();
     callbackURL = String(passportConfig.getCallbackURL() || "");
+    
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:68',message:'registerRoutes: final configuration',data:{isGoogleConfigured,callbackURL,hasClientId:!!process.env.GOOGLE_CLIENT_ID,hasClientSecret:!!process.env.GOOGLE_CLIENT_SECRET},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
+    // #endregion
     
     console.log("[Routes] Google OAuth configuration:", {
       isConfigured: isGoogleConfigured,
@@ -88,10 +104,20 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/auth/login", (req: any, res) => {
     console.log("[Google OAuth] /api/auth/login route hit");
     
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:104',message:'/api/auth/login: route handler entry',data:{isGoogleConfigured,callbackURL,hasStrategy:!!passport._strategies.google},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
+    // #endregion
+    
     if (!isGoogleConfigured) {
       console.warn("[Google OAuth] Google OAuth not configured, returning 503");
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
+
+    // #region agent log
+    const strategy = passport._strategies.google;
+    const strategyCallbackURL = strategy?._oauth2?._redirectUri || 'UNKNOWN';
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'routes.ts:113',message:'/api/auth/login: before passport.authenticate',data:{strategyCallbackURL,callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
+    // #endregion
 
     // Passport handles the redirect to Google
     passport.authenticate('google', {

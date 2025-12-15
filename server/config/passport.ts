@@ -11,13 +11,26 @@ let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
 let callbackURL = process.env.GOOGLE_CALLBACK_URL || 
   `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
 
+// #region agent log
+fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:12',message:'Module load: callbackURL initialized',data:{callbackURL,GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL||'NOT_SET',APP_BASE_URL:process.env.APP_BASE_URL||'NOT_SET'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+// #endregion
+
 // Function to update callback URL (in case environment variables are loaded later)
 export function updateCallbackURL(): void {
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:15',message:'updateCallbackURL: entry',data:{currentCallbackURL:callbackURL,GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL||'NOT_SET',APP_BASE_URL:process.env.APP_BASE_URL||'NOT_SET'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+  // #endregion
   const newCallbackURL = process.env.GOOGLE_CALLBACK_URL || 
     `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:18',message:'updateCallbackURL: computed newCallbackURL',data:{newCallbackURL,willUpdate:newCallbackURL!==callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+  // #endregion
   if (newCallbackURL !== callbackURL) {
     console.log("[Passport] Callback URL updated:", callbackURL, "->", newCallbackURL);
     callbackURL = newCallbackURL;
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:21',message:'updateCallbackURL: callbackURL updated',data:{newCallbackURL:callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+    // #endregion
   }
 }
 
@@ -79,6 +92,9 @@ export function configureGoogleStrategy(): void {
 
   console.log("[Passport] Configuring Google OAuth strategy...");
   console.log("[Passport] Callback URL being used:", callbackURL);
+  // #region agent log
+  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:82',message:'configureGoogleStrategy: creating strategy with callbackURL',data:{callbackURL,hasStrategy:!!passport._strategies.google},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
+  // #endregion
   passport.use(
     new GoogleStrategy(
       {
