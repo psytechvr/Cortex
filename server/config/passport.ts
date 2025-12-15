@@ -39,19 +39,40 @@ function validateCallbackURL(url: string): void {
 function getCallbackURLFromEnv(): string {
   const isProd = isProduction();
   
+  // Log environment detection for debugging
+  console.log("[Passport] Environment check:", {
+    NODE_ENV: process.env.NODE_ENV,
+    K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+    GOOGLE_CLOUD_PROJECT: process.env.GOOGLE_CLOUD_PROJECT || "NOT_SET",
+    isProduction: isProd,
+  });
+  
   // REQUIRED: GOOGLE_CALLBACK_URL or APP_BASE_URL must be set
   let callbackURL: string;
   
+  console.log("[Passport] Reading env vars:", {
+    GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL ? `SET (${process.env.GOOGLE_CALLBACK_URL.substring(0, 50)}...)` : "NOT_SET",
+    APP_BASE_URL: process.env.APP_BASE_URL ? `SET (${process.env.APP_BASE_URL})` : "NOT_SET",
+  });
+  
   if (process.env.GOOGLE_CALLBACK_URL) {
-    callbackURL = process.env.GOOGLE_CALLBACK_URL;
+    callbackURL = process.env.GOOGLE_CALLBACK_URL.trim();
+    console.log("[Passport] Using GOOGLE_CALLBACK_URL:", callbackURL);
   } else if (process.env.APP_BASE_URL) {
-    callbackURL = `${process.env.APP_BASE_URL}/api/auth/google/callback`;
+    callbackURL = `${process.env.APP_BASE_URL.trim()}/api/auth/google/callback`;
+    console.log("[Passport] Constructed from APP_BASE_URL:", callbackURL);
   } else {
     // No fallback - fail loudly if not configured
-    const envHint = isProd 
-      ? "Set GOOGLE_CALLBACK_URL in Cloud Run environment variables"
-      : "Set GOOGLE_CALLBACK_URL or APP_BASE_URL in your .env file";
-    throw new Error(`GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in environment variables. ${envHint}`);
+    const errorMsg = `GOOGLE_CALLBACK_URL or APP_BASE_URL must be set. NODE_ENV=${process.env.NODE_ENV}, K_SERVICE=${process.env.K_SERVICE || 'NOT_SET'}`;
+    console.error("[Passport] ❌ FATAL:", errorMsg);
+    throw new Error(errorMsg);
+  }
+  
+  // CRITICAL: NEVER allow localhost, even in development if we're in Cloud Run
+  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
+    const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This is NEVER allowed in any environment.`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
   }
   
   // Validate the URL is production-safe
@@ -123,7 +144,20 @@ export function configureGoogleStrategy(): void {
   }
 
   // Get callback URL NOW - fresh from environment
-  const callbackURL = getCallbackURLFromEnv();
+  let callbackURL: string;
+  try {
+    callbackURL = getCallbackURLFromEnv();
+  } catch (error: any) {
+    console.error("[Passport] ❌❌❌ FATAL ERROR getting callback URL:", error.message);
+    throw error; // DO NOT continue - this is a critical error
+  }
+  
+  // CRITICAL: Double-check for localhost (should never happen, but be extra safe)
+  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
+    const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This should have been caught earlier.`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
+  }
   
   // Always remove and recreate strategy to ensure fresh callbackURL
   const passportAny = passport as any;
@@ -137,15 +171,24 @@ export function configureGoogleStrategy(): void {
   console.log("[Passport] Environment:", isProd ? "PRODUCTION" : "DEVELOPMENT");
   console.log("[Passport] Callback URL being used:", callbackURL);
   
-  if (isProd && !callbackURL.startsWith("https://")) {
-    console.error("[Passport] ❌ CRITICAL: Production callback URL must use HTTPS!");
-    throw new Error(`Invalid callback URL for production: ${callbackURL}. Must be HTTPS.`);
+  // Final validation before creating strategy
+  if (!callbackURL.startsWith("https://")) {
+    const errorMsg = `FATAL: Callback URL must use HTTPS: ${callbackURL}`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
   }
   
-  if (isProd && (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1"))) {
-    console.error("[Passport] ❌ CRITICAL: Production callback URL cannot be localhost!");
-    throw new Error(`Invalid callback URL for production: ${callbackURL}. Cannot use localhost in production.`);
+  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
+    const errorMsg = `FATAL: Callback URL cannot contain localhost: ${callbackURL}`;
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
   }
+  
+  console.log("[Passport] Creating GoogleStrategy with:", {
+    clientID: googleClientId ? `${googleClientId.substring(0, 20)}...` : "MISSING",
+    clientSecret: googleClientSecret ? "SET" : "MISSING",
+    callbackURL: callbackURL,
+  });
   
   passport.use(
     new GoogleStrategy(
@@ -221,6 +264,34 @@ export function configureGoogleStrategy(): void {
       }
     )
   );
+  
+  // Verify the strategy was created with the correct callback URL
+  const createdStrategy = passportAny._strategies?.google;
+  if (createdStrategy) {
+    const oauth2 = createdStrategy._oauth2;
+    const actualCallbackURL = oauth2?._redirectUri || "NOT_FOUND";
+    console.log("[Passport] Strategy created. Verifying callback URL...");
+    console.log("[Passport] Expected callbackURL:", callbackURL);
+    console.log("[Passport] Actual callbackURL in strategy:", actualCallbackURL);
+    
+    if (actualCallbackURL !== callbackURL) {
+      const errorMsg = `FATAL: Strategy callback URL mismatch! Expected: ${callbackURL}, Got: ${actualCallbackURL}`;
+      console.error("[Passport] ❌❌❌", errorMsg);
+      throw new Error(errorMsg);
+    }
+    
+    if (actualCallbackURL.includes("localhost") || actualCallbackURL.includes("127.0.0.1")) {
+      const errorMsg = `FATAL: Strategy has localhost callback URL: ${actualCallbackURL}`;
+      console.error("[Passport] ❌❌❌", errorMsg);
+      throw new Error(errorMsg);
+    }
+    
+    console.log("[Passport] ✅ Strategy verified - callback URL matches:", callbackURL);
+  } else {
+    const errorMsg = "FATAL: Strategy was not created after passport.use()";
+    console.error("[Passport] ❌❌❌", errorMsg);
+    throw new Error(errorMsg);
+  }
   
   console.log("[Passport] Google OAuth strategy configured successfully with callbackURL:", callbackURL);
 }

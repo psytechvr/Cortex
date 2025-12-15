@@ -73,8 +73,12 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("[Routes] Google OAuth routes will be registered");
     }
   } catch (error: any) {
-    console.error("[Routes] Error loading Passport config:", error);
-    console.warn("[Routes] Google OAuth routes will not be available");
+    console.error("[Routes] ❌❌❌ FATAL ERROR loading Passport config:", error);
+    console.error("[Routes] Error message:", error?.message);
+    console.error("[Routes] Error stack:", error?.stack);
+    // DO NOT silently continue - this is a critical error
+    // The server should fail to start if OAuth is misconfigured
+    throw error; // Re-throw to prevent server from starting with broken OAuth
   }
 
   // Debug endpoint to check OAuth configuration

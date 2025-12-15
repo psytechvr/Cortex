@@ -182,9 +182,21 @@ try {
       await registerRoutes(app);
       console.log("[STARTUP] ✅ Routes registered successfully");
     } catch (error: any) {
+      // Check if this is an OAuth configuration error - these are CRITICAL
+      const isOAuthError = error?.message?.includes("GOOGLE_CALLBACK_URL") || 
+                          error?.message?.includes("localhost") ||
+                          error?.message?.includes("Callback URL");
+      
+      if (isOAuthError) {
+        console.error("[STARTUP] ❌❌❌ CRITICAL: OAuth configuration failed:", error?.message || error);
+        console.error("[STARTUP] Stack:", error?.stack);
+        console.error("[STARTUP] Server cannot start with broken OAuth configuration. Exiting...");
+        process.exit(1); // Fail fast - OAuth misconfiguration is critical
+      }
+      
       console.error("[STARTUP] ⚠️  Route registration error:", error?.message || error);
       console.error("[STARTUP] Stack:", error?.stack);
-      // Continue anyway - server can still start and serve basic endpoints
+      // Continue anyway for non-OAuth errors - server can still start and serve basic endpoints
       // Some routes may not work, but health checks should still work
     }
 
