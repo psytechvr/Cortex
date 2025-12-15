@@ -3,81 +3,30 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "../storage";
 import { InsertUser } from "../shared/schema";
 
-// Google OAuth configuration - loaded from environment or Secret Manager
-// Note: In Cloud Run, secrets mounted via --set-secrets are available as environment variables
+// Google OAuth credentials - loaded from environment or Secret Manager
 let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
 let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
-// Callback URL - can be updated dynamically
-let callbackURL = process.env.GOOGLE_CALLBACK_URL || 
-  `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
 
-// Track the callbackURL we used when configuring the strategy
-let configuredCallbackURL: string | null = null;
-
-// #region agent log
-console.log("[DEBUG] Module load: callbackURL initialized", {
-  callbackURL,
-  GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || 'NOT_SET',
-  APP_BASE_URL: process.env.APP_BASE_URL || 'NOT_SET',
-  hypothesisId: 'B'
-});
-fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:12',message:'Module load: callbackURL initialized',data:{callbackURL,GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL||'NOT_SET',APP_BASE_URL:process.env.APP_BASE_URL||'NOT_SET'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
-// #endregion
-
-// Function to update callback URL (in case environment variables are loaded later)
-export function updateCallbackURL(): void {
-  // #region agent log
-  console.log("[DEBUG] updateCallbackURL: entry", {
-    currentCallbackURL: callbackURL,
-    GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || 'NOT_SET',
-    APP_BASE_URL: process.env.APP_BASE_URL || 'NOT_SET',
-    hypothesisId: 'C'
-  });
-  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:15',message:'updateCallbackURL: entry',data:{currentCallbackURL:callbackURL,GOOGLE_CALLBACK_URL:process.env.GOOGLE_CALLBACK_URL||'NOT_SET',APP_BASE_URL:process.env.APP_BASE_URL||'NOT_SET'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-  // #endregion
-  const newCallbackURL = process.env.GOOGLE_CALLBACK_URL || 
+// Get callback URL LAZILY - reads from environment each time it's called
+// This ensures we get the correct value even if env vars are set after module load
+function getCallbackURLFromEnv(): string {
+  const url = process.env.GOOGLE_CALLBACK_URL || 
     `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
-  // #region agent log
-  console.log("[DEBUG] updateCallbackURL: computed newCallbackURL", {
-    newCallbackURL,
-    willUpdate: newCallbackURL !== callbackURL,
-    hypothesisId: 'C'
-  });
-  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:18',message:'updateCallbackURL: computed newCallbackURL',data:{newCallbackURL,willUpdate:newCallbackURL!==callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-  // #endregion
-  if (newCallbackURL !== callbackURL) {
-    console.log("[Passport] Callback URL updated:", callbackURL, "->", newCallbackURL);
-    callbackURL = newCallbackURL;
-    // #region agent log
-    console.log("[DEBUG] updateCallbackURL: callbackURL updated", {
-      newCallbackURL: callbackURL,
-      hypothesisId: 'C'
-    });
-    fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:21',message:'updateCallbackURL: callbackURL updated',data:{newCallbackURL:callbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-    // #endregion
-    
-    // If strategy is already configured, reconfigure it with the new callback URL
-    if (passport._strategies.google && googleClientId && googleClientSecret) {
-      console.log("[Passport] Reconfiguring strategy with new callback URL");
-      configureGoogleStrategy();
-    }
-  }
+  return url;
 }
 
 // Function to initialize Google OAuth credentials (can be called asynchronously)
 export async function initializeGoogleOAuth(): Promise<void> {
-  // If already configured, skip
-  if (googleClientId && googleClientSecret) {
-    return;
-  }
-
-  // Log current state
+  // Refresh credentials from environment
+  googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+  googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
+  
   console.log("[Passport] Initializing Google OAuth credentials...");
-  console.log("[Passport] GOOGLE_CLIENT_ID from env:", process.env.GOOGLE_CLIENT_ID ? "SET" : "NOT SET");
-  console.log("[Passport] GOOGLE_CLIENT_SECRET from env:", process.env.GOOGLE_CLIENT_SECRET ? "SET" : "NOT SET");
+  console.log("[Passport] GOOGLE_CLIENT_ID from env:", googleClientId ? "SET" : "NOT SET");
+  console.log("[Passport] GOOGLE_CLIENT_SECRET from env:", googleClientSecret ? "SET" : "NOT SET");
   console.log("[Passport] GOOGLE_CALLBACK_URL from env:", process.env.GOOGLE_CALLBACK_URL || "NOT SET");
   console.log("[Passport] APP_BASE_URL from env:", process.env.APP_BASE_URL || "NOT SET");
-  console.log("[Passport] Current callbackURL:", callbackURL);
+  console.log("[Passport] Computed callbackURL:", getCallbackURLFromEnv());
 
   // Try to load from Secret Manager if not in environment
   if (!googleClientId || !googleClientSecret) {
@@ -93,50 +42,41 @@ export async function initializeGoogleOAuth(): Promise<void> {
           process.env.GOOGLE_CLIENT_SECRET || ""
         );
       }
+      console.log("[Passport] After Secret Manager - GOOGLE_CLIENT_ID:", googleClientId ? "SET" : "NOT SET");
+      console.log("[Passport] After Secret Manager - GOOGLE_CLIENT_SECRET:", googleClientSecret ? "SET" : "NOT SET");
     } catch (error: any) {
       console.warn("[Passport] Failed to load Google OAuth secrets from Secret Manager:", error.message);
-      // Fall back to environment variables
       googleClientId = process.env.GOOGLE_CLIENT_ID || "";
       googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
     }
   }
 }
 
-// Function to check if Google OAuth is configured (checks current state)
+// Function to check if Google OAuth is configured
 export function getIsGoogleConfigured(): boolean {
   return Boolean(googleClientId && googleClientSecret);
 }
 
-// Function to configure Google OAuth Strategy (called after credentials are loaded)
+// Function to configure Google OAuth Strategy
+// IMPORTANT: This reads callbackURL fresh from environment each time
 export function configureGoogleStrategy(): void {
   if (!googleClientId || !googleClientSecret) {
     console.warn("[Passport] Cannot configure Google Strategy - credentials not loaded");
     return;
   }
 
-  // Check if strategy exists and if callbackURL has changed
-  if (passport._strategies.google && configuredCallbackURL === callbackURL) {
-    console.log("[Passport] Google Strategy already configured with correct callbackURL, skipping");
-    return;
-  }
+  // Get callback URL NOW - fresh from environment
+  const callbackURL = getCallbackURLFromEnv();
   
-  if (passport._strategies.google && configuredCallbackURL !== callbackURL) {
-    console.log("[Passport] Callback URL changed, reconfiguring strategy:", configuredCallbackURL, "->", callbackURL);
-    // Remove old strategy
+  // Always remove and recreate strategy to ensure fresh callbackURL
+  if (passport._strategies.google) {
+    console.log("[Passport] Removing existing Google Strategy to reconfigure");
     delete passport._strategies.google;
   }
 
   console.log("[Passport] Configuring Google OAuth strategy...");
   console.log("[Passport] Callback URL being used:", callbackURL);
-  // #region agent log
-  console.log("[DEBUG] configureGoogleStrategy: creating strategy with callbackURL", {
-    callbackURL,
-    hasStrategy: !!passport._strategies.google,
-    configuredCallbackURL,
-    hypothesisId: 'D'
-  });
-  fetch('http://127.0.0.1:7242/ingest/9afa031d-5536-40d9-b4f1-c4c6d0dd3f5b',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'passport.ts:82',message:'configureGoogleStrategy: creating strategy with callbackURL',data:{callbackURL,hasStrategy:!!passport._strategies.google,configuredCallbackURL},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
-  // #endregion
+  
   passport.use(
     new GoogleStrategy(
       {
@@ -211,14 +151,8 @@ export function configureGoogleStrategy(): void {
       }
     )
   );
-  // Track the callbackURL we used for this configuration
-  configuredCallbackURL = callbackURL;
+  
   console.log("[Passport] Google OAuth strategy configured successfully with callbackURL:", callbackURL);
-}
-
-// Configure immediately if credentials are available at module load
-if (googleClientId && googleClientSecret) {
-  configureGoogleStrategy();
 }
 
 // Serialize user for session
@@ -236,8 +170,9 @@ passport.deserializeUser(async (id: string, done) => {
   }
 });
 
-// Export callbackURL as a getter to get current value
+// Export callback URL getter
 export function getCallbackURL(): string {
-  return callbackURL;
+  return getCallbackURLFromEnv();
 }
 
+// NO auto-configuration at module load - wait for explicit call from routes
