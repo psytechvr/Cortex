@@ -40,17 +40,9 @@ export async function initializeGoogleOAuth(): Promise<void> {
   }
 }
 
-// Validate Google OAuth configuration
-const isGoogleConfigured = googleClientId && googleClientSecret;
-
-if (!isGoogleConfigured) {
-  console.warn("[Passport] Google OAuth credentials not configured. Google OAuth will not work.");
-  console.warn("[Passport] Required: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET");
-} else {
-  console.log("[Passport] Google OAuth configuration loaded:", {
-    clientID: googleClientId ? `${googleClientId.substring(0, 20)}...` : "NOT SET",
-    callbackURL,
-  });
+// Function to check if Google OAuth is configured (checks current state)
+export function getIsGoogleConfigured(): boolean {
+  return Boolean(googleClientId && googleClientSecret);
 }
 
 // Function to configure Google OAuth Strategy (called after credentials are loaded)
@@ -62,9 +54,11 @@ export function configureGoogleStrategy(): void {
 
   // Only configure if not already configured
   if (passport._strategies.google) {
+    console.log("[Passport] Google Strategy already configured, skipping");
     return;
   }
 
+  console.log("[Passport] Configuring Google OAuth strategy...");
   passport.use(
     new GoogleStrategy(
       {
@@ -139,6 +133,12 @@ export function configureGoogleStrategy(): void {
       }
     )
   );
+  console.log("[Passport] Google OAuth strategy configured successfully");
+}
+
+// Configure immediately if credentials are available at module load
+if (googleClientId && googleClientSecret) {
+  configureGoogleStrategy();
 }
 
 // Serialize user for session
@@ -156,5 +156,5 @@ passport.deserializeUser(async (id: string, done) => {
   }
 });
 
-export { isGoogleConfigured, callbackURL };
+export { callbackURL };
 
