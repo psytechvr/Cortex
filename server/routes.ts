@@ -84,8 +84,8 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Debug endpoint to check OAuth configuration
   app.get("/api/auth/debug", (req: any, res) => {
     const passportAny = passport as any;
-    const strategy = passportAny._strategies?.google;
-    const oauth2 = strategy?._oauth2;
+    const debugStrategy = passportAny._strategies?.google;
+    const oauth2 = debugStrategy?._oauth2;
     const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
     
     res.json({
@@ -99,7 +99,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ? "SET" : "NOT_SET",
         GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ? "SET" : "NOT_SET",
       },
-      strategyExists: !!strategy,
+      strategyExists: !!debugStrategy,
     });
   });
 
@@ -194,7 +194,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     // CRITICAL: Override the OAuth2 instance to ALWAYS use our explicit callbackURL
     // The passport-google-oauth20 library might construct redirect_uri from request headers
     // (req.protocol + req.get('host')) when getAuthorizeUrl() is called, so we override it
-    const strategy = passportAny._strategies?.google;
+    // Reuse the strategy variable declared earlier
     if (!strategy || !strategy._oauth2) {
       console.error("[Google OAuth] ❌❌❌ Strategy or OAuth2 instance not found - cannot force redirect URI");
       return res.status(500).json({ error: "OAuth strategy not configured" });
