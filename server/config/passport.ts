@@ -3,11 +3,42 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "../storage";
 import { InsertUser } from "../shared/schema";
 
-// Google OAuth configuration
-const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
+// Google OAuth configuration - loaded from environment or Secret Manager
+// Note: In Cloud Run, secrets mounted via --set-secrets are available as environment variables
+let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
 const callbackURL = process.env.GOOGLE_CALLBACK_URL || 
   `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
+
+// Function to initialize Google OAuth credentials (can be called asynchronously)
+export async function initializeGoogleOAuth(): Promise<void> {
+  // If already configured, skip
+  if (googleClientId && googleClientSecret) {
+    return;
+  }
+
+  // Try to load from Secret Manager if not in environment
+  if (!googleClientId || !googleClientSecret) {
+    try {
+      const { getSecret } = await import("../services/secretManager");
+      if (!googleClientId) {
+        googleClientId = await getSecret("GOOGLE_CLIENT_ID", "").catch(() => 
+          process.env.GOOGLE_CLIENT_ID || ""
+        );
+      }
+      if (!googleClientSecret) {
+        googleClientSecret = await getSecret("GOOGLE_CLIENT_SECRET", "").catch(() => 
+          process.env.GOOGLE_CLIENT_SECRET || ""
+        );
+      }
+    } catch (error: any) {
+      console.warn("[Passport] Failed to load Google OAuth secrets from Secret Manager:", error.message);
+      // Fall back to environment variables
+      googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+      googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
+    }
+  }
+}
 
 // Validate Google OAuth configuration
 const isGoogleConfigured = googleClientId && googleClientSecret;
@@ -22,8 +53,18 @@ if (!isGoogleConfigured) {
   });
 }
 
-// Configure Google OAuth Strategy
-if (isGoogleConfigured) {
+// Function to configure Google OAuth Strategy (called after credentials are loaded)
+export function configureGoogleStrategy(): void {
+  if (!googleClientId || !googleClientSecret) {
+    console.warn("[Passport] Cannot configure Google Strategy - credentials not loaded");
+    return;
+  }
+
+  // Only configure if not already configured
+  if (passport._strategies.google) {
+    return;
+  }
+
   passport.use(
     new GoogleStrategy(
       {
