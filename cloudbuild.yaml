@@ -30,7 +30,7 @@ steps:
       - '--image'
       - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
       - '--region'
-      - 'us-central1'
+      - 'us-west1'
       - '--platform'
       - 'managed'
       - '--allow-unauthenticated'
@@ -44,6 +44,8 @@ steps:
       - '300'
       - '--max-instances'
       - '10'
+      - '--set-env-vars'
+      - 'GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback,APP_BASE_URL=https://cortex-916037870846.us-west1.run.app'
 
 images:
   - 'gcr.io/$PROJECT_ID/cortex:$COMMIT_SHA'
