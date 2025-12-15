@@ -7,8 +7,19 @@ import { InsertUser } from "../shared/schema";
 // Note: In Cloud Run, secrets mounted via --set-secrets are available as environment variables
 let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
 let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
-const callbackURL = process.env.GOOGLE_CALLBACK_URL || 
+// Callback URL - can be updated dynamically
+let callbackURL = process.env.GOOGLE_CALLBACK_URL || 
   `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
+
+// Function to update callback URL (in case environment variables are loaded later)
+export function updateCallbackURL(): void {
+  const newCallbackURL = process.env.GOOGLE_CALLBACK_URL || 
+    `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
+  if (newCallbackURL !== callbackURL) {
+    console.log("[Passport] Callback URL updated:", callbackURL, "->", newCallbackURL);
+    callbackURL = newCallbackURL;
+  }
+}
 
 // Function to initialize Google OAuth credentials (can be called asynchronously)
 export async function initializeGoogleOAuth(): Promise<void> {
@@ -165,5 +176,8 @@ passport.deserializeUser(async (id: string, done) => {
   }
 });
 
-export { callbackURL };
+// Export callbackURL as a getter to get current value
+export function getCallbackURL(): string {
+  return callbackURL;
+}
 
