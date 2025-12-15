@@ -1,7 +1,7 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "../storage";
-import type { InsertUser } from "@shared/schema";
+import type { InsertUser } from "../../shared/schema";
 
 // Google OAuth credentials - loaded from environment or Secret Manager
 let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
