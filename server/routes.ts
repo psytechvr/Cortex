@@ -79,7 +79,8 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Debug endpoint to check OAuth configuration
   app.get("/api/auth/debug", (req: any, res) => {
-    const strategy = passport._strategies.google as any;
+    const passportAny = passport as any;
+    const strategy = passportAny._strategies?.google;
     const oauth2 = strategy?._oauth2;
     const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
     
@@ -105,7 +106,8 @@ export async function registerRoutes(app: Express): Promise<void> {
     const passportConfig = await import("./config/passport");
     const currentCallbackURL = passportConfig.getCallbackURL();
     
-    const strategy = passport._strategies.google as any;
+    const passportAny = passport as any;
+    const strategy = passportAny._strategies?.google;
     const oauth2 = strategy?._oauth2;
     const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
     

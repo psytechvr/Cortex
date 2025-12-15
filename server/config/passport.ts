@@ -1,7 +1,7 @@
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { storage } from "../storage";
-import { InsertUser } from "../shared/schema";
+import type { InsertUser } from "@shared/schema";
 
 // Google OAuth credentials - loaded from environment or Secret Manager
 let googleClientId = process.env.GOOGLE_CLIENT_ID || "";
@@ -69,9 +69,10 @@ export function configureGoogleStrategy(): void {
   const callbackURL = getCallbackURLFromEnv();
   
   // Always remove and recreate strategy to ensure fresh callbackURL
-  if (passport._strategies.google) {
+  const passportAny = passport as any;
+  if (passportAny._strategies?.google) {
     console.log("[Passport] Removing existing Google Strategy to reconfigure");
-    delete passport._strategies.google;
+    delete passportAny._strategies.google;
   }
 
   console.log("[Passport] Configuring Google OAuth strategy...");
