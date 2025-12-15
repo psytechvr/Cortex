@@ -10,9 +10,15 @@ let googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
 // Get callback URL LAZILY - reads from environment each time it's called
 // This ensures we get the correct value even if env vars are set after module load
 function getCallbackURLFromEnv(): string {
-  const url = process.env.GOOGLE_CALLBACK_URL || 
-    `${process.env.APP_BASE_URL || "http://localhost:5000"}/api/auth/google/callback`;
-  return url;
+  // REQUIRED: GOOGLE_CALLBACK_URL or APP_BASE_URL must be set
+  if (process.env.GOOGLE_CALLBACK_URL) {
+    return process.env.GOOGLE_CALLBACK_URL;
+  }
+  if (process.env.APP_BASE_URL) {
+    return `${process.env.APP_BASE_URL}/api/auth/google/callback`;
+  }
+  // No fallback - fail loudly if not configured
+  throw new Error("GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in environment variables");
 }
 
 // Function to initialize Google OAuth credentials (can be called asynchronously)

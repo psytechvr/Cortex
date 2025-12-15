@@ -342,7 +342,7 @@ async function reviewWithOpenRouter(
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
-      "HTTP-Referer": process.env.FRONTEND_URL || "http://localhost:5000",
+      "HTTP-Referer": process.env.FRONTEND_URL || process.env.APP_BASE_URL || "",
       "X-Title": "Cortex",
     },
     body: JSON.stringify({

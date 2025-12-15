@@ -125,7 +125,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
 
     // If there's a mismatch, reconfigure the strategy
-    if (actualRedirectUri !== currentCallbackURL && currentCallbackURL !== "http://localhost:5000/api/auth/google/callback") {
+    if (actualRedirectUri !== currentCallbackURL) {
       console.warn("[Google OAuth] MISMATCH DETECTED! Reconfiguring strategy...");
       console.warn("[Google OAuth] Expected:", currentCallbackURL);
       console.warn("[Google OAuth] Actual in strategy:", actualRedirectUri);
