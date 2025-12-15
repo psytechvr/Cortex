@@ -156,7 +156,7 @@ try {
     
     // Initialize secrets cache first (loads from Secret Manager or environment variables)
     try {
-      const { initializeSecretsCache, getCachedSecret } = await import("./services/secretsCache");
+      const { initializeSecretsCache, getCachedSecret } = await import("./services/secretsCache.js");
       await initializeSecretsCache();
       // Update session secret from cache
       sessionSecret = getCachedSecret("SESSION_SECRET", "change-me-in-production");
