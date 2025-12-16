@@ -39,7 +39,12 @@ export default function Login() {
   }, [currentUser, setLocation]);
 
   const handleGoogleLogin = () => {
-    window.location.href = "/api/auth/login";
+    // Check if user has a preferred client stored
+    const preferredClientId = localStorage.getItem("selectedClientId");
+    const loginUrl = preferredClientId 
+      ? `/api/auth/login?preferredClientId=${encodeURIComponent(preferredClientId)}`
+      : "/api/auth/login";
+    window.location.href = loginUrl;
   };
 
   return (

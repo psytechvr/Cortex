@@ -342,7 +342,84 @@ export async function registerRoutes(app: Express): Promise<void> {
         );
       }
 
-      // Use the first client association (or we could let them choose if multiple)
+      // If user has multiple clients, check if they have a preferred client stored
+      if (userClientUsers.length > 1) {
+        const preferredClientId = (req as any).session?.preferredClientId;
+        
+        // Check if preferred client is valid
+        if (preferredClientId) {
+          const preferredClient = userClientUsers.find(cu => cu.clientId === preferredClientId);
+          if (preferredClient) {
+            // Use preferred client
+            const userClient = preferredClient;
+            const userClientId = userClient.clientId;
+            
+            // Domain whitelist check
+            const settings = await storage.getPlatformSettings(userClientId);
+            if (
+              settings?.domainWhitelist?.enabled &&
+              settings.domainWhitelist.domains &&
+              settings.domainWhitelist.domains.length > 0
+            ) {
+              const userDomain = email.split("@")[1]?.toLowerCase();
+              const allowedDomains = settings.domainWhitelist.domains;
+              if (!userDomain || !allowedDomains.includes(userDomain)) {
+                // Domain not allowed, redirect to selection
+                (req as any).session.pendingUser = {
+                  id: user.id,
+                  email: user.email,
+                  firstName: user.firstName,
+                  lastName: user.lastName,
+                };
+                (req as any).session.save(() => {
+                  return res.redirect(`${frontendUrl}/select-client`);
+                });
+                return;
+              }
+            }
+            
+            const clientRole = userClient.role;
+            const { generateToken } = await import("./middleware/auth");
+            const jwt = generateToken({
+              id: user.id,
+              email: user.email,
+              clientId: userClientId,
+              role: clientRole,
+            });
+
+            const sessionToken = randomBytes(32).toString("hex");
+            (req as any).session.authToken = jwt;
+            (req as any).session.authTokenId = sessionToken;
+            (req as any).session.authTokenExpiry = Date.now() + 60000;
+
+            (req as any).session.save((err: any) => {
+              if (err) {
+                console.error("[Google OAuth] Error saving session:", err);
+                const encodedToken = encodeURIComponent(jwt);
+                return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+              }
+              return res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
+            });
+            return;
+          }
+        }
+        
+        // No valid preferred client, redirect to selection
+        console.log(`[Google OAuth] User ${user.id} (${email}) has ${userClientUsers.length} clients, redirecting to selection`);
+        // Store user info in session for client selection
+        (req as any).session.pendingUser = {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+        };
+        (req as any).session.save(() => {
+          return res.redirect(`${frontendUrl}/select-client`);
+        });
+        return;
+      }
+
+      // Single client - proceed with normal login
       const userClient = userClientUsers[0];
       const userClientId = userClient.clientId;
 
@@ -386,6 +463,166 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.error("[Routes] Error in Google OAuth callback:", error);
       console.error("[Routes] Error stack:", error?.stack);
       res.redirect(`${frontendUrl}/login?error=server_error`);
+    }
+  });
+
+  // Get user's available clients (for client selection page)
+  app.get("/api/auth/clients", async (req: any, res) => {
+    try {
+      const pendingUser = (req as any).session?.pendingUser;
+      if (!pendingUser) {
+        return res.status(401).json({ error: "No pending user session" });
+      }
+
+      const userClientUsers = await storage.getClientUsersForUser(pendingUser.id);
+      
+      // Fetch client details for each client
+      const clientsWithDetails = await Promise.all(
+        userClientUsers.map(async (cu) => {
+          const client = await storage.getClient(cu.clientId);
+          return {
+            id: cu.clientId,
+            name: client?.name || "Unknown Client",
+            role: cu.role,
+          };
+        })
+      );
+
+      res.json({ clients: clientsWithDetails });
+    } catch (error: any) {
+      console.error("[Routes] Error fetching user clients:", error);
+      res.status(500).json({ error: "Failed to fetch clients", details: error.message });
+    }
+  });
+
+  // Switch client - generates new JWT with selected client
+  // Supports both pending users (from selection page) and authenticated users (from UI switcher)
+  app.post("/api/auth/switch-client", async (req: any, res, next) => {
+    try {
+      const pendingUser = (req as any).session?.pendingUser;
+      
+      // If no pending user, try to authenticate
+      if (!pendingUser) {
+        const { authenticateToken } = await import("./middleware/auth");
+        return authenticateToken(req, res, async () => {
+          const authenticatedUser = (req as any).user;
+          if (!authenticatedUser) {
+            return res.status(401).json({ error: "Not authenticated" });
+          }
+          
+          const { clientId } = req.body;
+          if (!clientId) {
+            return res.status(400).json({ error: "clientId is required" });
+          }
+
+          // Verify user belongs to this client
+          const userClientUsers = await storage.getClientUsersForUser(authenticatedUser.id);
+          const selectedClient = userClientUsers.find(cu => cu.clientId === clientId);
+          
+          if (!selectedClient) {
+            return res.status(403).json({ error: "User does not belong to this client" });
+          }
+
+          // Get user details for domain whitelist check
+          const userDetails = await storage.getUser(authenticatedUser.id);
+          if (userDetails) {
+            const settings = await storage.getPlatformSettings(clientId);
+            if (
+              settings?.domainWhitelist?.enabled &&
+              settings.domainWhitelist.domains &&
+              settings.domainWhitelist.domains.length > 0
+            ) {
+              const userDomain = userDetails.email.split("@")[1]?.toLowerCase();
+              const allowedDomains = settings.domainWhitelist.domains;
+              if (!userDomain || !allowedDomains.includes(userDomain)) {
+                return res.status(403).json({ error: "Your email domain is not authorized for this client" });
+              }
+            }
+          }
+
+          // Generate new JWT with selected client
+          const { generateToken } = await import("./middleware/auth");
+          const jwt = generateToken({
+            id: authenticatedUser.id,
+            email: authenticatedUser.email,
+            clientId: clientId,
+            role: selectedClient.role,
+          });
+
+          res.json({ 
+            token: jwt,
+            clientId: clientId,
+            role: selectedClient.role,
+          });
+        });
+      }
+      
+      // Handle pending user (from selection page)
+      const userId = pendingUser.id;
+      const userEmail = pendingUser.email;
+
+      const { clientId } = req.body;
+      if (!clientId) {
+        return res.status(400).json({ error: "clientId is required" });
+      }
+
+      // Verify user belongs to this client
+      const userClientUsers = await storage.getClientUsersForUser(userId);
+      const selectedClient = userClientUsers.find(cu => cu.clientId === clientId);
+      
+      if (!selectedClient) {
+        return res.status(403).json({ error: "User does not belong to this client" });
+      }
+
+      // Get client details for domain whitelist check
+      const settings = await storage.getPlatformSettings(clientId);
+      if (
+        settings?.domainWhitelist?.enabled &&
+        settings.domainWhitelist.domains &&
+        settings.domainWhitelist.domains.length > 0
+      ) {
+        const userDomain = userEmail.split("@")[1]?.toLowerCase();
+        const allowedDomains = settings.domainWhitelist.domains;
+        if (!userDomain || !allowedDomains.includes(userDomain)) {
+          return res.status(403).json({ error: "Your email domain is not authorized for this client" });
+        }
+      }
+
+      // Generate JWT with selected client
+      const { generateToken } = await import("./middleware/auth");
+      const jwt = generateToken({
+        id: userId,
+        email: userEmail,
+        clientId: clientId,
+        role: selectedClient.role,
+      });
+
+      // If pending user, clear from session and create session token
+      if (pendingUser) {
+        delete (req as any).session.pendingUser;
+        const sessionToken = randomBytes(32).toString("hex");
+        (req as any).session.authToken = jwt;
+        (req as any).session.authTokenId = sessionToken;
+        (req as any).session.authTokenExpiry = Date.now() + 60000;
+
+        (req as any).session.save((err: any) => {
+          if (err) {
+            console.error("[Routes] Error saving session:", err);
+            return res.status(500).json({ error: "Failed to save session" });
+          }
+          res.json({ token: jwt, sessionToken });
+        });
+      } else {
+        // Authenticated user - just return new token
+        res.json({ 
+          token: jwt,
+          clientId: clientId,
+          role: selectedClient.role,
+        });
+      }
+    } catch (error: any) {
+      console.error("[Routes] Error switching client:", error);
+      res.status(500).json({ error: "Failed to switch client", details: error.message });
     }
   });
 
@@ -3340,6 +3577,18 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Get all clients the user belongs to
       const userClients = await storage.getClientUsersForUser(user.id);
       
+      // Fetch client details for each client
+      const clientsWithDetails = await Promise.all(
+        userClients.map(async (cu) => {
+          const client = await storage.getClient(cu.clientId);
+          return {
+            id: cu.clientId,
+            name: client?.name || "Unknown Client",
+            role: cu.role,
+          };
+        })
+      );
+      
       // If JWT token's clientId doesn't match any of the user's clients, use the first one
       // This handles the case where a user was added to a new client but hasn't logged out/in yet
       let effectiveClientId = user.clientId;
@@ -3367,6 +3616,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         firstName: userDetails.firstName,
         lastName: userDetails.lastName,
         isSuperAdmin,
+        availableClients: clientsWithDetails.length > 1 ? clientsWithDetails : undefined, // Only include if multiple clients
       });
     } catch (error: any) {
       console.error("[Routes] Error fetching current user:", error);

@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2 } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
@@ -47,6 +47,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [showClientManagement, setShowClientManagement] = useState(false);
   const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
   const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
+  const [showClientSwitcher, setShowClientSwitcher] = useState(false);
+  const [switchingClient, setSwitchingClient] = useState(false);
   
   const { isSuperAdmin } = useSuperAdmin();
 
@@ -61,6 +63,23 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   // Use clientRole if available, otherwise fall back to role
   const userRole = currentUser?.clientRole || currentUser?.role;
   const canCreateDelete = userRole === "owner" || userRole === "admin" || userRole === "editor";
+
+  // Close client switcher when clicking outside
+  const clientSwitcherRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (clientSwitcherRef.current && !clientSwitcherRef.current.contains(event.target as Node)) {
+        setShowClientSwitcher(false);
+      }
+    };
+
+    if (showClientSwitcher) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
+    }
+  }, [showClientSwitcher]);
 
   // Fetch campaigns
   const { data: campaigns = [], error: campaignsError } = useQuery<Campaign[]>({
@@ -875,6 +894,104 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         {!sidebarCollapsed && (
           <div className="border-t border-gray-200 p-4 flex-shrink-0">
             <CreditBalance />
+          </div>
+        )}
+
+        {/* Client Switcher - Only show if user has multiple clients */}
+        {!sidebarCollapsed && currentUser?.availableClients && currentUser.availableClients.length > 1 && (
+          <div className="border-t border-gray-200 p-4 flex-shrink-0">
+            <div className="relative" ref={clientSwitcherRef}>
+              <button
+                onClick={() => setShowClientSwitcher(!showClientSwitcher)}
+                className="w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-gray-600" />
+                  <span className="truncate">
+                    {currentUser.availableClients.find(c => c.id === currentUser.clientId)?.name || "Switch Client"}
+                  </span>
+                </div>
+                <ChevronDownIcon className={`w-4 h-4 text-gray-600 transition-transform ${showClientSwitcher ? "rotate-180" : ""}`} />
+              </button>
+              
+              {showClientSwitcher && (
+                <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-64 overflow-y-auto">
+                  {currentUser.availableClients.map((client) => (
+                    <button
+                      key={client.id}
+                      onClick={async () => {
+                        if (switchingClient || client.id === currentUser.clientId) {
+                          setShowClientSwitcher(false);
+                          return;
+                        }
+                        
+                        setSwitchingClient(true);
+                        try {
+                          const token = localStorage.getItem("token");
+                          const res = await fetch("/api/auth/switch-client", {
+                            method: "POST",
+                            headers: {
+                              "Content-Type": "application/json",
+                              Authorization: `Bearer ${token}`,
+                            },
+                            body: JSON.stringify({ clientId: client.id }),
+                          });
+
+                          if (!res.ok) {
+                            const errorData = await res.json().catch(() => ({ error: "Failed to switch client" }));
+                            throw new Error(errorData.error || "Failed to switch client");
+                          }
+
+                          const data = await res.json();
+                          
+                          // Update token in localStorage
+                          if (data.token) {
+                            localStorage.setItem("token", data.token);
+                            localStorage.setItem("selectedClientId", client.id);
+                          }
+
+                          // Invalidate queries to refresh user data
+                          queryClient.invalidateQueries({ queryKey: ["current-user"] });
+                          queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+                          queryClient.invalidateQueries({ queryKey: ["projects"] });
+                          queryClient.invalidateQueries({ queryKey: ["assessments"] });
+                          
+                          setShowClientSwitcher(false);
+                          
+                          // Reload page to ensure all data is refreshed
+                          window.location.reload();
+                        } catch (err: any) {
+                          console.error("[ProjectManager] Error switching client:", err);
+                          setAlert({ 
+                            message: err.message || "Failed to switch client", 
+                            variant: "error" 
+                          });
+                          setSwitchingClient(false);
+                        }
+                      }}
+                      disabled={switchingClient || client.id === currentUser.clientId}
+                      className={`w-full text-left px-3 py-2.5 text-sm hover:bg-gray-50 transition-colors ${
+                        client.id === currentUser.clientId
+                          ? "bg-blue-50 text-blue-700 font-medium"
+                          : "text-gray-700"
+                      } ${
+                        switchingClient ? "opacity-50 cursor-not-allowed" : ""
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{client.name}</p>
+                          <p className="text-xs text-gray-500 capitalize">Role: {client.role}</p>
+                        </div>
+                        {client.id === currentUser.clientId && (
+                          <span className="text-xs text-blue-600 font-medium">Current</span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

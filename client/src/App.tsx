@@ -5,6 +5,7 @@ import Admin from "./pages/admin";
 import Assessment from "./pages/assessment";
 import Login from "./pages/login";
 import AuthCallback from "./pages/auth-callback";
+import SelectClient from "./pages/select-client";
 import NotFound from "./pages/not-found";
 import { useCurrentUser } from "./hooks/useCurrentUser";
 import { useEffect } from "react";
@@ -108,6 +109,7 @@ function App() {
       <Switch>
         <Route path="/login" component={Login} />
         <Route path="/auth/callback" component={AuthCallback} />
+        <Route path="/select-client" component={SelectClient} />
         <Route path="/assessment/:publicUrl" component={Assessment} />
         <Route path="/admin">
           <ProtectedRoute component={Admin} />

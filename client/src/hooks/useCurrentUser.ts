@@ -9,6 +9,7 @@ export interface CurrentUser {
   firstName?: string;
   lastName?: string;
   isSuperAdmin?: boolean;
+  availableClients?: Array<{ id: string; name: string; role: string }>;
 }
 
 export interface UserPermission {
