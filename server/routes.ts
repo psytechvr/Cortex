@@ -85,13 +85,10 @@ export async function registerRoutes(app: Express): Promise<void> {
   app.get("/api/auth/debug", (req: any, res) => {
     const passportAny = passport as any;
     const debugStrategy = passportAny._strategies?.google;
-    const oauth2 = debugStrategy?._oauth2;
-    const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
     
     res.json({
       isConfigured: isGoogleConfigured,
       callbackURL: callbackURL,
-      actualRedirectUri: actualRedirectUri,
       env: {
         GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
         APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",

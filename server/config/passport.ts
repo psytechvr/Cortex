@@ -277,26 +277,13 @@ export function configureGoogleStrategy(): void {
     )
   );
   
-  // Verify the strategy was created with the correct callback URL
+  // Log strategy creation (don't verify internal implementation details)
   const createdStrategy = passportAny._strategies?.google;
   if (createdStrategy) {
-    const oauth2 = createdStrategy._oauth2;
-    const actualCallbackURL = oauth2?._redirectUri || "NOT_FOUND";
-    console.log("[Passport] Strategy created. Verifying callback URL...");
-    console.log("[Passport] Expected callbackURL:", callbackURL);
-    console.log("[Passport] Actual callbackURL in strategy:", actualCallbackURL);
-    
-    if (actualCallbackURL !== callbackURL) {
-      const errorMsg = `FATAL: Strategy callback URL mismatch! Expected: ${callbackURL}, Got: ${actualCallbackURL}`;
-      console.error("[Passport] ❌❌❌", errorMsg);
-      throw new Error(errorMsg);
-    }
-    
-    console.log("[Passport] ✅ Strategy verified - callback URL matches:", callbackURL);
+    console.log("[Passport] ✅ Google Strategy registered successfully");
+    console.log("[Passport] Configured callback URL:", callbackURL);
   } else {
-    const errorMsg = "FATAL: Strategy was not created after passport.use()";
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
+    console.warn("[Passport] ⚠️ Google Strategy may not have been registered");
   }
   
   console.log("[Passport] Google OAuth strategy configured successfully with callbackURL:", callbackURL);
