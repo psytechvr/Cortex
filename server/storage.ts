@@ -13,6 +13,12 @@ import {
   clientUsers,
   userAccessPermissions,
   userInvites,
+  subscriptionPlans,
+  subscriptions,
+  clientCredits,
+  creditTransactions,
+  blockCreditCosts,
+  proctoringCreditCosts,
   type Campaign,
   type InsertCampaign,
   type Project,
@@ -43,6 +49,18 @@ import {
   type InsertUserInvite,
   type LivenessCheck,
   type InsertLivenessCheck,
+  type SubscriptionPlan,
+  type InsertSubscriptionPlan,
+  type Subscription,
+  type InsertSubscription,
+  type ClientCredits,
+  type InsertClientCredits,
+  type CreditTransaction,
+  type InsertCreditTransaction,
+  type BlockCreditCost,
+  type InsertBlockCreditCost,
+  type ProctoringCreditCost,
+  type InsertProctoringCreditCost,
   livenessChecks,
 } from "../shared/schema";
 import { db } from "./db";
@@ -88,6 +106,35 @@ export class Storage {
       });
       throw error;
     }
+  }
+
+  async updateClient(id: string, updateClient: Partial<InsertClient>): Promise<Client> {
+    const [updated] = await db
+      .update(clients)
+      .set({ ...updateClient, updatedAt: new Date() })
+      .where(eq(clients.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getClientUsers(clientId: string): Promise<(ClientUser & { user: User })[]> {
+    const clientUsersList = await db
+      .select()
+      .from(clientUsers)
+      .where(eq(clientUsers.clientId, clientId));
+
+    // Fetch user details for each client user
+    const usersWithDetails = await Promise.all(
+      clientUsersList.map(async (cu) => {
+        const user = await this.getUser(cu.userId);
+        return {
+          ...cu,
+          user: user!,
+        };
+      })
+    );
+
+    return usersWithDetails.filter((item) => item.user !== undefined);
   }
 
   // Campaign methods
@@ -1287,6 +1334,209 @@ export class Storage {
       .where(eq(livenessChecks.id, id))
       .limit(1);
     return check || undefined;
+  }
+
+  // =============================================================================
+  // SUBSCRIPTION & CREDIT SYSTEM METHODS
+  // =============================================================================
+
+  // Subscription Plans
+  async getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return await db
+      .select()
+      .from(subscriptionPlans)
+      .orderBy(asc(subscriptionPlans.monthlyCredits));
+  }
+
+  async getSubscriptionPlan(id: string): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.id, id))
+      .limit(1);
+    return plan || undefined;
+  }
+
+  async createSubscriptionPlan(insertPlan: InsertSubscriptionPlan): Promise<SubscriptionPlan> {
+    const [plan] = await db.insert(subscriptionPlans).values([insertPlan]).returning();
+    return plan;
+  }
+
+  async updateSubscriptionPlan(id: string, updatePlan: Partial<InsertSubscriptionPlan>): Promise<SubscriptionPlan> {
+    const [updated] = await db
+      .update(subscriptionPlans)
+      .set({ ...updatePlan, updatedAt: new Date() })
+      .where(eq(subscriptionPlans.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Subscriptions
+  async getSubscriptionByClientId(clientId: string): Promise<Subscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.clientId, clientId))
+      .limit(1);
+    return subscription || undefined;
+  }
+
+  async createSubscription(insertSubscription: InsertSubscription): Promise<Subscription> {
+    const [subscription] = await db.insert(subscriptions).values([insertSubscription]).returning();
+    return subscription;
+  }
+
+  async updateSubscription(id: string, updateSubscription: Partial<InsertSubscription>): Promise<Subscription> {
+    const [updated] = await db
+      .update(subscriptions)
+      .set({ ...updateSubscription, updatedAt: new Date() })
+      .where(eq(subscriptions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getActiveSubscriptions(): Promise<Subscription[]> {
+    return await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.status, "active"))
+      .orderBy(asc(subscriptions.currentPeriodEnd));
+  }
+
+  // Client Credits
+  async getClientCredits(clientId: string): Promise<ClientCredits | undefined> {
+    const [credits] = await db
+      .select()
+      .from(clientCredits)
+      .where(eq(clientCredits.clientId, clientId))
+      .limit(1);
+    return credits || undefined;
+  }
+
+  async createClientCredits(insertCredits: InsertClientCredits): Promise<ClientCredits> {
+    const [credits] = await db.insert(clientCredits).values([insertCredits]).returning();
+    return credits;
+  }
+
+  async updateClientCredits(clientId: string, updateCredits: Partial<InsertClientCredits>): Promise<ClientCredits> {
+    const [updated] = await db
+      .update(clientCredits)
+      .set({ ...updateCredits, updatedAt: new Date() })
+      .where(eq(clientCredits.clientId, clientId))
+      .returning();
+    return updated;
+  }
+
+  async updateClientCreditsBalance(clientId: string, newBalance: number): Promise<ClientCredits> {
+    const [updated] = await db
+      .update(clientCredits)
+      .set({ balance: newBalance, updatedAt: new Date() })
+      .where(eq(clientCredits.clientId, clientId))
+      .returning();
+    return updated;
+  }
+
+  // Credit Transactions
+  async createCreditTransaction(insertTransaction: InsertCreditTransaction): Promise<CreditTransaction> {
+    const [transaction] = await db.insert(creditTransactions).values([insertTransaction]).returning();
+    return transaction;
+  }
+
+  async getCreditTransactions(clientId: string, limit: number = 100): Promise<CreditTransaction[]> {
+    return await db
+      .select()
+      .from(creditTransactions)
+      .where(eq(creditTransactions.clientId, clientId))
+      .orderBy(desc(creditTransactions.createdAt))
+      .limit(limit);
+  }
+
+  // Block Credit Costs
+  async getBlockCreditCosts(): Promise<BlockCreditCost[]> {
+    return await db
+      .select()
+      .from(blockCreditCosts)
+      .orderBy(asc(blockCreditCosts.blockType));
+  }
+
+  async getBlockCreditCost(blockType: string): Promise<BlockCreditCost | undefined> {
+    const [cost] = await db
+      .select()
+      .from(blockCreditCosts)
+      .where(eq(blockCreditCosts.blockType, blockType))
+      .limit(1);
+    return cost || undefined;
+  }
+
+  async upsertBlockCreditCost(blockType: string, creditCost: number): Promise<BlockCreditCost> {
+    const existing = await this.getBlockCreditCost(blockType);
+    if (existing) {
+      const [updated] = await db
+        .update(blockCreditCosts)
+        .set({ creditCost, updatedAt: new Date() })
+        .where(eq(blockCreditCosts.blockType, blockType))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(blockCreditCosts)
+        .values([{ blockType, creditCost }])
+        .returning();
+      return created;
+    }
+  }
+
+  // Proctoring Credit Costs
+  async getProctoringCreditCosts(): Promise<ProctoringCreditCost[]> {
+    return await db
+      .select()
+      .from(proctoringCreditCosts)
+      .orderBy(asc(proctoringCreditCosts.feature));
+  }
+
+  async getProctoringCreditCost(feature: string): Promise<ProctoringCreditCost | undefined> {
+    const [cost] = await db
+      .select()
+      .from(proctoringCreditCosts)
+      .where(eq(proctoringCreditCosts.feature, feature))
+      .limit(1);
+    return cost || undefined;
+  }
+
+  async upsertProctoringCreditCost(feature: string, creditCost: number): Promise<ProctoringCreditCost> {
+    const existing = await this.getProctoringCreditCost(feature);
+    if (existing) {
+      const [updated] = await db
+        .update(proctoringCreditCosts)
+        .set({ creditCost, updatedAt: new Date() })
+        .where(eq(proctoringCreditCosts.feature, feature))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(proctoringCreditCosts)
+        .values([{ feature, creditCost }])
+        .returning();
+      return created;
+    }
+  }
+
+  // Super Admin check
+  async isSuperAdmin(userId: string): Promise<boolean> {
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    return user?.isSuperAdmin || false;
+  }
+
+  // Get all clients (for super admin)
+  async getAllClients(): Promise<Client[]> {
+    return await db
+      .select()
+      .from(clients)
+      .orderBy(desc(clients.createdAt));
   }
 }
 

@@ -2,13 +2,16 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2 } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import AIAssessmentModal from "./AIAssessmentModal";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
+import { useSuperAdmin } from "../../hooks/useSuperAdmin";
+import ClientManagementModal from "./ClientManagementModal";
+import CreditBalance from "./CreditBalance";
 
 interface DeleteConfirmState {
   type: "campaign" | "project" | "assessment";
@@ -41,8 +44,11 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
+  const [showClientManagement, setShowClientManagement] = useState(false);
   const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
   const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
+  
+  const { isSuperAdmin } = useSuperAdmin();
 
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
@@ -860,9 +866,25 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
           </div>
         )}
 
-        {/* Platform Settings Section */}
+        {/* Credit Balance */}
+        {!sidebarCollapsed && (
+          <div className="border-t border-gray-200 p-4 flex-shrink-0">
+            <CreditBalance />
+          </div>
+        )}
+
+        {/* Super Admin & Platform Settings Section */}
         {!sidebarCollapsed && (
           <div className="border-t border-gray-200 p-4 flex-shrink-0 space-y-2">
+            {isSuperAdmin && (
+              <button
+                onClick={() => setShowClientManagement(true)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 hover:border-purple-400 transition-colors"
+              >
+                <Building2 className="w-5 h-5 text-purple-600" />
+                <span>Client Management</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 setPlatformSettingsSection("api-keys");
@@ -926,6 +948,13 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         <AssessmentSettingsModal
           assessment={settingsAssessment}
           onClose={() => setSettingsAssessment(null)}
+        />
+      )}
+
+      {/* Client Management Modal */}
+      {showClientManagement && (
+        <ClientManagementModal
+          onClose={() => setShowClientManagement(false)}
         />
       )}
 

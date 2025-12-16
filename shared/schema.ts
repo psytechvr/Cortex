@@ -35,6 +35,7 @@ export const users = pgTable("users", {
   twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   twoFactorSecret: text("two_factor_secret"),
   active: boolean("active").notNull().default(true), // Can disable users without deleting
+  isSuperAdmin: boolean("is_super_admin").notNull().default(false), // Super admin flag for SaaS management
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
@@ -42,6 +43,7 @@ export const users = pgTable("users", {
   googleIdIdx: index("users_google_id_idx").on(table.googleId),
   auth0IdIdx: index("users_auth0_id_idx").on(table.auth0Id),
   activeIdx: index("users_active_idx").on(table.active),
+  superAdminIdx: index("users_super_admin_idx").on(table.isSuperAdmin),
 }));
 
 // Clients schema - for multi-tenant management
@@ -50,10 +52,12 @@ export const clients = pgTable("clients", {
   name: text("name").notNull(),
   description: text("description"),
   active: boolean("active").notNull().default(true),
+  subscriptionId: varchar("subscription_id"), // FK to subscriptions (defined later to avoid circular reference)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
   activeIdx: index("clients_active_idx").on(table.active),
+  subscriptionIdIdx: index("clients_subscription_id_idx").on(table.subscriptionId),
 }));
 
 // Client users - many-to-many relationship
@@ -504,6 +508,95 @@ export const webhookEvents = pgTable("webhook_events", {
 }));
 
 // =============================================================================
+// SUBSCRIPTION & CREDIT SYSTEM
+// =============================================================================
+
+// Subscription plans - defines available plans (Starter, Basic, Pro, Enterprise)
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(), // "Starter", "Basic", "Pro", "Enterprise"
+  monthlyCredits: integer("monthly_credits").notNull(), // Base credits per month
+  priceMonthly: integer("price_monthly"), // Monthly price in cents (nullable)
+  priceYearly: integer("price_yearly"), // Yearly price in cents (nullable)
+  active: boolean("active").notNull().default(true), // Whether plan is available for new subscriptions
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  nameIdx: index("subscription_plans_name_idx").on(table.name),
+  activeIdx: index("subscription_plans_active_idx").on(table.active),
+}));
+
+// Subscriptions - links clients to plans
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().unique().references(() => clients.id, { onDelete: "cascade" }),
+  planId: varchar("plan_id").notNull().references(() => subscriptionPlans.id, { onDelete: "restrict" }),
+  status: text("status").notNull().default("active"), // "active", "cancelled", "suspended"
+  billingCycle: text("billing_cycle").notNull().default("monthly"), // "monthly", "yearly"
+  currentPeriodStart: timestamp("current_period_start").notNull(),
+  currentPeriodEnd: timestamp("current_period_end").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  clientIdIdx: index("subscriptions_client_id_idx").on(table.clientId),
+  planIdIdx: index("subscriptions_plan_id_idx").on(table.planId),
+  statusIdx: index("subscriptions_status_idx").on(table.status),
+}));
+
+// Client credits - current credit balance per client
+export const clientCredits = pgTable("client_credits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().unique().references(() => clients.id, { onDelete: "cascade" }),
+  balance: integer("balance").notNull().default(0), // Current credit balance
+  lastRefillAt: timestamp("last_refill_at"), // Last monthly refill
+  nextRefillAt: timestamp("next_refill_at"), // Next scheduled refill
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  clientIdIdx: index("client_credits_client_id_idx").on(table.clientId),
+}));
+
+// Credit transactions - audit trail of all credit changes
+export const creditTransactions = pgTable("credit_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // "refill", "purchase", "deduction", "adjustment"
+  amount: integer("amount").notNull(), // Positive for refill/purchase, negative for deduction
+  balanceAfter: integer("balance_after").notNull(), // Credit balance after transaction
+  referenceType: text("reference_type"), // "subscription", "assessment_submission", "manual", "purchase"
+  referenceId: varchar("reference_id"), // ID of related entity
+  description: text("description"), // Human-readable description
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  clientIdIdx: index("credit_transactions_client_id_idx").on(table.clientId),
+  typeIdx: index("credit_transactions_type_idx").on(table.type),
+  createdAtIdx: index("credit_transactions_created_at_idx").on(table.createdAt),
+  clientCreatedIdx: index("credit_transactions_client_created_idx").on(table.clientId, table.createdAt),
+}));
+
+// Block credit costs - configurable credit costs per block type
+export const blockCreditCosts = pgTable("block_credit_costs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  blockType: text("block_type").notNull().unique(), // "multiple_choice", "video_response", etc.
+  creditCost: integer("credit_cost").notNull().default(1), // Credits required for this block type
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  blockTypeIdx: index("block_credit_costs_block_type_idx").on(table.blockType),
+}));
+
+// Proctoring credit costs - configurable costs for proctoring features
+export const proctoringCreditCosts = pgTable("proctoring_credit_costs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  feature: text("feature").notNull().unique(), // "video_proctoring", "liveness_check"
+  creditCost: integer("credit_cost").notNull().default(1), // Credits required per assessment submission
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  featureIdx: index("proctoring_credit_costs_feature_idx").on(table.feature),
+}));
+
+// =============================================================================
 // PLATFORM SETTINGS
 // =============================================================================
 
@@ -637,6 +730,41 @@ export const insertPlatformSettingsSchema = createInsertSchema(platformSettings)
   updatedAt: true,
 });
 
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertClientCreditsSchema = createInsertSchema(clientCredits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCreditTransactionSchema = createInsertSchema(creditTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBlockCreditCostSchema = createInsertSchema(blockCreditCosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProctoringCreditCostSchema = createInsertSchema(proctoringCreditCosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // =============================================================================
 // EXPORT TYPES
 // =============================================================================
@@ -671,4 +799,16 @@ export type UserInvite = typeof userInvites.$inferSelect;
 export type InsertUserInvite = typeof userInvites.$inferInsert;
 export type LivenessCheck = typeof livenessChecks.$inferSelect;
 export type InsertLivenessCheck = typeof livenessChecks.$inferInsert;
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+export type ClientCredits = typeof clientCredits.$inferSelect;
+export type InsertClientCredits = z.infer<typeof insertClientCreditsSchema>;
+export type CreditTransaction = typeof creditTransactions.$inferSelect;
+export type InsertCreditTransaction = z.infer<typeof insertCreditTransactionSchema>;
+export type BlockCreditCost = typeof blockCreditCosts.$inferSelect;
+export type InsertBlockCreditCost = z.infer<typeof insertBlockCreditCostSchema>;
+export type ProctoringCreditCost = typeof proctoringCreditCosts.$inferSelect;
+export type InsertProctoringCreditCost = z.infer<typeof insertProctoringCreditCostSchema>;
 

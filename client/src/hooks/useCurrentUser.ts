@@ -8,6 +8,7 @@ export interface CurrentUser {
   clientRole?: string;
   firstName?: string;
   lastName?: string;
+  isSuperAdmin?: boolean;
 }
 
 export interface UserPermission {

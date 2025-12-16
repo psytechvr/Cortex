@@ -249,6 +249,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
   };
 
   // Submit assessment mutation
+  const [creditsDeducted, setCreditsDeducted] = useState<number | null>(null);
+
   const submitAssessment = useMutation({
     mutationFn: async () => {
       if (!assessmentData) throw new Error("Assessment not loaded");
@@ -417,12 +419,21 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       console.log("[AssessmentTaker] Submission successful:", result);
       return result;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setSubmitted(true);
+      if (result.creditsDeducted) {
+        setCreditsDeducted(result.creditsDeducted);
+        console.log(`[AssessmentTaker] ${result.creditsDeducted} credits deducted`);
+      }
     },
     onError: (error) => {
       console.error("[AssessmentTaker] Submission failed:", error);
-      alert(`Failed to submit assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      // Check if it's a credit error (402)
+      if (error instanceof Error && error.message.includes("Insufficient credits")) {
+        alert(`Cannot submit assessment: ${error.message}\n\nPlease contact your administrator to add more credits.`);
+      } else {
+        alert(`Failed to submit assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      }
     },
   });
 
@@ -1292,9 +1303,16 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
           <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
           <h2 className="text-2xl font-semibold text-gray-900 mb-2">Thank You!</h2>
-          <p className="text-gray-600">
+          <p className="text-gray-600 mb-4">
             Your assessment has been submitted successfully.
           </p>
+          {creditsDeducted !== null && (
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-sm text-blue-800">
+                <strong>{creditsDeducted}</strong> credit{creditsDeducted !== 1 ? "s" : ""} deducted from your account.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     );

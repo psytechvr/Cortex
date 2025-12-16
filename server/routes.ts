@@ -660,6 +660,27 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(403).json({ error: "Assessment is not published" });
       }
 
+      // Check credit balance before allowing submission
+      const blocks = await storage.getBlocks(assessment.id);
+      const { calculateSubmissionCost, checkCreditBalance, deductCredits } = await import("./services/creditService.js");
+      
+      const requiredCredits = await calculateSubmissionCost(assessment, blocks);
+      const { hasEnough, currentBalance } = await checkCreditBalance(assessment.clientId, requiredCredits);
+      
+      if (!hasEnough) {
+        console.log("[Routes] Insufficient credits:", {
+          required: requiredCredits,
+          current: currentBalance,
+          clientId: assessment.clientId,
+        });
+        return res.status(402).json({
+          error: "Insufficient credits",
+          message: `This assessment requires ${requiredCredits} credits, but you only have ${currentBalance} credits remaining.`,
+          required: requiredCredits,
+          current: currentBalance,
+        });
+      }
+
       const { email, firstName, lastName, name, responses, integrityViolations, systemInfo, faceEmbedding, countdownScreenshot, oneMinuteScreenshot, twoMinuteScreenshot, photoIdScreenshot } = req.body;
       
       console.log("[Routes] Screenshot data received:", {
@@ -1696,6 +1717,26 @@ export async function registerRoutes(app: Express): Promise<void> {
         });
       }
 
+      // Deduct credits after successful submission
+      try {
+        await deductCredits(
+          assessment.clientId,
+          requiredCredits,
+          "assessment_submission",
+          submission.id,
+          `Assessment submission: ${assessment.name}`
+        );
+        console.log("[Routes] Credits deducted:", {
+          clientId: assessment.clientId,
+          amount: requiredCredits,
+          submissionId: submission.id,
+        });
+      } catch (creditError: any) {
+        // Log error but don't fail submission - credits were already checked
+        console.error("[Routes] Error deducting credits (submission already created):", creditError);
+        // Note: In production, you might want to handle this differently (e.g., queue for retry)
+      }
+
       // Trigger webhooks for all active API keys with webhook URLs
       try {
         const apiKeys = await storage.getApiKeys(assessment.clientId);
@@ -1714,7 +1755,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         console.error("[Routes] Error triggering webhooks:", webhookError);
       }
 
-      res.json({ success: true, submissionId: submission.id });
+      res.json({ success: true, submissionId: submission.id, creditsDeducted: requiredCredits });
     } catch (error: any) {
       console.error("[Routes] Error submitting assessment:", error);
       console.error("[Routes] Error details:", {
@@ -3302,6 +3343,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       const usersForClient = await storage.getUsersForClient(user.clientId);
       const clientUser = usersForClient.find(u => u.id === user.id);
       
+      const isSuperAdmin = await storage.isSuperAdmin(userDetails.id);
+      
       res.json({
         id: userDetails.id,
         email: userDetails.email,
@@ -3310,6 +3353,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         clientRole: clientUser?.clientRole || userDetails.role,
         firstName: userDetails.firstName,
         lastName: userDetails.lastName,
+        isSuperAdmin,
       });
     } catch (error: any) {
       console.error("[Routes] Error fetching current user:", error);
@@ -3481,6 +3525,25 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Client Credits (for regular clients to view their balance)
+  adminRouter.get("/credits", async (req: any, res) => {
+    try {
+      const clientId = req.user.clientId;
+      const credits = await storage.getClientCredits(clientId);
+      const transactions = await storage.getCreditTransactions(clientId, 10); // Last 10 transactions
+      res.json({
+        credits: credits || { balance: 0, lastRefillAt: null, nextRefillAt: null },
+        recentTransactions: transactions,
+      });
+    } catch (error: any) {
+      console.error("[Routes] Error fetching client credits:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch credits",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   // User Access Permissions
   adminRouter.get("/users/:id/permissions", async (req: any, res) => {
     try {
@@ -3545,6 +3608,303 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   // Mount admin router
   app.use("/api/admin", adminRouter);
+
+  // =============================================================================
+  // SUPER ADMIN ROUTES (Protected - Super Admin Only)
+  // =============================================================================
+
+  // Import super admin middleware
+  const { requireSuperAdmin } = await import("./middleware/superAdmin.js");
+
+  const superAdminRouter = Router();
+  superAdminRouter.use(authenticateToken as any as (req: any, res: any, next: any) => void);
+  superAdminRouter.use(requireSuperAdmin as any as (req: any, res: any, next: any) => void);
+
+  // Clients management
+  superAdminRouter.get("/clients", async (req: any, res) => {
+    try {
+      const allClients = await storage.getAllClients();
+      // Enrich with subscription and credit info
+      const clientsWithDetails = await Promise.all(
+        allClients.map(async (client) => {
+          const subscription = client.subscriptionId
+            ? await storage.getSubscriptionByClientId(client.id)
+            : null;
+          const plan = subscription
+            ? await storage.getSubscriptionPlan(subscription.planId)
+            : null;
+          const credits = await storage.getClientCredits(client.id);
+          return {
+            ...client,
+            subscription: subscription ? { ...subscription, plan } : null,
+            credits: credits || { balance: 0, lastRefillAt: null, nextRefillAt: null },
+          };
+        })
+      );
+      res.json(clientsWithDetails);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching clients:", error);
+      res.status(500).json({ error: "Failed to fetch clients", details: error.message });
+    }
+  });
+
+  superAdminRouter.post("/clients", async (req: any, res) => {
+    try {
+      const { name, description } = req.body;
+      const client = await storage.createClient({
+        name,
+        description: description || null,
+        active: true,
+      });
+      res.json(client);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error creating client:", error);
+      res.status(500).json({ error: "Failed to create client", details: error.message });
+    }
+  });
+
+  superAdminRouter.put("/clients/:id", async (req: any, res) => {
+    try {
+      const { name, description, active } = req.body;
+      const client = await storage.getClient(req.params.id);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      const updated = await storage.updateClient(req.params.id, {
+        name,
+        description,
+        active,
+      });
+      res.json(updated);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error updating client:", error);
+      res.status(500).json({ error: "Failed to update client", details: error.message });
+    }
+  });
+
+  // Client users management
+  superAdminRouter.get("/clients/:id/users", async (req: any, res) => {
+    try {
+      const clientUsers = await storage.getClientUsers(req.params.id);
+      res.json(clientUsers);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching client users:", error);
+      res.status(500).json({ error: "Failed to fetch client users", details: error.message });
+    }
+  });
+
+  superAdminRouter.post("/clients/:id/users", async (req: any, res) => {
+    try {
+      const { userId, role } = req.body;
+      await storage.addUserToClient(req.params.id, userId, role || "viewer");
+      const clientUsers = await storage.getClientUsers(req.params.id);
+      res.json(clientUsers);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error adding user to client:", error);
+      res.status(500).json({ error: "Failed to add user to client", details: error.message });
+    }
+  });
+
+  superAdminRouter.put("/clients/:id/users/:userId", async (req: any, res) => {
+    try {
+      const { role } = req.body;
+      await storage.updateClientUserRole(req.params.id, req.params.userId, role);
+      const clientUsers = await storage.getClientUsers(req.params.id);
+      res.json(clientUsers);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error updating client user role:", error);
+      res.status(500).json({ error: "Failed to update client user role", details: error.message });
+    }
+  });
+
+  superAdminRouter.delete("/clients/:id/users/:userId", async (req: any, res) => {
+    try {
+      await storage.removeUserFromClient(req.params.id, req.params.userId);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error removing user from client:", error);
+      res.status(500).json({ error: "Failed to remove user from client", details: error.message });
+    }
+  });
+
+  // Subscription plans management
+  superAdminRouter.get("/plans", async (req: any, res) => {
+    try {
+      const plans = await storage.getSubscriptionPlans();
+      res.json(plans);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching subscription plans:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plans", details: error.message });
+    }
+  });
+
+  superAdminRouter.post("/plans", async (req: any, res) => {
+    try {
+      const { name, monthlyCredits, priceMonthly, priceYearly, active } = req.body;
+      const plan = await storage.createSubscriptionPlan({
+        name,
+        monthlyCredits,
+        priceMonthly: priceMonthly || null,
+        priceYearly: priceYearly || null,
+        active: active !== undefined ? active : true,
+      });
+      res.json(plan);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error creating subscription plan:", error);
+      res.status(500).json({ error: "Failed to create subscription plan", details: error.message });
+    }
+  });
+
+  superAdminRouter.put("/plans/:id", async (req: any, res) => {
+    try {
+      const { name, monthlyCredits, priceMonthly, priceYearly, active } = req.body;
+      const plan = await storage.updateSubscriptionPlan(req.params.id, {
+        name,
+        monthlyCredits,
+        priceMonthly,
+        priceYearly,
+        active,
+      });
+      res.json(plan);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error updating subscription plan:", error);
+      res.status(500).json({ error: "Failed to update subscription plan", details: error.message });
+    }
+  });
+
+  // Client subscription management
+  superAdminRouter.post("/clients/:id/subscription", async (req: any, res) => {
+    try {
+      const { planId, billingCycle } = req.body;
+      const client = await storage.getClient(req.params.id);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      // Check if subscription exists
+      let subscription = await storage.getSubscriptionByClientId(req.params.id);
+      const now = new Date();
+      const periodEnd = new Date(now);
+      periodEnd.setMonth(periodEnd.getMonth() + (billingCycle === "yearly" ? 12 : 1));
+
+      if (subscription) {
+        // Update existing subscription
+        subscription = await storage.updateSubscription(subscription.id, {
+          planId,
+          billingCycle: billingCycle || "monthly",
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          status: "active",
+        });
+      } else {
+        // Create new subscription
+        subscription = await storage.createSubscription({
+          clientId: req.params.id,
+          planId,
+          billingCycle: billingCycle || "monthly",
+          status: "active",
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+        });
+        // Update client with subscription ID
+        await storage.updateClient(req.params.id, { subscriptionId: subscription.id });
+      }
+
+      // Initialize or update client credits
+      let clientCredits = await storage.getClientCredits(req.params.id);
+      if (!clientCredits) {
+        const plan = await storage.getSubscriptionPlan(planId);
+        clientCredits = await storage.createClientCredits({
+          clientId: req.params.id,
+          balance: plan?.monthlyCredits || 0,
+          nextRefillAt: periodEnd,
+        });
+      }
+
+      res.json({ subscription, credits: clientCredits });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error managing client subscription:", error);
+      res.status(500).json({ error: "Failed to manage subscription", details: error.message });
+    }
+  });
+
+  // Client credits management
+  superAdminRouter.get("/clients/:id/credits", async (req: any, res) => {
+    try {
+      const credits = await storage.getClientCredits(req.params.id);
+      const transactions = await storage.getCreditTransactions(req.params.id, 100);
+      res.json({
+        credits: credits || { balance: 0, lastRefillAt: null, nextRefillAt: null },
+        transactions,
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching client credits:", error);
+      res.status(500).json({ error: "Failed to fetch client credits", details: error.message });
+    }
+  });
+
+  superAdminRouter.post("/clients/:id/credits/adjust", async (req: any, res) => {
+    try {
+      const { amount, description } = req.body;
+      const { addCredits } = await import("./services/creditService.js");
+      const newBalance = await addCredits(
+        req.params.id,
+        amount,
+        "adjustment",
+        "manual",
+        undefined,
+        description || `Manual credit adjustment: ${amount > 0 ? "+" : ""}${amount} credits`
+      );
+      res.json({ balance: newBalance });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error adjusting client credits:", error);
+      res.status(500).json({ error: "Failed to adjust credits", details: error.message });
+    }
+  });
+
+  // Credit cost configuration
+  superAdminRouter.get("/credit-costs", async (req: any, res) => {
+    try {
+      const blockCosts = await storage.getBlockCreditCosts();
+      const proctoringCosts = await storage.getProctoringCreditCosts();
+      res.json({ blocks: blockCosts, proctoring: proctoringCosts });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching credit costs:", error);
+      res.status(500).json({ error: "Failed to fetch credit costs", details: error.message });
+    }
+  });
+
+  superAdminRouter.put("/credit-costs/blocks", async (req: any, res) => {
+    try {
+      const { costs } = req.body; // Array of { blockType, creditCost }
+      const updated = await Promise.all(
+        costs.map((cost: { blockType: string; creditCost: number }) =>
+          storage.upsertBlockCreditCost(cost.blockType, cost.creditCost)
+        )
+      );
+      res.json(updated);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error updating block credit costs:", error);
+      res.status(500).json({ error: "Failed to update block credit costs", details: error.message });
+    }
+  });
+
+  superAdminRouter.put("/credit-costs/proctoring", async (req: any, res) => {
+    try {
+      const { costs } = req.body; // Array of { feature, creditCost }
+      const updated = await Promise.all(
+        costs.map((cost: { feature: string; creditCost: number }) =>
+          storage.upsertProctoringCreditCost(cost.feature, cost.creditCost)
+        )
+      );
+      res.json(updated);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error updating proctoring credit costs:", error);
+      res.status(500).json({ error: "Failed to update proctoring credit costs", details: error.message });
+    }
+  });
+
+  app.use("/api/super-admin", superAdminRouter);
   
   // Debug: Log all registered admin routes
   console.log("[Routes] Registered admin routes:");
