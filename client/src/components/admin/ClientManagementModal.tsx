@@ -148,6 +148,11 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
     queryKey: ["client-credits", selectedClient?.id],
     queryFn: async () => {
       if (!selectedClient) return { credits: null, transactions: [] };
+      
+      // Use credits from selectedClient if available (from the clients list)
+      // This ensures we show the correct balance immediately
+      const creditsFromClient = selectedClient.credits;
+      
       const res = await fetch(`/api/super-admin/clients/${selectedClient.id}/credits`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -157,10 +162,26 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
         const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.error || "Failed to fetch credits");
       }
-      return res.json();
+      const data = await res.json();
+      
+      // If endpoint returns default (balance 0) but selectedClient has credits, prefer selectedClient's credits
+      // This handles the case where credits exist but weren't returned by the endpoint
+      if (data.credits && data.credits.balance === 0 && selectedClient.credits && selectedClient.credits.balance > 0) {
+        return {
+          credits: selectedClient.credits,
+          transactions: data.transactions || [],
+        };
+      }
+      
+      return data;
     },
     enabled: !!selectedClient && clientTab === "credits",
     retry: false,
+    // Use credits from selectedClient as initial data
+    initialData: selectedClient?.credits ? {
+      credits: selectedClient.credits,
+      transactions: [],
+    } : undefined,
   });
 
   // Fetch credit costs

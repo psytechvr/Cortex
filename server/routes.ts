@@ -3856,7 +3856,23 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Client credits management
   superAdminRouter.get("/clients/:id/credits", async (req: any, res) => {
     try {
-      const credits = await storage.getClientCredits(req.params.id);
+      let credits = await storage.getClientCredits(req.params.id);
+      
+      // If credits don't exist but client has a subscription, initialize them
+      if (!credits) {
+        const subscription = await storage.getSubscriptionByClientId(req.params.id);
+        if (subscription && subscription.status === "active") {
+          const plan = await storage.getSubscriptionPlan(subscription.planId);
+          if (plan) {
+            credits = await storage.createClientCredits({
+              clientId: req.params.id,
+              balance: plan.monthlyCredits,
+              nextRefillAt: subscription.currentPeriodEnd,
+            });
+          }
+        }
+      }
+      
       const transactions = await storage.getCreditTransactions(req.params.id, 100);
       res.json({
         credits: credits || { balance: 0, lastRefillAt: null, nextRefillAt: null },
