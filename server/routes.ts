@@ -3726,12 +3726,39 @@ export async function registerRoutes(app: Express): Promise<void> {
   superAdminRouter.post("/clients/:id/users", async (req: any, res) => {
     try {
       const { userId, role } = req.body;
+      
+      // Check if user is already in the client
+      const existingClientUsers = await storage.getClientUsers(req.params.id);
+      const existingUser = existingClientUsers.find((cu: any) => cu.userId === userId);
+      
+      if (existingUser) {
+        // User already exists, just update the role if different
+        if (existingUser.role !== role) {
+          await storage.updateClientUserRole(req.params.id, userId, role || "viewer");
+        }
+        const clientUsers = await storage.getClientUsers(req.params.id);
+        return res.json(clientUsers);
+      }
+      
+      // Add new user to client
       await storage.addUserToClient(req.params.id, userId, role || "viewer");
       const clientUsers = await storage.getClientUsers(req.params.id);
       res.json(clientUsers);
     } catch (error: any) {
       console.error("[SuperAdmin] Error adding user to client:", error);
-      res.status(500).json({ error: "Failed to add user to client", details: error.message });
+      
+      // Check if it's a duplicate key error (user already exists)
+      if (error.code === "23505" || error.message?.includes("duplicate") || error.message?.includes("unique")) {
+        // User already exists, just return the current list
+        try {
+          const clientUsers = await storage.getClientUsers(req.params.id);
+          return res.json(clientUsers);
+        } catch (fetchError: any) {
+          res.status(500).json({ error: "Failed to add user to client", details: error.message });
+        }
+      } else {
+        res.status(500).json({ error: "Failed to add user to client", details: error.message });
+      }
     }
   });
 

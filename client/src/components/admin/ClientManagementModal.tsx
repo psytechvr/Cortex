@@ -418,8 +418,15 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
         },
         body: JSON.stringify({ userId, role }),
       });
-      if (!res.ok) throw new Error("Failed to add user to client");
-      return res.json();
+      
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        const errorMessage = errorData.error || errorData.details || `Failed to add user to client: ${res.status} ${res.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      const result = await res.json();
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient?.id] });
@@ -429,6 +436,9 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
       setAlert({ message: `User "${newUserEmail}" added successfully to client`, variant: "success" });
     },
     onError: (error: Error) => {
+      // Check if the error might be a false positive (user was actually added)
+      // Invalidate queries anyway to refresh the list
+      queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient?.id] });
       setAlert({ message: `Failed to add user: ${error.message}`, variant: "error" });
     },
   });
