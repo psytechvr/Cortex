@@ -144,7 +144,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   });
 
   // Fetch client credits and transactions
-  const { data: creditsData } = useQuery<{ credits: Client["credits"]; transactions: CreditTransaction[] }>({
+  const { data: creditsData, isLoading: creditsLoading, error: creditsError } = useQuery<{ credits: Client["credits"]; transactions: CreditTransaction[] }>({
     queryKey: ["client-credits", selectedClient?.id],
     queryFn: async () => {
       if (!selectedClient) return { credits: null, transactions: [] };
@@ -153,10 +153,14 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch credits");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to fetch credits");
+      }
       return res.json();
     },
     enabled: !!selectedClient && clientTab === "credits",
+    retry: false,
   });
 
   // Fetch credit costs
@@ -853,73 +857,94 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                       </div>
                     )}
 
-                    {clientTab === "credits" && creditsData && (
+                    {clientTab === "credits" && (
                       <div className="space-y-4">
-                        <div className="border border-gray-200 rounded-lg p-4">
-                          <h4 className="font-semibold text-gray-900 mb-2">Current Balance</h4>
-                          <p className="text-3xl font-bold text-blue-600">{creditsData.credits?.balance || 0}</p>
-                          <p className="text-sm text-gray-500 mt-1">
-                            Next refill: {creditsData.credits?.nextRefillAt ? new Date(creditsData.credits.nextRefillAt).toLocaleDateString() : "N/A"}
-                          </p>
-                        </div>
-
-                        <div className="border border-gray-200 rounded-lg p-4">
-                          <h4 className="font-semibold text-gray-900 mb-4">Adjust Credits</h4>
-                          <div className="space-y-3">
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Amount</label>
-                              <input
-                                type="number"
-                                value={creditAdjustment.amount || ""}
-                                onChange={(e) => setCreditAdjustment({ ...creditAdjustment, amount: parseInt(e.target.value) || 0 })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                                placeholder="Enter amount (positive or negative)"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                              <input
-                                type="text"
-                                value={creditAdjustment.description}
-                                onChange={(e) => setCreditAdjustment({ ...creditAdjustment, description: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                                placeholder="Optional description"
-                              />
-                            </div>
-                            <button
-                              onClick={() => {
-                                adjustCreditsMutation.mutate({
-                                  clientId: selectedClient.id,
-                                  amount: creditAdjustment.amount,
-                                  description: creditAdjustment.description,
-                                });
-                              }}
-                              className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                            >
-                              Adjust Credits
-                            </button>
+                        {creditsLoading && (
+                          <div className="text-center py-12 text-gray-500">Loading credits...</div>
+                        )}
+                        {creditsError && (
+                          <div className="border border-red-200 rounded-lg p-4 bg-red-50">
+                            <p className="text-red-800 text-sm">
+                              Error loading credits: {creditsError instanceof Error ? creditsError.message : "Unknown error"}
+                            </p>
                           </div>
-                        </div>
+                        )}
+                        {!creditsLoading && !creditsError && creditsData && (
+                          <>
+                            <div className="border border-gray-200 rounded-lg p-4">
+                              <h4 className="font-semibold text-gray-900 mb-2">Current Balance</h4>
+                              <p className="text-3xl font-bold text-blue-600">{creditsData.credits?.balance || 0}</p>
+                              <p className="text-sm text-gray-500 mt-1">
+                                Next refill: {creditsData.credits?.nextRefillAt ? new Date(creditsData.credits.nextRefillAt).toLocaleDateString() : "N/A"}
+                              </p>
+                            </div>
 
-                        <div className="border border-gray-200 rounded-lg p-4">
-                          <h4 className="font-semibold text-gray-900 mb-4">Transaction History</h4>
-                          <div className="space-y-2 max-h-64 overflow-y-auto">
-                            {creditsData.transactions.map((tx) => (
-                              <div key={tx.id} className="flex items-center justify-between py-2 border-b border-gray-100 text-sm">
+                            <div className="border border-gray-200 rounded-lg p-4">
+                              <h4 className="font-semibold text-gray-900 mb-4">Adjust Credits</h4>
+                              <div className="space-y-3">
                                 <div>
-                                  <p className="font-medium">{tx.description || tx.type}</p>
-                                  <p className="text-gray-500 text-xs">{new Date(tx.createdAt).toLocaleString()}</p>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Amount</label>
+                                  <input
+                                    type="number"
+                                    value={creditAdjustment.amount || ""}
+                                    onChange={(e) => setCreditAdjustment({ ...creditAdjustment, amount: parseInt(e.target.value) || 0 })}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                                    placeholder="Enter amount (positive or negative)"
+                                  />
                                 </div>
-                                <div className="text-right">
-                                  <p className={`font-medium ${tx.amount > 0 ? "text-green-600" : "text-red-600"}`}>
-                                    {tx.amount > 0 ? "+" : ""}{tx.amount}
-                                  </p>
-                                  <p className="text-gray-500 text-xs">Balance: {tx.balanceAfter}</p>
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                                  <input
+                                    type="text"
+                                    value={creditAdjustment.description}
+                                    onChange={(e) => setCreditAdjustment({ ...creditAdjustment, description: e.target.value })}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                                    placeholder="Optional description"
+                                  />
                                 </div>
+                                <button
+                                  onClick={() => {
+                                    adjustCreditsMutation.mutate({
+                                      clientId: selectedClient.id,
+                                      amount: creditAdjustment.amount,
+                                      description: creditAdjustment.description,
+                                    });
+                                  }}
+                                  className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                >
+                                  Adjust Credits
+                                </button>
                               </div>
-                            ))}
-                          </div>
-                        </div>
+                            </div>
+
+                            <div className="border border-gray-200 rounded-lg p-4">
+                              <h4 className="font-semibold text-gray-900 mb-4">Transaction History</h4>
+                              <div className="space-y-2 max-h-64 overflow-y-auto">
+                                {creditsData.transactions && creditsData.transactions.length > 0 ? (
+                                  creditsData.transactions.map((tx) => (
+                                    <div key={tx.id} className="flex items-center justify-between py-2 border-b border-gray-100 text-sm">
+                                      <div>
+                                        <p className="font-medium">{tx.description || tx.type}</p>
+                                        <p className="text-gray-500 text-xs">{new Date(tx.createdAt).toLocaleString()}</p>
+                                      </div>
+                                      <div className="text-right">
+                                        <p className={`font-medium ${tx.amount > 0 ? "text-green-600" : "text-red-600"}`}>
+                                          {tx.amount > 0 ? "+" : ""}{tx.amount}
+                                        </p>
+                                        <p className="text-gray-500 text-xs">Balance: {tx.balanceAfter}</p>
+                                      </div>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <p className="text-sm text-gray-500 text-center py-4">No transactions yet</p>
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                        {!creditsLoading && !creditsError && !creditsData && (
+                          <div className="text-center py-12 text-gray-500">No credit data available</div>
+                        )}
                       </div>
                     )}
 
@@ -1115,26 +1140,32 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Price (cents, optional)</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Monthly Subscription Price (cents, optional)
+                    </label>
                     <input
                       type="number"
                       min="0"
                       value={newPlan.priceMonthly || ""}
                       onChange={(e) => setNewPlan({ ...newPlan, priceMonthly: e.target.value ? parseInt(e.target.value) : null })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="e.g., 9900 for $99.00"
+                      placeholder="e.g., 9900 for $99.00/month"
                     />
+                    <p className="text-xs text-gray-500 mt-1">The monthly subscription fee for this plan (not per credit)</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Yearly Price (cents, optional)</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Yearly Subscription Price (cents, optional)
+                    </label>
                     <input
                       type="number"
                       min="0"
                       value={newPlan.priceYearly || ""}
                       onChange={(e) => setNewPlan({ ...newPlan, priceYearly: e.target.value ? parseInt(e.target.value) : null })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="e.g., 99000 for $990.00"
+                      placeholder="e.g., 99000 for $990.00/year"
                     />
+                    <p className="text-xs text-gray-500 mt-1">The yearly subscription fee for this plan (not per credit)</p>
                   </div>
                   <div>
                     <label className="flex items-center gap-2">
