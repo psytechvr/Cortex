@@ -118,7 +118,17 @@ export async function registerRoutes(app: Express): Promise<void> {
 
     // CRITICAL: Read callback URL directly from environment variables
     // DO NOT use passport's getCallbackURL() as it may have cached values
+    // ABSOLUTE ZERO TOLERANCE FOR LOCALHOST - FAIL IMMEDIATELY IF DETECTED
     let callbackURL: string;
+    
+    // Log ALL environment variables for debugging
+    console.log("[Google OAuth] ========== ENVIRONMENT VARIABLE CHECK ==========");
+    console.log("[Google OAuth] Raw GOOGLE_CALLBACK_URL:", JSON.stringify(process.env.GOOGLE_CALLBACK_URL));
+    console.log("[Google OAuth] Raw APP_BASE_URL:", JSON.stringify(process.env.APP_BASE_URL));
+    console.log("[Google OAuth] Raw FRONTEND_URL:", JSON.stringify(process.env.FRONTEND_URL));
+    console.log("[Google OAuth] K_SERVICE:", process.env.K_SERVICE || "NOT_SET");
+    console.log("[Google OAuth] NODE_ENV:", process.env.NODE_ENV || "NOT_SET");
+    
     if (process.env.GOOGLE_CALLBACK_URL) {
       callbackURL = process.env.GOOGLE_CALLBACK_URL.trim();
       console.log("[Google OAuth] Using GOOGLE_CALLBACK_URL from env:", callbackURL);
@@ -129,6 +139,30 @@ export async function registerRoutes(app: Express): Promise<void> {
       const errorMsg = "GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in Cloud Run environment variables";
       console.error("[Google OAuth] ❌❌❌ FATAL:", errorMsg);
       return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
+    }
+
+    // ABSOLUTE ZERO TOLERANCE: Reject localhost IMMEDIATELY
+    const lowerCallbackURL = callbackURL.toLowerCase();
+    if (lowerCallbackURL.includes("localhost") || 
+        lowerCallbackURL.includes("127.0.0.1") || 
+        lowerCallbackURL.includes("0.0.0.0") ||
+        callbackURL.includes("localhost") || 
+        callbackURL.includes("127.0.0.1")) {
+      const errorMsg = `ABSOLUTELY FORBIDDEN: Callback URL contains localhost: ${callbackURL}. This will NEVER work in production.`;
+      console.error("[Google OAuth] ❌❌❌❌❌ FATAL ERROR:", errorMsg);
+      console.error("[Google OAuth] Environment variables at time of error:", {
+        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+        FRONTEND_URL: process.env.FRONTEND_URL || "NOT_SET",
+        K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+        NODE_ENV: process.env.NODE_ENV || "NOT_SET",
+      });
+      // DO NOT redirect - return error immediately
+      return res.status(500).json({ 
+        error: "OAuth misconfiguration - localhost detected", 
+        details: errorMsg,
+        detectedURL: callbackURL
+      });
     }
 
     // CRITICAL: Must be HTTPS
