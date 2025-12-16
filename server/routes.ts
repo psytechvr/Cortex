@@ -107,7 +107,6 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Always register the route, even if Google OAuth isn't configured (returns 503)
   app.get("/api/auth/login", async (req: any, res) => {
     // IMPORTANT: We DO NOT use passport to initiate the OAuth redirect.
-    // Passport/google-oauth20 has been observed constructing redirect_uri incorrectly (localhost).
     // Here we build the Google authorize URL ourselves with an explicit redirect_uri.
 
     const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -132,20 +131,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
     }
 
-    // CRITICAL: NEVER allow localhost in production
-    if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-      const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This is NEVER allowed.`;
-      console.error("[Google OAuth] ❌❌❌", errorMsg);
-      console.error("[Google OAuth] Environment variables:", {
-        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
-        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
-        NODE_ENV: process.env.NODE_ENV || "NOT_SET",
-        K_SERVICE: process.env.K_SERVICE || "NOT_SET",
-      });
-      return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
-    }
-
-    // CRITICAL: Must be HTTPS in production
+    // CRITICAL: Must be HTTPS
     if (!callbackURL.startsWith("https://")) {
       const errorMsg = `FATAL: Callback URL must use HTTPS: ${callbackURL}`;
       console.error("[Google OAuth] ❌❌❌", errorMsg);
@@ -207,7 +193,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
 
-    // CRITICAL: Never use localhost fallback - fail if not configured
+    // CRITICAL: Fail if not configured
     const frontendUrl = process.env.FRONTEND_URL || process.env.APP_BASE_URL;
     if (!frontendUrl) {
       console.error("[Google OAuth] ❌❌❌ FATAL: FRONTEND_URL or APP_BASE_URL not set for redirect after OAuth callback");

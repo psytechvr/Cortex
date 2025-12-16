@@ -19,7 +19,7 @@ if grep -q "^DATABASE_URL=" .env; then
 else
   echo "❌ DATABASE_URL not found in .env"
   echo "📝 Adding DATABASE_URL to .env..."
-  echo "DATABASE_URL=postgresql://assessment_user:assessment_password@localhost:5432/assessment_builder" >> .env
+  echo "DATABASE_URL=postgresql://user:password@hostname:5432/database" >> .env
   echo "✅ DATABASE_URL added"
 fi
 

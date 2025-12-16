@@ -68,13 +68,6 @@ function getCallbackURLFromEnv(): string {
     throw new Error(errorMsg);
   }
   
-  // CRITICAL: NEVER allow localhost, even in development if we're in Cloud Run
-  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-    const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This is NEVER allowed in any environment.`;
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
-  }
-  
   // Validate the URL is production-safe
   validateCallbackURL(callbackURL);
   
@@ -114,7 +107,7 @@ export async function initializeGoogleOAuth(): Promise<void> {
     const callbackURL = getCallbackURLFromEnv();
     console.log("[Passport] Computed callbackURL:", callbackURL);
     if (isProd) {
-      console.log("[Passport] ✅ Production callback URL validated (HTTPS, not localhost)");
+      console.log("[Passport] ✅ Production callback URL validated (HTTPS)");
     }
   } catch (error: any) {
     console.error("[Passport] ❌ Callback URL validation failed:", error.message);
@@ -167,13 +160,6 @@ export function configureGoogleStrategy(): void {
     throw error; // DO NOT continue - this is a critical error
   }
   
-  // CRITICAL: Double-check for localhost (should never happen, but be extra safe)
-  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-    const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This should have been caught earlier.`;
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
-  }
-  
   // Always remove and recreate strategy to ensure fresh callbackURL
   const passportAny = passport as any;
   if (passportAny._strategies?.google) {
@@ -187,33 +173,14 @@ export function configureGoogleStrategy(): void {
   console.log("[Passport] Callback URL being used:", callbackURL);
   
   // Final validation before creating strategy
-  if (!callbackURL.startsWith("https://")) {
-    const errorMsg = `FATAL: Callback URL must use HTTPS: ${callbackURL}`;
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
-  }
-  
-  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-    const errorMsg = `FATAL: Callback URL cannot contain localhost: ${callbackURL}`;
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
-  }
-  
-  // FINAL CHECK - callbackURL must NEVER be localhost
   if (!callbackURL || callbackURL.trim() === "") {
     const errorMsg = "FATAL: callbackURL is empty or undefined";
     console.error("[Passport] ❌❌❌", errorMsg);
     throw new Error(errorMsg);
   }
   
-  if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-    const errorMsg = `FATAL: callbackURL contains localhost: ${callbackURL}`;
-    console.error("[Passport] ❌❌❌", errorMsg);
-    throw new Error(errorMsg);
-  }
-  
   if (!callbackURL.startsWith("https://")) {
-    const errorMsg = `FATAL: callbackURL must use HTTPS: ${callbackURL}`;
+    const errorMsg = `FATAL: Callback URL must use HTTPS: ${callbackURL}`;
     console.error("[Passport] ❌❌❌", errorMsg);
     throw new Error(errorMsg);
   }
@@ -321,12 +288,6 @@ export function configureGoogleStrategy(): void {
     
     if (actualCallbackURL !== callbackURL) {
       const errorMsg = `FATAL: Strategy callback URL mismatch! Expected: ${callbackURL}, Got: ${actualCallbackURL}`;
-      console.error("[Passport] ❌❌❌", errorMsg);
-      throw new Error(errorMsg);
-    }
-    
-    if (actualCallbackURL.includes("localhost") || actualCallbackURL.includes("127.0.0.1")) {
-      const errorMsg = `FATAL: Strategy has localhost callback URL: ${actualCallbackURL}`;
       console.error("[Passport] ❌❌❌", errorMsg);
       throw new Error(errorMsg);
     }

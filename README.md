@@ -170,7 +170,7 @@ This creates all required tables in your database.
 npm run dev
 ```
 
-The application will be available at `http://localhost:5000` (or your configured PORT).
+The application will be available at your configured Cloud Run URL or production domain.
 
 ### Database Management Commands
 

@@ -68,7 +68,7 @@ After deployment, check logs for these messages:
 [Passport] Callback URL being used: https://cortex-916037870846.us-west1.run.app/api/auth/google/callback
 ```
 
-If you see `http://localhost:5000` instead, the environment variable isn't being set correctly.
+If you see an incorrect callback URL, the environment variable isn't being set correctly.
 
 ### 5. Test the Debug Endpoint
 
@@ -115,7 +115,7 @@ Expected output:
 2. Add `GOOGLE_CALLBACK_URL` environment variable
 3. Redeploy or restart the service
 
-### Issue: `actualRedirectUri` shows `localhost:5000`
+### Issue: `actualRedirectUri` shows incorrect URL
 
 **Fix:**
 1. The environment variable isn't being read correctly

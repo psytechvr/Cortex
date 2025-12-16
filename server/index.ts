@@ -193,7 +193,6 @@ try {
     } catch (error: any) {
       // Check if this is an OAuth configuration error - these are CRITICAL
       const isOAuthError = error?.message?.includes("GOOGLE_CALLBACK_URL") || 
-                          error?.message?.includes("localhost") ||
                           error?.message?.includes("Callback URL");
       
       if (isOAuthError) {
