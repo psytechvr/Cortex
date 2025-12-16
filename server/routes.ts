@@ -110,9 +110,6 @@ export async function registerRoutes(app: Express): Promise<void> {
     // Passport/google-oauth20 has been observed constructing redirect_uri incorrectly (localhost).
     // Here we build the Google authorize URL ourselves with an explicit redirect_uri.
 
-    const passportConfig = await import("./config/passport");
-    const callbackURL = passportConfig.getCallbackURL();
-
     const clientId = process.env.GOOGLE_CLIENT_ID;
     const clientSecretConfigured = Boolean(process.env.GOOGLE_CLIENT_SECRET);
     if (!clientId || !clientSecretConfigured) {
@@ -120,8 +117,37 @@ export async function registerRoutes(app: Express): Promise<void> {
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
 
+    // CRITICAL: Read callback URL directly from environment variables
+    // DO NOT use passport's getCallbackURL() as it may have cached values
+    let callbackURL: string;
+    if (process.env.GOOGLE_CALLBACK_URL) {
+      callbackURL = process.env.GOOGLE_CALLBACK_URL.trim();
+      console.log("[Google OAuth] Using GOOGLE_CALLBACK_URL from env:", callbackURL);
+    } else if (process.env.APP_BASE_URL) {
+      callbackURL = `${process.env.APP_BASE_URL.trim()}/api/auth/google/callback`;
+      console.log("[Google OAuth] Constructed from APP_BASE_URL:", callbackURL);
+    } else {
+      const errorMsg = "GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in Cloud Run environment variables";
+      console.error("[Google OAuth] ❌❌❌ FATAL:", errorMsg);
+      return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
+    }
+
+    // CRITICAL: NEVER allow localhost in production
     if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
-      const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}`;
+      const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}. This is NEVER allowed.`;
+      console.error("[Google OAuth] ❌❌❌", errorMsg);
+      console.error("[Google OAuth] Environment variables:", {
+        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+        NODE_ENV: process.env.NODE_ENV || "NOT_SET",
+        K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+      });
+      return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
+    }
+
+    // CRITICAL: Must be HTTPS in production
+    if (!callbackURL.startsWith("https://")) {
+      const errorMsg = `FATAL: Callback URL must use HTTPS: ${callbackURL}`;
       console.error("[Google OAuth] ❌❌❌", errorMsg);
       return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
     }
@@ -142,7 +168,14 @@ export async function registerRoutes(app: Express): Promise<void> {
     });
 
     const authorizeUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-    console.log("[Google OAuth] Redirecting to Google authorize URL with redirect_uri:", callbackURL);
+    console.log("[Google OAuth] ========== REDIRECTING TO GOOGLE ==========");
+    console.log("[Google OAuth] Explicit redirect_uri being sent:", callbackURL);
+    console.log("[Google OAuth] Full authorize URL:", authorizeUrl);
+    console.log("[Google OAuth] Environment check:", {
+      GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
+      APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
+      K_SERVICE: process.env.K_SERVICE || "NOT_SET",
+    });
     return res.redirect(authorizeUrl);
   });
   
