@@ -107,6 +107,7 @@ steps:
           --cpu 1 \
           --timeout 300 \
           --max-instances 10 \
-          --set-env-vars 'GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback,APP_BASE_URL=https://cortex-916037870846.us-west1.run.app,FRONTEND_URL=https://cortex-916037870846.us-west1.run.app' \
-          --set-secrets 'GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest'
+          --add-cloudsql-instances=cortex-481317:us-central1:cortex-postgres \
+          --set-env-vars 'DB_INSTANCE_CONNECTION_NAME=cortex-481317:us-central1:cortex-postgres,GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback,APP_BASE_URL=https://cortex-916037870846.us-west1.run.app,FRONTEND_URL=https://cortex-916037870846.us-west1.run.app' \
+          --set-secrets 'GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest,JWT_SECRET=JWT_SECRET:latest,SESSION_SECRET=SESSION_SECRET:latest,ENCRYPTION_KEY=ENCRYPTION_KEY:latest,POSTGRES_USER=POSTGRES_USER:latest,POSTGRES_PASSWORD=POSTGRES_PASSWORD:latest,POSTGRES_DB=POSTGRES_DB:latest'
 
