@@ -893,15 +893,15 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                             </p>
                           </div>
                         )}
-                        {!creditsLoading && !creditsError && creditsData && creditsData.credits && (
+                        {!creditsLoading && !creditsError && creditsData && (
                           <>
                             <div className="border border-gray-200 rounded-lg p-4">
                               <h4 className="font-semibold text-gray-900 mb-2">Current Balance</h4>
-                              <p className="text-3xl font-bold text-blue-600">{creditsData.credits.balance ?? 0}</p>
+                              <p className="text-3xl font-bold text-blue-600">{creditsData.credits?.balance ?? 0}</p>
                               <p className="text-sm text-gray-500 mt-1">
-                                Next refill: {creditsData.credits.nextRefillAt ? new Date(creditsData.credits.nextRefillAt).toLocaleDateString() : "N/A"}
+                                Next refill: {creditsData.credits?.nextRefillAt ? new Date(creditsData.credits.nextRefillAt).toLocaleDateString() : "N/A"}
                               </p>
-                              {creditsData.credits.lastRefillAt && (
+                              {creditsData.credits?.lastRefillAt && (
                                 <p className="text-xs text-gray-400 mt-1">
                                   Last refill: {new Date(creditsData.credits.lastRefillAt).toLocaleDateString()}
                                 </p>
@@ -949,7 +949,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                             <div className="border border-gray-200 rounded-lg p-4">
                               <h4 className="font-semibold text-gray-900 mb-4">Transaction History</h4>
                               <div className="space-y-2 max-h-64 overflow-y-auto">
-                                {creditsData.transactions && creditsData.transactions.length > 0 ? (
+                                {creditsData.transactions && Array.isArray(creditsData.transactions) && creditsData.transactions.length > 0 ? (
                                   creditsData.transactions.map((tx) => (
                                     <div key={tx.id} className="flex items-center justify-between py-2 border-b border-gray-100 text-sm">
                                       <div>

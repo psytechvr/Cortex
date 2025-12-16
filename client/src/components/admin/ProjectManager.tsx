@@ -58,7 +58,9 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const { data: userPermissions = [] } = useUserPermissions();
   
   // Check if user is owner, admin, or editor (can create/delete)
-  const canCreateDelete = currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor";
+  // Use clientRole if available, otherwise fall back to role
+  const userRole = currentUser?.clientRole || currentUser?.role;
+  const canCreateDelete = userRole === "owner" || userRole === "admin" || userRole === "editor";
 
   // Fetch campaigns
   const { data: campaigns = [], error: campaignsError } = useQuery<Campaign[]>({
@@ -125,7 +127,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   // Filter assessments based on user permissions
   const assessments = allAssessments.filter((assessment) => {
     // Owners, Admins, and Editors can see all assessments
-    if (currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor") {
+    if (userRole === "owner" || userRole === "admin" || userRole === "editor") {
       return true;
     }
     // Viewers need explicit permission
@@ -471,7 +473,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
   const handleSelectAssessment = (assessment: Assessment) => {
     // Check if user has access to this assessment
-    const hasAccess = currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor" ||
+    const hasAccess = userRole === "owner" || userRole === "admin" || userRole === "editor" ||
       userPermissions.some(p => p.resourceType === "assessment" && p.resourceId === assessment.id);
     
     if (!hasAccess) {
@@ -886,7 +888,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
               </button>
             )}
             {/* Only show Platform Settings button for admin and owner roles */}
-            {(currentUser?.role === "owner" || currentUser?.role === "admin") && (
+            {(userRole === "owner" || userRole === "admin") && (
               <button
                 onClick={() => {
                   setPlatformSettingsSection("api-keys");
