@@ -106,135 +106,44 @@ export async function registerRoutes(app: Express): Promise<void> {
   // Google OAuth login - redirects to Google authorization
   // Always register the route, even if Google OAuth isn't configured (returns 503)
   app.get("/api/auth/login", async (req: any, res) => {
-    // Re-read callback URL fresh from environment
+    // IMPORTANT: We DO NOT use passport to initiate the OAuth redirect.
+    // Passport/google-oauth20 has been observed constructing redirect_uri incorrectly (localhost).
+    // Here we build the Google authorize URL ourselves with an explicit redirect_uri.
+
     const passportConfig = await import("./config/passport");
-    const currentCallbackURL = passportConfig.getCallbackURL();
-    
-    const passportAny = passport as any;
-    const strategy = passportAny._strategies?.google;
-    const oauth2 = strategy?._oauth2;
-    const actualRedirectUri = oauth2?._redirectUri || "NOT_CONFIGURED";
-    
-    // Log request details to debug header-based URL construction
-    console.log("[Google OAuth] /api/auth/login route hit");
-    console.log("[Google OAuth] Request details:", {
-      protocol: req.protocol,
-      host: req.get('host'),
-      'x-forwarded-proto': req.get('x-forwarded-proto'),
-      'x-forwarded-host': req.get('x-forwarded-host'),
-      'x-forwarded-for': req.get('x-forwarded-for'),
-      secure: req.secure,
-    });
-    console.log("[Google OAuth] Current callbackURL from env:", currentCallbackURL);
-    console.log("[Google OAuth] Actual redirect URI in strategy:", actualRedirectUri);
-    console.log("[Google OAuth] Environment variables:", {
-      GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
-      APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
-    });
-    
-    if (!isGoogleConfigured) {
+    const callbackURL = passportConfig.getCallbackURL();
+
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecretConfigured = Boolean(process.env.GOOGLE_CLIENT_SECRET);
+    if (!clientId || !clientSecretConfigured) {
       console.warn("[Google OAuth] Google OAuth not configured, returning 503");
       return res.status(503).json({ error: "Google OAuth is not configured" });
     }
-    
-    // CRITICAL: In production, req.protocol must be 'https' (Cloud Run sets X-Forwarded-Proto: https)
-    // If it's not, trust proxy might not be working correctly
-    const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.K_SERVICE);
-    if (isProduction && req.protocol !== 'https') {
-      console.error("[Google OAuth] ❌❌❌ CRITICAL: req.protocol is not 'https' in production:", req.protocol);
-      console.error("[Google OAuth] This means trust proxy is not working or X-Forwarded-Proto header is missing");
-      console.error("[Google OAuth] X-Forwarded-Proto header:", req.get('x-forwarded-proto'));
-      // Don't fail - just log, but our override should prevent this from affecting the redirect URI
-    }
 
-    // CRITICAL: If there's a mismatch OR if localhost is detected, reconfigure the strategy
-    if (actualRedirectUri !== currentCallbackURL || actualRedirectUri.includes("localhost") || actualRedirectUri.includes("127.0.0.1")) {
-      console.error("[Google OAuth] ❌❌❌ CRITICAL MISMATCH OR LOCALHOST DETECTED!");
-      console.error("[Google OAuth] Expected callbackURL:", currentCallbackURL);
-      console.error("[Google OAuth] Actual redirect URI in strategy:", actualRedirectUri);
-      console.error("[Google OAuth] Environment check:", {
-        GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
-        APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
-        FRONTEND_URL: process.env.FRONTEND_URL || "NOT_SET",
-        NODE_ENV: process.env.NODE_ENV || "NOT_SET",
-        K_SERVICE: process.env.K_SERVICE || "NOT_SET",
-      });
-      
-      // Force reconfigure
-      try {
-        passportConfig.configureGoogleStrategy();
-        
-        // Verify it was fixed
-        const strategyAfter = passportAny._strategies?.google;
-        const oauth2After = strategyAfter?._oauth2;
-        const actualAfter = oauth2After?._redirectUri || "NOT_CONFIGURED";
-        console.log("[Google OAuth] After reconfiguration, redirect URI:", actualAfter);
-        
-        if (actualAfter.includes("localhost") || actualAfter.includes("127.0.0.1")) {
-          const errorMsg = `FATAL: After reconfiguration, redirect URI still contains localhost: ${actualAfter}. Environment variables are not set correctly in Cloud Run.`;
-          console.error("[Google OAuth] ❌❌❌", errorMsg);
-          return res.status(500).json({ 
-            error: "OAuth misconfiguration", 
-            details: errorMsg,
-            env: {
-              GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || "NOT_SET",
-              APP_BASE_URL: process.env.APP_BASE_URL || "NOT_SET",
-            }
-          });
-        }
-      } catch (reconfigError: any) {
-        console.error("[Google OAuth] ❌❌❌ Failed to reconfigure strategy:", reconfigError);
-        return res.status(500).json({ 
-          error: "OAuth configuration error", 
-          details: reconfigError.message 
-        });
-      }
-    }
-
-    // Verify the callbackURL is correct and not localhost
-    if (currentCallbackURL.includes("localhost") || currentCallbackURL.includes("127.0.0.1")) {
-      const errorMsg = `FATAL: Callback URL contains localhost: ${currentCallbackURL}`;
+    if (callbackURL.includes("localhost") || callbackURL.includes("127.0.0.1")) {
+      const errorMsg = `FATAL: Callback URL contains localhost: ${callbackURL}`;
       console.error("[Google OAuth] ❌❌❌", errorMsg);
       return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
     }
-    
-    // CRITICAL: Ensure the OAuth2 instance uses our explicit callbackURL
-    // The passport-google-oauth20 library may construct redirect_uri from request headers
-    // (req.protocol + req.get('host')) if _redirectUri is not set or is relative
-    // We must ensure it's set to our absolute URL before authenticate() is called
-    if (strategy && strategy._oauth2) {
-      // Force set the redirect URI to our absolute URL
-      strategy._oauth2._redirectUri = currentCallbackURL;
-      
-      const strategyRedirectUri = strategy._oauth2._redirectUri;
-      console.log("[Google OAuth] Strategy redirect URI before authenticate:", strategyRedirectUri);
-      console.log("[Google OAuth] Expected callbackURL:", currentCallbackURL);
-      
-      // Verify it matches
-      if (strategyRedirectUri !== currentCallbackURL) {
-        console.error("[Google OAuth] ❌ Redirect URI mismatch! Reconfiguring strategy...");
-        passportConfig.configureGoogleStrategy();
-        // Re-check after reconfiguration
-        const strategyAfter = passportAny._strategies?.google;
-        if (strategyAfter?._oauth2) {
-          strategyAfter._oauth2._redirectUri = currentCallbackURL;
-          console.log("[Google OAuth] After reconfiguration, redirect URI:", strategyAfter._oauth2._redirectUri);
-        }
-      }
-      
-      // Final check - if it still contains localhost, fail
-      if (strategyRedirectUri && (strategyRedirectUri.includes("localhost") || strategyRedirectUri.includes("127.0.0.1"))) {
-        const errorMsg = `FATAL: Strategy redirect URI contains localhost: ${strategyRedirectUri}`;
-        console.error("[Google OAuth] ❌❌❌", errorMsg);
-        return res.status(500).json({ error: "OAuth misconfiguration", details: errorMsg });
-      }
-    }
-    
-    // Passport handles the redirect to Google
-    // The _redirectUri is now set to our absolute URL, so it should use that
-    passport.authenticate('google', {
-      scope: ['profile', 'email']
-    })(req, res);
+
+    const state = randomBytes(16).toString("hex");
+    (req as any).session.googleOAuthState = state;
+    (req as any).session.save(() => {});
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: callbackURL,
+      response_type: "code",
+      scope: "openid email profile",
+      state,
+      // Make refresh tokens possible for some accounts
+      access_type: "offline",
+      prompt: "consent",
+    });
+
+    const authorizeUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+    console.log("[Google OAuth] Redirecting to Google authorize URL with redirect_uri:", callbackURL);
+    return res.redirect(authorizeUrl);
   });
   
   // Verify routes are registered
@@ -284,68 +193,147 @@ export async function registerRoutes(app: Express): Promise<void> {
         );
       }
 
-      // Use Passport to authenticate
-      passport.authenticate('google', async (err: any, user: any) => {
+      const state = String(req.query.state || "");
+      const expectedState = String((req as any).session?.googleOAuthState || "");
+      if (!state || !expectedState || state !== expectedState) {
+        console.error("[Google OAuth] State mismatch", { statePresent: !!state, expectedStatePresent: !!expectedState });
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Invalid OAuth state")}`);
+      }
+
+      const code = String(req.query.code || "");
+      if (!code) {
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Missing code")}`);
+      }
+
+      const clientId = process.env.GOOGLE_CLIENT_ID || "";
+      const clientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
+      const passportConfig = await import("./config/passport");
+      const callbackURL = passportConfig.getCallbackURL();
+
+      // Exchange code for tokens
+      const tokenParams = new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: callbackURL,
+        grant_type: "authorization_code",
+      });
+
+      const tokenResp = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: tokenParams.toString(),
+      });
+
+      if (!tokenResp.ok) {
+        const text = await tokenResp.text().catch(() => "");
+        console.error("[Google OAuth] Token exchange failed", tokenResp.status, text);
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Token exchange failed")}`);
+      }
+
+      const tokenJson: any = await tokenResp.json();
+      const accessToken = String(tokenJson.access_token || "");
+      if (!accessToken) {
+        console.error("[Google OAuth] Missing access_token in token response");
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Missing access token")}`);
+      }
+
+      // Fetch userinfo
+      const userInfoResp = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      if (!userInfoResp.ok) {
+        const text = await userInfoResp.text().catch(() => "");
+        console.error("[Google OAuth] Userinfo fetch failed", userInfoResp.status, text);
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Userinfo fetch failed")}`);
+      }
+
+      const profile: any = await userInfoResp.json();
+      const email = String(profile.email || "");
+      const googleId = String(profile.sub || profile.id || "");
+      const firstName = String(profile.given_name || "");
+      const lastName = String(profile.family_name || "");
+      const avatarUrl = String(profile.picture || "");
+
+      if (!email || !googleId) {
+        console.error("[Google OAuth] Missing email/googleId from userinfo", { hasEmail: !!email, hasGoogleId: !!googleId });
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Missing profile info")}`);
+      }
+
+      // Find or create user (same logic as passport strategy)
+      let user = await storage.getUserByGoogleId(googleId);
+      if (!user) user = await storage.getUserByEmail(email);
+
+      if (user) {
+        await storage.updateUser(user.id, {
+          googleId,
+          email,
+          firstName: firstName || user.firstName,
+          lastName: lastName || user.lastName,
+          avatarUrl: avatarUrl || user.avatarUrl,
+        });
+      } else {
+        const clientIdForNewUser = process.env.DEV_CLIENT_ID || "dev-client-id";
+        let client = await storage.getClient(clientIdForNewUser);
+        if (!client) {
+          client = await storage.createClient({
+            name: "Default Client",
+            description: "Default client for Google OAuth users",
+          });
+        }
+        const userData: InsertUser = {
+          email,
+          googleId,
+          firstName,
+          lastName,
+          avatarUrl,
+          role: "viewer",
+        };
+        user = await storage.createUser(userData);
+        await storage.addUserToClient(client.id, user.id, "viewer");
+      }
+
+      // Get user's client
+      const userClientUsers = await storage.getClientUsersForUser(user.id);
+      const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
+      const userClientId = userClient?.clientId || "";
+
+      // Domain whitelist check
+      const settings = await storage.getPlatformSettings(userClientId);
+      if (
+        settings?.domainWhitelist?.enabled &&
+        settings.domainWhitelist.domains &&
+        settings.domainWhitelist.domains.length > 0
+      ) {
+        const userDomain = email.split("@")[1]?.toLowerCase();
+        const allowedDomains = settings.domainWhitelist.domains;
+        if (!userDomain || !allowedDomains.includes(userDomain)) {
+          return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
+        }
+      }
+
+      const clientRole = userClient?.role || (user as any).role;
+      const { generateToken } = await import("./middleware/auth");
+      const jwt = generateToken({
+        id: user.id,
+        email: user.email,
+        clientId: userClientId,
+        role: clientRole,
+      });
+
+      const sessionToken = randomBytes(32).toString("hex");
+      (req as any).session.authToken = jwt;
+      (req as any).session.authTokenId = sessionToken;
+      (req as any).session.authTokenExpiry = Date.now() + 60000;
+
+      (req as any).session.save((err: any) => {
         if (err) {
-          console.error("[Google OAuth] Authentication error:", err);
-          return res.redirect(`${frontendUrl}/login?error=auth_failed`);
+          console.error("[Google OAuth] Error saving session:", err);
+          const encodedToken = encodeURIComponent(jwt);
+          return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
         }
-
-        if (!user) {
-          console.error("[Google OAuth] No user returned from authentication");
-          return res.redirect(`${frontendUrl}/login?error=no_user`);
-        }
-
-        try {
-          // Get user's client
-          const userClientUsers = await storage.getClientUsersForUser(user.id);
-          const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
-          const userClientId = userClient?.clientId || "";
-
-          // Check domain whitelist if enabled
-          const settings = await storage.getPlatformSettings(userClientId);
-          if (settings?.domainWhitelist?.enabled && settings.domainWhitelist.domains && settings.domainWhitelist.domains.length > 0) {
-            const userEmail = user.email || "";
-            const userDomain = userEmail.split("@")[1]?.toLowerCase();
-            const allowedDomains = settings.domainWhitelist.domains;
-
-            if (!userDomain || !allowedDomains.includes(userDomain)) {
-              return res.redirect(`${frontendUrl}/login?error=domain_not_allowed`);
-            }
-          }
-
-          // Generate JWT token
-          const clientRole = userClient?.role || user.role;
-          const { generateToken } = await import("./middleware/auth");
-          const token = generateToken({
-            id: user.id,
-            email: user.email,
-            clientId: userClientId,
-            role: clientRole,
-          });
-
-          // Store token in session with a one-time session token ID
-          const sessionToken = randomBytes(32).toString('hex');
-          (req as any).session.authToken = token;
-          (req as any).session.authTokenId = sessionToken;
-          (req as any).session.authTokenExpiry = Date.now() + 60000; // Expire after 1 minute
-          
-          (req as any).session.save((err: any) => {
-            if (err) {
-              console.error("[Google OAuth] Error saving session:", err);
-              // Fallback to URL-based approach if session save fails
-              const encodedToken = encodeURIComponent(token);
-              return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
-            }
-            
-            // Redirect to frontend with session token ID
-            res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
-          });
-        } catch (dbError: any) {
-          console.error("[Google OAuth] Database error:", dbError);
-          return res.redirect(`${frontendUrl}/login?error=database_error`);
-        }
-      })(req, res, next);
+        return res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
+      });
     } catch (error: any) {
       console.error("[Routes] Error in Google OAuth callback:", error);
       console.error("[Routes] Error stack:", error?.stack);
