@@ -310,43 +310,41 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.redirect(`${frontendUrl}/login?error=auth_failed&details=${encodeURIComponent("Missing profile info")}`);
       }
 
-      // Find or create user (same logic as passport strategy)
+      // Find user - do NOT create automatically
       let user = await storage.getUserByGoogleId(googleId);
       if (!user) user = await storage.getUserByEmail(email);
 
-      if (user) {
-        await storage.updateUser(user.id, {
-          googleId,
-          email,
-          firstName: firstName || user.firstName,
-          lastName: lastName || user.lastName,
-          avatarUrl: avatarUrl || user.avatarUrl,
-        });
-      } else {
-        const clientIdForNewUser = process.env.DEV_CLIENT_ID || "dev-client-id";
-        let client = await storage.getClient(clientIdForNewUser);
-        if (!client) {
-          client = await storage.createClient({
-            name: "Default Client",
-            description: "Default client for Google OAuth users",
-          });
-        }
-        const userData: InsertUser = {
-          email,
-          googleId,
-          firstName,
-          lastName,
-          avatarUrl,
-          role: "viewer",
-        };
-        user = await storage.createUser(userData);
-        await storage.addUserToClient(client.id, user.id, "viewer");
+      // Reject login if user doesn't exist
+      if (!user) {
+        console.log(`[Google OAuth] Login rejected: User not found for email ${email}`);
+        return res.redirect(
+          `${frontendUrl}/login?error=user_not_registered&details=${encodeURIComponent("Your account is not registered. Please contact your administrator to be added to the platform.")}`
+        );
       }
 
-      // Get user's client
+      // Update user's Google info if needed
+      await storage.updateUser(user.id, {
+        googleId,
+        email,
+        firstName: firstName || user.firstName,
+        lastName: lastName || user.lastName,
+        avatarUrl: avatarUrl || user.avatarUrl,
+      });
+
+      // Get user's client associations
       const userClientUsers = await storage.getClientUsersForUser(user.id);
-      const userClient = userClientUsers.length > 0 ? userClientUsers[0] : null;
-      const userClientId = userClient?.clientId || "";
+      
+      // Reject login if user is not associated with any client
+      if (userClientUsers.length === 0) {
+        console.log(`[Google OAuth] Login rejected: User ${user.id} (${email}) is not associated with any client`);
+        return res.redirect(
+          `${frontendUrl}/login?error=user_not_registered&details=${encodeURIComponent("Your account is not registered with any client. Please contact your administrator to be added to a client.")}`
+        );
+      }
+
+      // Use the first client association (or we could let them choose if multiple)
+      const userClient = userClientUsers[0];
+      const userClientId = userClient.clientId;
 
       // Domain whitelist check
       const settings = await storage.getPlatformSettings(userClientId);

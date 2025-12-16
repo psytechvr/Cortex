@@ -11,8 +11,12 @@ export default function Login() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const errorParam = params.get("error");
+    const detailsParam = params.get("details");
+    
     if (errorParam === "auth_failed") {
-      setError("Authentication failed. Please try again.");
+      setError(detailsParam ? decodeURIComponent(detailsParam) : "Authentication failed. Please try again.");
+    } else if (errorParam === "user_not_registered") {
+      setError(detailsParam ? decodeURIComponent(detailsParam) : "Your account is not registered. Please contact your administrator to be added to the platform.");
     } else if (errorParam === "no_user") {
       setError("User not found. Please contact an administrator.");
     } else if (errorParam === "server_error") {
