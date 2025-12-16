@@ -151,16 +151,12 @@ export function useCanEditAssessment(assessmentId: string | null | undefined): b
   
   if (!user || !assessmentId) return false;
   
-  // Owners and Admins can edit all assessments
-  if (user.role === "owner" || user.role === "admin") {
-    return true;
-  }
+  // Get user role (prefer clientRole over role)
+  const userRole = user.clientRole || user.role;
   
-  // Editors can edit assessments they have access to
-  if (user.role === "editor") {
-    return permissions.some(
-      (p) => p.resourceType === "assessment" && p.resourceId === assessmentId
-    );
+  // Owners, Admins, and Editors can edit all assessments
+  if (userRole === "owner" || userRole === "admin" || userRole === "editor") {
+    return true;
   }
   
   // Viewers cannot edit

@@ -164,15 +164,21 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
       }
       const data = await res.json();
       
-      // If endpoint returns default (balance 0) but selectedClient has credits, prefer selectedClient's credits
-      // This handles the case where credits exist but weren't returned by the endpoint
-      if (data.credits && data.credits.balance === 0 && selectedClient.credits && selectedClient.credits.balance > 0) {
+      // If endpoint returns credits with balance > 0, use them
+      // Otherwise, if selectedClient has credits with balance > 0, prefer those
+      // This handles the case where credits exist in the client object but endpoint returns default
+      if (data.credits && data.credits.balance > 0) {
+        return data;
+      }
+      
+      if (selectedClient.credits && selectedClient.credits.balance > 0) {
         return {
           credits: selectedClient.credits,
           transactions: data.transactions || [],
         };
       }
       
+      // Return endpoint data (might be default with balance 0)
       return data;
     },
     enabled: !!selectedClient && clientTab === "credits",

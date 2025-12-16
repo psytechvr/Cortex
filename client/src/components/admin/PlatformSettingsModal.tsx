@@ -41,7 +41,7 @@ interface UserWithRole extends Omit<User, "password"> {
 }
 
 export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isLoading: userLoading } = useCurrentUser();
   const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management">(initialSection);
 
   // Update active section when initialSection prop changes
@@ -49,13 +49,8 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     setActiveSection(initialSection);
   }, [initialSection]);
 
-  // Access control: Only admin and owner can access Platform Settings
-  useEffect(() => {
-    if (currentUser && currentUser.role !== "owner" && currentUser.role !== "admin") {
-      // Close modal if user doesn't have access
-      onClose();
-    }
-  }, [currentUser, onClose]);
+  // Get user role (prefer clientRole over role)
+  const userRole = currentUser?.clientRole || currentUser?.role;
 
   // Redirect to access section if user tries to access hidden sections
   useEffect(() => {
@@ -66,8 +61,19 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     }
   }, [currentUser, activeSection]);
 
+  // Show loading state while checking user
+  if (userLoading) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg shadow-xl p-6">
+          <p className="text-gray-500">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   // Show access denied if user is not admin or owner
-  if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "admin")) {
+  if (!currentUser || (userRole !== "owner" && userRole !== "admin")) {
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
         <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
