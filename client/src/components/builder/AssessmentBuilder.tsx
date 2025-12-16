@@ -4,7 +4,7 @@ import BuilderSidebar from "./BuilderSidebar";
 import BuilderCanvas from "./BuilderCanvas";
 import BlockConfigModal from "./BlockConfigModal";
 import { Block, Assessment } from "@shared/schema";
-import { useCurrentUser, useCanEditAssessment } from "../../hooks/useCurrentUser";
+import { useCurrentUser, useCanEditAssessment, useHasAccessToAssessment } from "../../hooks/useCurrentUser";
 import AlertModal from "../common/AlertModal";
 
 interface AssessmentBuilderProps {
@@ -18,11 +18,15 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
   const [accessDenied, setAccessDenied] = useState(false);
   const queryClient = useQueryClient();
   
-  // Check if user can edit this assessment
+  // Check if user can view and edit this assessment
   const { data: currentUser } = useCurrentUser();
+  const canView = useHasAccessToAssessment(assessment?.id);
   const canEdit = useCanEditAssessment(assessment?.id);
+  
+  // Get user role (prefer clientRole over role)
+  const userRole = currentUser?.clientRole || currentUser?.role;
 
-  // Load blocks for the assessment
+  // Load blocks for the assessment (allow viewers to see blocks in read-only mode)
   const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
     queryKey: ["blocks", assessment?.id],
     queryFn: async () => {
@@ -38,20 +42,8 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
       if (!res.ok) throw new Error("Failed to fetch blocks");
       return res.json();
     },
-    enabled: !!assessment?.id && canEdit,
+    enabled: !!assessment?.id && canView, // Allow viewers to load blocks
   });
-
-  // Check permissions on mount
-  useEffect(() => {
-    if (assessment && currentUser) {
-      if (!canEdit) {
-        setAccessDenied(true);
-        if (onClose) {
-          setTimeout(() => onClose(), 2000);
-        }
-      }
-    }
-  }, [assessment, currentUser, canEdit, onClose]);
 
   // Create block mutation
   const createBlock = useMutation({
@@ -207,7 +199,8 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
     );
   }
 
-  if (accessDenied || (currentUser && !canEdit)) {
+  // Check if user has access to view the assessment
+  if (currentUser && !canView) {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-50">
         <AlertModal
@@ -217,7 +210,7 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
             if (onClose) onClose();
           }}
           title="Access Denied"
-          message="You do not have permission to edit this assessment. Only Editors with explicit access or Owners/Admins can edit assessments."
+          message="You do not have permission to access this assessment."
           variant="error"
         />
       </div>
@@ -234,16 +227,17 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <BuilderSidebar onAddBlock={handleAddBlock} />
+      {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} />}
       <BuilderCanvas 
         blocks={blocks}
-        onBlockClick={handleBlockClick}
-        onReorderBlocks={handleReorderBlocks}
-        onDeleteBlock={handleDeleteBlock}
+        onBlockClick={canEdit ? handleBlockClick : undefined}
+        onReorderBlocks={canEdit ? handleReorderBlocks : undefined}
+        onDeleteBlock={canEdit ? handleDeleteBlock : undefined}
         assessmentName={assessment.name}
         assessment={assessment}
+        canEdit={canEdit}
       />
-      {isConfigModalOpen && selectedBlock && (
+      {isConfigModalOpen && selectedBlock && canEdit && (
         <BlockConfigModal
           block={selectedBlock}
           allBlocks={blocks}

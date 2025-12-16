@@ -134,12 +134,15 @@ export function useHasAccessToAssessment(assessmentId: string | null | undefined
   
   if (!user || !assessmentId) return false;
   
-  // Owners and Admins have access to all assessments
-  if (user.role === "owner" || user.role === "admin") {
+  // Get user role (prefer clientRole over role)
+  const userRole = user.clientRole || user.role;
+  
+  // Owners, Admins, and Editors have access to all assessments
+  if (userRole === "owner" || userRole === "admin" || userRole === "editor") {
     return true;
   }
   
-  // Editors and Viewers need explicit permission
+  // Viewers need explicit permission
   return permissions.some(
     (p) => p.resourceType === "assessment" && p.resourceId === assessmentId
   );
@@ -169,18 +172,21 @@ export function useCanReviewAssessment(assessmentId: string | null | undefined):
   
   if (!user) return false;
   
-  // Owners and Admins can review all assessments (even without assessmentId)
-  if (user.role === "owner" || user.role === "admin") {
+  // Get user role (prefer clientRole over role)
+  const userRole = user.clientRole || user.role;
+  
+  // Owners, Admins, and Editors can review all assessments (even without assessmentId)
+  if (userRole === "owner" || userRole === "admin" || userRole === "editor") {
     return true;
   }
   
-  // If no assessmentId provided, only owners/admins can review
+  // If no assessmentId provided, only owners/admins/editors can review
   if (!assessmentId) {
     return false;
   }
   
-  // Editors and Viewers can review assessments they have access to
-  if (user.role === "editor" || user.role === "viewer") {
+  // Viewers can review assessments they have access to
+  if (userRole === "viewer") {
     return permissions.some(
       (p) => p.resourceType === "assessment" && p.resourceId === assessmentId
     );

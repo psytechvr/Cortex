@@ -9,6 +9,7 @@ interface DraggableBlockProps {
   block: Block;
   onClick: () => void;
   onDelete?: () => void;
+  canEdit?: boolean;
 }
 
 const blockTypeLabels: Record<Block["type"], string> = {
@@ -23,7 +24,7 @@ const blockTypeLabels: Record<Block["type"], string> = {
   comparison_block: "Comparison Block",
 };
 
-export default function DraggableBlock({ block, onClick, onDelete }: DraggableBlockProps) {
+export default function DraggableBlock({ block, onClick, onDelete, canEdit = true }: DraggableBlockProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   const {
@@ -48,14 +49,16 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
       className="bg-white rounded-lg border-2 border-gray-200 hover:border-blue-400 transition-colors shadow-sm"
     >
       <div className="flex items-start gap-3 p-4">
-        {/* Drag Handle */}
-        <button
-          {...attributes}
-          {...listeners}
-          className="mt-1 text-gray-400 hover:text-gray-600 cursor-grab active:cursor-grabbing"
-        >
-          <GripVertical className="w-5 h-5" />
-        </button>
+        {/* Drag Handle - only show if canEdit */}
+        {canEdit && (
+          <button
+            {...attributes}
+            {...listeners}
+            className="mt-1 text-gray-400 hover:text-gray-600 cursor-grab active:cursor-grabbing"
+          >
+            <GripVertical className="w-5 h-5" />
+          </button>
+        )}
 
         {/* Block Content */}
         <div className="flex-1 min-w-0">
@@ -80,27 +83,29 @@ export default function DraggableBlock({ block, onClick, onDelete }: DraggableBl
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={onClick}
-                className="text-gray-400 hover:text-gray-600 p-1"
-                title="Configure block"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-              {onDelete && (
+            {canEdit && (
+              <div className="flex items-center gap-1">
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowDeleteConfirm(true);
-                  }}
-                  className="text-gray-400 hover:text-red-600 p-1"
-                  title="Delete block"
+                  onClick={onClick}
+                  className="text-gray-400 hover:text-gray-600 p-1"
+                  title="Configure block"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Settings className="w-4 h-4" />
                 </button>
-              )}
-            </div>
+                {onDelete && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowDeleteConfirm(true);
+                    }}
+                    className="text-gray-400 hover:text-red-600 p-1"
+                    title="Delete block"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {block.title ? (

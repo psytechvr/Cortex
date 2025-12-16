@@ -26,14 +26,15 @@ import { Block, Assessment } from "@shared/schema";
 
 interface BuilderCanvasProps {
   blocks: Block[];
-  onBlockClick: (block: Block) => void;
-  onReorderBlocks: (blocks: Block[]) => void;
+  onBlockClick?: (block: Block) => void;
+  onReorderBlocks?: (blocks: Block[]) => void;
   onDeleteBlock?: (blockId: string) => void;
   assessmentName?: string;
   assessment?: Assessment | null;
+  canEdit?: boolean;
 }
 
-export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment }: BuilderCanvasProps) {
+export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true }: BuilderCanvasProps) {
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showReview, setShowReview] = useState(false);
@@ -195,7 +196,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
         ...block,
         order: index,
       }));
-      onReorderBlocks(reorderedBlocks);
+      onReorderBlocks?.(reorderedBlocks);
     }
   };
 
@@ -248,7 +249,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
             >
               Preview
             </button>
-            {assessment?.status === "published" ? (
+            {canEdit && assessment?.status === "published" && (
               <>
                 <button 
                   onClick={handlePublish}
@@ -273,7 +274,8 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                   {unpublishAssessment.isPending ? "Unpublishing..." : "Unpublish"}
                 </button>
               </>
-            ) : (
+            )}
+            {canEdit && !assessment?.status && (
               <button 
                 onClick={handlePublish}
                 disabled={blocks.length === 0 || publishAssessment.isPending}
@@ -312,8 +314,9 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                   <DraggableBlock
                     key={block.id || `block-${block.order}`}
                     block={block}
-                    onClick={() => onBlockClick(block)}
+                    onClick={onBlockClick ? () => onBlockClick(block) : () => {}}
                     onDelete={onDeleteBlock && block.id ? () => onDeleteBlock(block.id!) : undefined}
+                    canEdit={canEdit}
                   />
                 ))
               )}
