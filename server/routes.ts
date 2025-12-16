@@ -3544,6 +3544,21 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Credit costs (read-only for regular users to calculate assessment costs)
+  adminRouter.get("/credit-costs", async (req: any, res) => {
+    try {
+      const blockCosts = await storage.getBlockCreditCosts();
+      const proctoringCosts = await storage.getProctoringCreditCosts();
+      res.json({ blocks: blockCosts, proctoring: proctoringCosts });
+    } catch (error: any) {
+      console.error("[Routes] Error fetching credit costs:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch credit costs",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   // User Access Permissions
   adminRouter.get("/users/:id/permissions", async (req: any, res) => {
     try {

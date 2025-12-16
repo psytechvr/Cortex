@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   DndContext,
   closestCenter,
@@ -14,8 +14,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye } from "lucide-react";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { Eye, DollarSign } from "lucide-react";
 import DraggableBlock from "./DraggableBlock";
 import PreviewMode from "./PreviewMode";
 import ShareLinkModal from "./ShareLinkModal";
@@ -40,6 +40,50 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
   const [showUnpublishConfirm, setShowUnpublishConfirm] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const queryClient = useQueryClient();
+  const token = localStorage.getItem("token");
+
+  // Fetch credit costs
+  const { data: creditCosts } = useQuery<{ blocks: Array<{ blockType: string; creditCost: number }>; proctoring: Array<{ feature: string; creditCost: number }> }>({
+    queryKey: ["credit-costs"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/credit-costs", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return { blocks: [], proctoring: [] };
+      return res.json();
+    },
+  });
+
+  // Calculate assessment cost
+  const assessmentCost = useMemo(() => {
+    if (!creditCosts || !assessment) return { credits: 0, dollarValue: null };
+
+    let totalCredits = 0;
+
+    // Calculate block costs
+    const blockCostMap = new Map(creditCosts.blocks.map(cost => [cost.blockType, cost.creditCost]));
+    for (const block of blocks) {
+      const blockCost = blockCostMap.get(block.type) || 1;
+      totalCredits += blockCost;
+    }
+
+    // Add proctoring costs
+    const proctoringCostMap = new Map(creditCosts.proctoring.map(cost => [cost.feature, cost.creditCost]));
+    if (assessment.settings?.enableProctoring) {
+      totalCredits += proctoringCostMap.get("video_proctoring") || 2;
+    }
+    if (assessment.settings?.enableLivenessCheck) {
+      totalCredits += proctoringCostMap.get("liveness_check") || 1;
+    }
+
+    // For dollar value, we'll use a default estimate (e.g., $0.10 per credit)
+    // This could be made configurable or fetched from subscription plan
+    const dollarValue = totalCredits * 0.10; // $0.10 per credit as default estimate
+
+    return { credits: totalCredits, dollarValue };
+  }, [blocks, assessment, creditCosts]);
   
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -165,9 +209,24 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
             <h1 className="text-2xl font-bold text-gray-900">
               {assessmentName || assessment?.name || "Untitled Assessment"}
             </h1>
-            <p className="text-sm text-gray-600 mt-1">
-              {blocks.length} {blocks.length === 1 ? "block" : "blocks"}
-            </p>
+            <div className="flex items-center justify-center gap-4 mt-1">
+              <p className="text-sm text-gray-600">
+                {blocks.length} {blocks.length === 1 ? "block" : "blocks"}
+              </p>
+              {assessmentCost.credits > 0 && (
+                <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 border border-blue-200 rounded-lg">
+                  <DollarSign className="w-4 h-4 text-blue-600" />
+                  <span className="text-sm font-medium text-blue-900">
+                    {assessmentCost.credits} credit{assessmentCost.credits !== 1 ? "s" : ""}
+                    {assessmentCost.dollarValue !== null && (
+                      <span className="text-blue-600 ml-1">
+                        (≈ ${assessmentCost.dollarValue.toFixed(2)})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
           {/* Action buttons on the right */}
           <div className="flex gap-2">
