@@ -83,6 +83,12 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   const [showEditClient, setShowEditClient] = useState(false);
   const [showCreatePlan, setShowCreatePlan] = useState(false);
   const [showEditPlan, setShowEditPlan] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
+  const [planToDelete, setPlanToDelete] = useState<SubscriptionPlan | null>(null);
+  const [newPlan, setNewPlan] = useState({ name: "", monthlyCredits: 100, priceMonthly: null as number | null, priceYearly: null as number | null, active: true });
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserRole, setNewUserRole] = useState("viewer");
   const [newClientName, setNewClientName] = useState("");
   const [newClientDescription, setNewClientDescription] = useState("");
   const [creditAdjustment, setCreditAdjustment] = useState({ amount: 0, description: "" });
@@ -273,9 +279,157 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
     },
   });
 
+  // Create plan mutation
+  const createPlanMutation = useMutation({
+    mutationFn: async (data: typeof newPlan) => {
+      const res = await fetch("/api/super-admin/plans", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to create plan");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
+      setShowCreatePlan(false);
+      setNewPlan({ name: "", monthlyCredits: 100, priceMonthly: null, priceYearly: null, active: true });
+      setAlert({ message: "Plan created successfully", variant: "success" });
+    },
+  });
+
+  // Update plan mutation
+  const updatePlanMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<SubscriptionPlan> }) => {
+      const res = await fetch(`/api/super-admin/plans/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) throw new Error("Failed to update plan");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
+      setShowEditPlan(false);
+      setEditingPlan(null);
+      setAlert({ message: "Plan updated successfully", variant: "success" });
+    },
+  });
+
+  // Delete plan mutation
+  const deletePlanMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/super-admin/plans/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to delete plan");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["subscription-plans"] });
+      setPlanToDelete(null);
+      setAlert({ message: "Plan deleted successfully", variant: "success" });
+    },
+  });
+
+  // Add user to client mutation
+  const addUserToClientMutation = useMutation({
+    mutationFn: async ({ clientId, email, role }: { clientId: string; email: string; role: string }) => {
+      // First, check if user exists by email, if not create them
+      const token = localStorage.getItem("token");
+      let userId: string;
+      
+      // Try to find user by email
+      const usersRes = await fetch("/api/admin/users", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (usersRes.ok) {
+        const users = await usersRes.json();
+        const existingUser = users.find((u: any) => u.email === email);
+        if (existingUser) {
+          userId = existingUser.id;
+        } else {
+          // Create new user
+          const createRes = await fetch("/api/admin/users", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ email, role: "viewer" }),
+          });
+          if (!createRes.ok) throw new Error("Failed to create user");
+          const newUser = await createRes.json();
+          userId = newUser.id;
+        }
+      } else {
+        throw new Error("Failed to fetch users");
+      }
+
+      // Add user to client
+      const res = await fetch(`/api/super-admin/clients/${clientId}/users`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, role }),
+      });
+      if (!res.ok) throw new Error("Failed to add user to client");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient?.id] });
+      setShowAddUser(false);
+      setNewUserEmail("");
+      setNewUserRole("viewer");
+      setAlert({ message: "User added successfully", variant: "success" });
+    },
+  });
+
+  // Remove user from client mutation
+  const removeUserFromClientMutation = useMutation({
+    mutationFn: async ({ clientId, userId }: { clientId: string; userId: string }) => {
+      const res = await fetch(`/api/super-admin/clients/${clientId}/users/${userId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to remove user from client");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient?.id] });
+      setAlert({ message: "User removed successfully", variant: "success" });
+    },
+  });
+
   useEffect(() => {
     setActiveSection(initialSection);
   }, [initialSection]);
+
+  useEffect(() => {
+    if (editingPlan) {
+      setNewPlan({
+        name: editingPlan.name,
+        monthlyCredits: editingPlan.monthlyCredits,
+        priceMonthly: editingPlan.priceMonthly || null,
+        priceYearly: editingPlan.priceYearly || null,
+        active: editingPlan.active,
+      });
+    }
+  }, [editingPlan]);
 
   const blockTypes = [
     "multiple_choice",
@@ -290,6 +444,22 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   ];
 
   const proctoringFeatures = ["video_proctoring", "liveness_check"];
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
+
+  useEffect(() => {
+    if (editingPlan) {
+      setNewPlan({
+        name: editingPlan.name,
+        monthlyCredits: editingPlan.monthlyCredits,
+        priceMonthly: editingPlan.priceMonthly || null,
+        priceYearly: editingPlan.priceYearly || null,
+        active: editingPlan.active,
+      });
+    }
+  }, [editingPlan]);
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -432,7 +602,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {plans.map((plan) => (
-                    <div key={plan.id} className="border border-gray-200 rounded-lg p-4">
+                    <div key={plan.id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="font-semibold text-gray-900">{plan.name}</h4>
                         <span className={`px-2 py-1 rounded text-xs ${plan.active ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}`}>
@@ -446,6 +616,24 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                           ${(plan.priceMonthly / 100).toFixed(2)}/month
                         </p>
                       )}
+                      <div className="flex items-center gap-2 mt-4">
+                        <button
+                          onClick={() => {
+                            setEditingPlan(plan);
+                            setShowEditPlan(true);
+                          }}
+                          className="flex-1 px-3 py-1.5 text-sm bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors"
+                        >
+                          <Edit2 className="w-3 h-3 inline mr-1" />
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => setPlanToDelete(plan)}
+                          className="px-3 py-1.5 text-sm bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -598,39 +786,64 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
                     {clientTab === "users" && (
                       <div className="space-y-4">
-                        <div className="text-sm text-gray-600">
-                          {clientUsers.length} user(s) in this client
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm text-gray-600">
+                            {clientUsers.length} user(s) in this client
+                          </div>
+                          <button
+                            onClick={() => setShowAddUser(true)}
+                            className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                          >
+                            <Plus className="w-4 h-4" />
+                            Add User
+                          </button>
                         </div>
                         <div className="space-y-2">
                           {clientUsers.map((cu) => (
                             <div key={cu.id} className="border border-gray-200 rounded-lg p-3">
                               <div className="flex items-center justify-between">
-                                <div>
+                                <div className="flex-1">
                                   <p className="font-medium">{cu.user.email}</p>
                                   <p className="text-sm text-gray-500">Role: {cu.role}</p>
                                 </div>
-                                <select
-                                  value={cu.role}
-                                  onChange={async (e) => {
-                                    const res = await fetch(`/api/super-admin/clients/${selectedClient.id}/users/${cu.userId}`, {
-                                      method: "PUT",
-                                      headers: {
-                                        "Content-Type": "application/json",
-                                        Authorization: `Bearer ${token}`,
-                                      },
-                                      body: JSON.stringify({ role: e.target.value }),
-                                    });
-                                    if (res.ok) {
-                                      queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient.id] });
-                                    }
-                                  }}
-                                  className="px-2 py-1 border border-gray-300 rounded text-sm"
-                                >
-                                  <option value="owner">Owner</option>
-                                  <option value="admin">Admin</option>
-                                  <option value="editor">Editor</option>
-                                  <option value="viewer">Viewer</option>
-                                </select>
+                                <div className="flex items-center gap-2">
+                                  <select
+                                    value={cu.role}
+                                    onChange={async (e) => {
+                                      const res = await fetch(`/api/super-admin/clients/${selectedClient.id}/users/${cu.userId}`, {
+                                        method: "PUT",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                          Authorization: `Bearer ${token}`,
+                                        },
+                                        body: JSON.stringify({ role: e.target.value }),
+                                      });
+                                      if (res.ok) {
+                                        queryClient.invalidateQueries({ queryKey: ["client-users", selectedClient.id] });
+                                      }
+                                    }}
+                                    className="px-2 py-1 border border-gray-300 rounded text-sm"
+                                  >
+                                    <option value="owner">Owner</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="editor">Editor</option>
+                                    <option value="viewer">Viewer</option>
+                                  </select>
+                                  <button
+                                    onClick={() => {
+                                      if (confirm(`Remove ${cu.user.email} from this client?`)) {
+                                        removeUserFromClientMutation.mutate({
+                                          clientId: selectedClient.id,
+                                          userId: cu.userId,
+                                        });
+                                      }
+                                    }}
+                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
+                                    title="Remove user"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           ))}
@@ -828,6 +1041,151 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                       rows={3}
                       placeholder="Optional description"
                     />
+                  </div>
+                </div>
+              </ConfirmModal>
+            )}
+
+            {/* Create/Edit Plan Modal */}
+            {(showCreatePlan || showEditPlan) && (
+              <ConfirmModal
+                title={showEditPlan ? "Edit Plan" : "Create Plan"}
+                message=""
+                onConfirm={() => {
+                  if (showEditPlan && editingPlan) {
+                    updatePlanMutation.mutate({
+                      id: editingPlan.id,
+                      data: newPlan,
+                    });
+                  } else {
+                    createPlanMutation.mutate(newPlan);
+                  }
+                }}
+                onCancel={() => {
+                  setShowCreatePlan(false);
+                  setShowEditPlan(false);
+                  setEditingPlan(null);
+                  setNewPlan({ name: "", monthlyCredits: 100, priceMonthly: null, priceYearly: null, active: true });
+                }}
+                confirmText={showEditPlan ? "Update" : "Create"}
+                cancelText="Cancel"
+              >
+                <div className="space-y-4 mt-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Plan Name</label>
+                    <input
+                      type="text"
+                      value={newPlan.name}
+                      onChange={(e) => setNewPlan({ ...newPlan, name: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      placeholder="e.g., Starter, Basic, Pro"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Credits</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newPlan.monthlyCredits}
+                      onChange={(e) => setNewPlan({ ...newPlan, monthlyCredits: parseInt(e.target.value) || 0 })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Price (cents, optional)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newPlan.priceMonthly || ""}
+                      onChange={(e) => setNewPlan({ ...newPlan, priceMonthly: e.target.value ? parseInt(e.target.value) : null })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      placeholder="e.g., 9900 for $99.00"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Yearly Price (cents, optional)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newPlan.priceYearly || ""}
+                      onChange={(e) => setNewPlan({ ...newPlan, priceYearly: e.target.value ? parseInt(e.target.value) : null })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      placeholder="e.g., 99000 for $990.00"
+                    />
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newPlan.active}
+                        onChange={(e) => setNewPlan({ ...newPlan, active: e.target.checked })}
+                        className="w-4 h-4 text-blue-600 border-gray-300 rounded"
+                      />
+                      <span className="text-sm font-medium text-gray-700">Active</span>
+                    </label>
+                  </div>
+                </div>
+              </ConfirmModal>
+            )}
+
+            {/* Delete Plan Confirmation */}
+            {planToDelete && (
+              <ConfirmModal
+                title="Delete Plan"
+                message={`Are you sure you want to delete the "${planToDelete.name}" plan? This action cannot be undone.`}
+                onConfirm={() => {
+                  deletePlanMutation.mutate(planToDelete.id);
+                }}
+                onCancel={() => setPlanToDelete(null)}
+                confirmText="Delete"
+                cancelText="Cancel"
+                variant="danger"
+              />
+            )}
+
+            {/* Add User Modal */}
+            {showAddUser && selectedClient && (
+              <ConfirmModal
+                title="Add User to Client"
+                message=""
+                onConfirm={() => {
+                  addUserToClientMutation.mutate({
+                    clientId: selectedClient.id,
+                    email: newUserEmail,
+                    role: newUserRole,
+                  });
+                }}
+                onCancel={() => {
+                  setShowAddUser(false);
+                  setNewUserEmail("");
+                  setNewUserRole("viewer");
+                }}
+                confirmText="Add"
+                cancelText="Cancel"
+              >
+                <div className="space-y-4 mt-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">User Email</label>
+                    <input
+                      type="email"
+                      value={newUserEmail}
+                      onChange={(e) => setNewUserEmail(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                      placeholder="user@example.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                    <select
+                      value={newUserRole}
+                      onChange={(e) => setNewUserRole(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                    >
+                      <option value="owner">Owner</option>
+                      <option value="admin">Admin</option>
+                      <option value="editor">Editor</option>
+                      <option value="viewer">Viewer</option>
+                    </select>
                   </div>
                 </div>
               </ConfirmModal>

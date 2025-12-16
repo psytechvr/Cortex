@@ -113,7 +113,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   // Fetch available vision models
   const { data: visionModels } = useQuery({
-    queryKey: ["vision-models"],
+    queryKey: ["vision-models", llmConfig.googleGemini.enabled, llmConfig.googleGemini.apiKey],
     queryFn: async () => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/llm-models", {
@@ -125,11 +125,15 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       const data = await res.json();
       // Filter for vision-capable models (Gemini models that support vision)
       const visionModels: Array<{ id: string; name: string; provider: string }> = [];
-      if (data.googleGemini) {
-        visionModels.push(...data.googleGemini.map((m: any) => ({ ...m, provider: "googleGemini" })));
+      // Only include Gemini models if Google Gemini is enabled and has an API key
+      if (llmConfig.googleGemini.enabled && (llmConfig.googleGemini.apiKey || data.googleGemini)) {
+        if (data.googleGemini) {
+          visionModels.push(...data.googleGemini.map((m: any) => ({ ...m, provider: "googleGemini" })));
+        }
       }
       return visionModels;
     },
+    enabled: llmConfig.googleGemini.enabled, // Only fetch if Google Gemini is enabled
   });
 
   // Fetch available LLM models for AI Builder
@@ -710,7 +714,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                       })
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    disabled={availableVisionModels.length === 0}
+                    disabled={!llmConfig.googleGemini.enabled || availableVisionModels.length === 0}
                   >
                     <option value="">Select a vision model...</option>
                     {availableVisionModels.map((model) => (
@@ -721,8 +725,11 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
                     Used for comparing screenshots (countdown vs 2-minute) and extracting names from Photo IDs during liveness verification.
-                    {availableVisionModels.length === 0 && (
-                      <span className="text-yellow-600"> Configure Google Gemini API key above to see available vision models.</span>
+                    {!llmConfig.googleGemini.enabled && (
+                      <span className="text-yellow-600"> Enable Google Gemini and configure API key above to see available vision models.</span>
+                    )}
+                    {llmConfig.googleGemini.enabled && availableVisionModels.length === 0 && (
+                      <span className="text-yellow-600"> Loading vision models... Make sure Google Gemini API key is configured.</span>
                     )}
                   </p>
                 </div>

@@ -1371,6 +1371,10 @@ export class Storage {
     return updated;
   }
 
+  async deleteSubscriptionPlan(id: string): Promise<void> {
+    await db.delete(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+  }
+
   // Subscriptions
   async getSubscriptionByClientId(clientId: string): Promise<Subscription | undefined> {
     const [subscription] = await db

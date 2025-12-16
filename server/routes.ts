@@ -3772,6 +3772,16 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  superAdminRouter.delete("/plans/:id", async (req: any, res) => {
+    try {
+      await storage.deleteSubscriptionPlan(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error deleting subscription plan:", error);
+      res.status(500).json({ error: "Failed to delete subscription plan", details: error.message });
+    }
+  });
+
   // Client subscription management
   superAdminRouter.post("/clients/:id/subscription", async (req: any, res) => {
     try {
