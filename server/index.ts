@@ -175,6 +175,16 @@ try {
       // Continue - will use environment variables as fallback
     }
     
+    // Initialize database connection BEFORE routes/storage
+    try {
+      const { initializeDatabase } = await import("./db");
+      await initializeDatabase();
+      console.log("[STARTUP] ✅ Database initialized");
+    } catch (error: any) {
+      console.error("[STARTUP] ⚠️  Database initialization warning:", error?.message || error);
+      // Continue - database might not be required for all endpoints
+    }
+    
     // Initialize storage service (will use local or GCS based on env vars)
     try {
       const { getStorageService } = await import("./services/storage");

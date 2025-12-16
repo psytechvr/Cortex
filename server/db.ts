@@ -14,7 +14,7 @@ async function getDatabaseUrl(): Promise<string> {
   }
 
   // Import Secret Manager (dynamic import to avoid circular dependencies)
-  const { getSecret } = await import("./services/secretManager");
+  const { getSecret } = await import("./services/secretManager.js");
 
   // Get individual PostgreSQL components from Secret Manager or environment variables
   const user = process.env.POSTGRES_USER || await getSecret("POSTGRES_USER", "").catch(() => "");
@@ -61,56 +61,112 @@ async function getDatabaseUrl(): Promise<string> {
   return `postgresql://${user}:${password}@${host}:${port}/${database}`;
 }
 
-// Initialize database connection with error handling
-// This allows the server to start even if database connection fails
-let databaseUrl: string | null = null;
+// Database connection state
 let _pool: Pool | null = null;
 let _db: ReturnType<typeof drizzle> | null = null;
+let _initPromise: Promise<void> | null = null;
+let _initialized = false;
 
-// Initialize database connection asynchronously
-(async () => {
-  try {
-    databaseUrl = await getDatabaseUrl();
-    console.log("[DB] Database URL constructed successfully");
-    
-    const connectionName = process.env.DB_INSTANCE_CONNECTION_NAME || process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
-    if (connectionName) {
-      console.log("[DB] Expected socket path: /cloudsql/" + connectionName);
+// Initialize database connection
+export async function initializeDatabase(): Promise<void> {
+  // Return existing promise if initialization is in progress
+  if (_initPromise) {
+    return _initPromise;
+  }
+
+  // Skip if already initialized
+  if (_initialized && _db) {
+    return;
+  }
+
+  _initPromise = (async () => {
+    try {
+      const databaseUrl = await getDatabaseUrl();
+      console.log("[DB] Database URL constructed successfully");
       
-      // For Unix socket connections, we need to get credentials from Secret Manager
-      const { getSecret } = await import("./services/secretManager");
-      const user = process.env.POSTGRES_USER || await getSecret("POSTGRES_USER", "").catch(() => "");
-      const password = process.env.POSTGRES_PASSWORD || await getSecret("POSTGRES_PASSWORD", "").catch(() => "");
-      const database = process.env.POSTGRES_DB || await getSecret("POSTGRES_DB", "").catch(() => "");
-      
-      if (!user || !password || !database) {
-        throw new Error("Missing required database credentials for Unix socket connection");
+      const connectionName = process.env.DB_INSTANCE_CONNECTION_NAME || process.env.POSTGRES_CONNECTION || process.env.POSTGRES_CONNECTION_NAME;
+      if (connectionName) {
+        console.log("[DB] Expected socket path: /cloudsql/" + connectionName);
+        
+        // For Unix socket connections, we need to get credentials from Secret Manager
+        const { getSecret } = await import("./services/secretManager.js");
+        const user = process.env.POSTGRES_USER || await getSecret("POSTGRES_USER", "").catch(() => "");
+        const password = process.env.POSTGRES_PASSWORD || await getSecret("POSTGRES_PASSWORD", "").catch(() => "");
+        const database = process.env.POSTGRES_DB || await getSecret("POSTGRES_DB", "").catch(() => "");
+        
+        if (!user || !password || !database) {
+          throw new Error("Missing required database credentials for Unix socket connection");
+        }
+        
+        const socketPath = `/cloudsql/${connectionName}`;
+        
+        _pool = new Pool({
+          user,
+          password,
+          database,
+          host: socketPath,
+        });
+        console.log("[DB] Pool configured for Unix socket connection at:", socketPath);
+      } else {
+        _pool = new Pool({ connectionString: databaseUrl });
       }
       
-      const socketPath = `/cloudsql/${connectionName}`;
-      
-      _pool = new Pool({
-        user,
-        password,
-        database,
-        host: socketPath,
-      });
-      console.log("[DB] Pool configured for Unix socket connection at:", socketPath);
-    } else {
-      _pool = new Pool({ connectionString: databaseUrl });
+      _db = drizzle(_pool, { schema });
+      _initialized = true;
+      console.log("[DB] ✅ Database connection pool initialized");
+    } catch (error: any) {
+      console.error("[DB] ⚠️  Database connection initialization failed:", error.message);
+      console.error("[DB] Server will start, but database operations will fail until connection is configured.");
+      // Don't throw - allow server to start without database
     }
-    
-    _db = drizzle(_pool, { schema });
-    console.log("[DB] Database connection pool initialized");
-  } catch (error: any) {
-    console.error("[DB] ⚠️  Database connection initialization failed:", error.message);
-    console.error("[DB] Server will start, but database operations will fail until connection is configured.");
-    // Don't throw - allow server to start without database
+  })();
+
+  return _initPromise;
+}
+
+// Get database instance (ensures initialization)
+export async function getDb(): Promise<ReturnType<typeof drizzle>> {
+  if (!_initialized || !_db) {
+    await initializeDatabase();
   }
-})();
+  if (!_db) {
+    throw new Error("Database not initialized. Check database configuration.");
+  }
+  return _db;
+}
 
-// Export pool and db - will be null if initialization failed
-// This allows the server to start, but database operations will fail
-export const pool = _pool!;
-export const db = _db!;
+// Get pool instance (ensures initialization)
+export async function getPool(): Promise<Pool> {
+  if (!_initialized || !_pool) {
+    await initializeDatabase();
+  }
+  if (!_pool) {
+    throw new Error("Database pool not initialized. Check database configuration.");
+  }
+  return _pool;
+}
 
+// Synchronous exports for backward compatibility
+// These will be null until initializeDatabase() is called
+export const pool = new Proxy({} as Pool, {
+  get(_, prop) {
+    if (!_pool) {
+      throw new Error("Database pool not initialized. Call initializeDatabase() first.");
+    }
+    return (_pool as any)[prop];
+  }
+});
+
+export const db = new Proxy({} as ReturnType<typeof drizzle>, {
+  get(_, prop) {
+    if (!_db) {
+      throw new Error("Database not initialized. Call initializeDatabase() first or use getDb().");
+    }
+    return (_db as any)[prop];
+  }
+});
+
+// Start initialization immediately (don't block module load)
+initializeDatabase().catch(err => {
+  console.error("[DB] Background initialization failed:", err.message);
+});
