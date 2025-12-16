@@ -22,7 +22,7 @@ export function generateToken(payload: AuthUser): string {
   return jwt.sign(payload, getJWTSecret(), { expiresIn: "7d" });
 }
 
-export function authenticateToken(req: Request & { user?: AuthUser }, res: Response, next: NextFunction) {
+export async function authenticateToken(req: Request & { user?: AuthUser }, res: Response, next: NextFunction) {
   // In development, always allow bypassing auth with a dev clientId
   const isDevelopment = process.env.NODE_ENV === "development" || process.env.NODE_ENV === undefined;
   
@@ -54,7 +54,35 @@ export function authenticateToken(req: Request & { user?: AuthUser }, res: Respo
   try {
     const decoded = jwt.verify(token, jwtSecret) as AuthUser;
     console.log("[AUTH] Token verified successfully, user:", decoded.email);
-    req.user = decoded;
+    
+    // Verify that the user actually belongs to the clientId in the token
+    // If not, use the first client they belong to (handles case where user was added to new client)
+    const { storage } = await import("../storage.js");
+    const userClients = await storage.getClientUsersForUser(decoded.id);
+    
+    if (userClients.length > 0) {
+      const matchingClient = userClients.find(cu => cu.clientId === decoded.clientId);
+      if (matchingClient) {
+        // User belongs to the clientId in the token, use it
+        req.user = {
+          ...decoded,
+          clientId: decoded.clientId,
+          role: matchingClient.role,
+        };
+      } else {
+        // User doesn't belong to the clientId in the token, use first client
+        req.user = {
+          ...decoded,
+          clientId: userClients[0].clientId,
+          role: userClients[0].role,
+        };
+        console.log(`[AUTH] User ${decoded.email} doesn't belong to clientId ${decoded.clientId} in token, using ${userClients[0].clientId} instead`);
+      }
+    } else {
+      // User has no clients, use the token's clientId (might be invalid, but let the route handle it)
+      req.user = decoded;
+    }
+    
     next();
   } catch (error: any) {
     console.error("[AUTH] Token verification failed:", error.message);
