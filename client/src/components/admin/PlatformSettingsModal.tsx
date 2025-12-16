@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";
 import AlertModal from "../common/AlertModal";
 import type { User, Campaign, Assessment } from "@shared/schema";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 interface PlatformSettingsModalProps {
   onClose: () => void;
@@ -40,12 +41,53 @@ interface UserWithRole extends Omit<User, "password"> {
 }
 
 export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
+  const { data: currentUser } = useCurrentUser();
   const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management">(initialSection);
 
   // Update active section when initialSection prop changes
   useEffect(() => {
     setActiveSection(initialSection);
   }, [initialSection]);
+
+  // Access control: Only admin and owner can access Platform Settings
+  useEffect(() => {
+    if (currentUser && currentUser.role !== "owner" && currentUser.role !== "admin") {
+      // Close modal if user doesn't have access
+      onClose();
+    }
+  }, [currentUser, onClose]);
+
+  // Redirect to access section if user tries to access hidden sections
+  useEffect(() => {
+    if (currentUser && !currentUser.isSuperAdmin) {
+      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts") {
+        setActiveSection("access");
+      }
+    }
+  }, [currentUser, activeSection]);
+
+  // Show access denied if user is not admin or owner
+  if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "admin")) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <Lock className="w-6 h-6 text-red-600" />
+            <h3 className="text-lg font-semibold text-gray-900">Access Denied</h3>
+          </div>
+          <p className="text-sm text-gray-600 mb-6">
+            You need to be an Admin or Owner to access Platform Settings.
+          </p>
+          <button
+            onClick={onClose}
+            className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
   const [llmConfig, setLlmConfig] = useState<LLMConfig>({
     openai: { apiKey: "", enabled: false },
     googleGemini: { apiKey: "", enabled: false },
@@ -509,6 +551,17 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   // Render section content
   const renderSectionContent = () => {
+    // Redirect hidden sections for non-super admins
+    if (!currentUser?.isSuperAdmin) {
+      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts") {
+        return (
+          <div className="p-6 text-center text-gray-500">
+            <p>This section is only available to super administrators.</p>
+          </div>
+        );
+      }
+    }
+
     switch (activeSection) {
       case "api-keys":
         return (
@@ -1492,28 +1545,33 @@ Keep it simple and objective - just describe what's in the video.`,
           {/* Sidebar */}
           <aside className="w-64 border-r border-gray-200 bg-gray-50 flex-shrink-0 overflow-y-auto">
             <nav className="p-4 space-y-1">
-              <button
-                onClick={() => setActiveSection("api-keys")}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === "api-keys"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <Key className="w-4 h-4" />
-                API Keys
-              </button>
-              <button
-                onClick={() => setActiveSection("models")}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === "models"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <Settings className="w-4 h-4" />
-                Models
-              </button>
+              {/* Only show API Keys, Models, and System Prompts for super admins */}
+              {currentUser?.isSuperAdmin && (
+                <>
+                  <button
+                    onClick={() => setActiveSection("api-keys")}
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      activeSection === "api-keys"
+                        ? "bg-blue-100 text-blue-700"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    <Key className="w-4 h-4" />
+                    API Keys
+                  </button>
+                  <button
+                    onClick={() => setActiveSection("models")}
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      activeSection === "models"
+                        ? "bg-blue-100 text-blue-700"
+                        : "text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    <Settings className="w-4 h-4" />
+                    Models
+                  </button>
+                </>
+              )}
               <button
                 onClick={() => setActiveSection("access")}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -1536,17 +1594,19 @@ Keep it simple and objective - just describe what's in the video.`,
                 <Video className="w-4 h-4" />
                 Media
               </button>
-              <button
-                onClick={() => setActiveSection("system-prompts")}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === "system-prompts"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <FileText className="w-4 h-4" />
-                System Prompts
-              </button>
+              {currentUser?.isSuperAdmin && (
+                <button
+                  onClick={() => setActiveSection("system-prompts")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    activeSection === "system-prompts"
+                      ? "bg-blue-100 text-blue-700"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  <FileText className="w-4 h-4" />
+                  System Prompts
+                </button>
+              )}
               <button
                 onClick={() => setActiveSection("user-management")}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${

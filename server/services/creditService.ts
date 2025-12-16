@@ -13,14 +13,33 @@ export async function calculateSubmissionCost(
 ): Promise<number> {
   let totalCost = 0;
 
+  // Get platform settings to get default video resolution
+  const platformSettings = await storage.getPlatformSettings(assessment.clientId);
+
   // Get block credit costs
   const blockCosts = await storage.getBlockCreditCosts();
   const blockCostMap = new Map(blockCosts.map(cost => [cost.blockType, cost.creditCost]));
 
-  // Sum block costs
+  // Sum block costs and add video resolution costs
   for (const block of blocks) {
     const blockCost = blockCostMap.get(block.type) || 1; // Default to 1 credit if not configured
     totalCost += blockCost;
+
+    // Add video resolution credit costs for video_response blocks
+    if (block.type === "video_response") {
+      // Get resolution from block config (override) or platform settings (global default)
+      const resolution = (block.config?.videoResolution as "480p" | "720p" | "1080p" | undefined) 
+        || (platformSettings?.videoRecordingResolution as "480p" | "720p" | "1080p" | undefined)
+        || "480p";
+      
+      // Add credits based on resolution
+      if (resolution === "720p") {
+        totalCost += 1; // +1 credit for 720p
+      } else if (resolution === "1080p") {
+        totalCost += 2; // +2 credits for 1080p
+      }
+      // 480p adds 0 credits (no extra cost)
+    }
   }
 
   // Add proctoring costs if enabled

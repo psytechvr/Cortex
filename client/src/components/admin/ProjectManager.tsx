@@ -57,8 +57,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const { data: currentUser } = useCurrentUser();
   const { data: userPermissions = [] } = useUserPermissions();
   
-  // Check if user is owner or admin (can create/delete)
-  const canCreateDelete = currentUser?.role === "owner" || currentUser?.role === "admin";
+  // Check if user is owner, admin, or editor (can create/delete)
+  const canCreateDelete = currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor";
 
   // Fetch campaigns
   const { data: campaigns = [], error: campaignsError } = useQuery<Campaign[]>({
@@ -124,11 +124,11 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
   // Filter assessments based on user permissions
   const assessments = allAssessments.filter((assessment) => {
-    // Owners and Admins can see all assessments
-    if (currentUser?.role === "owner" || currentUser?.role === "admin") {
+    // Owners, Admins, and Editors can see all assessments
+    if (currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor") {
       return true;
     }
-    // Editors and Viewers need explicit permission
+    // Viewers need explicit permission
     return userPermissions.some(
       (p) => p.resourceType === "assessment" && p.resourceId === assessment.id
     );
@@ -471,7 +471,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
   const handleSelectAssessment = (assessment: Assessment) => {
     // Check if user has access to this assessment
-    const hasAccess = currentUser?.role === "owner" || currentUser?.role === "admin" ||
+    const hasAccess = currentUser?.role === "owner" || currentUser?.role === "admin" || currentUser?.role === "editor" ||
       userPermissions.some(p => p.resourceType === "assessment" && p.resourceId === assessment.id);
     
     if (!hasAccess) {
@@ -885,16 +885,19 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 <span>Client Management</span>
               </button>
             )}
-            <button
-              onClick={() => {
-                setPlatformSettingsSection("api-keys");
-                setShowPlatformSettings(true);
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
-            >
-              <Settings className="w-5 h-5 text-gray-600" />
-              <span>Platform Settings</span>
-            </button>
+            {/* Only show Platform Settings button for admin and owner roles */}
+            {(currentUser?.role === "owner" || currentUser?.role === "admin") && (
+              <button
+                onClick={() => {
+                  setPlatformSettingsSection("api-keys");
+                  setShowPlatformSettings(true);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
+              >
+                <Settings className="w-5 h-5 text-gray-600" />
+                <span>Platform Settings</span>
+              </button>
+            )}
             <button
               onClick={async (e) => {
                 e.preventDefault();
