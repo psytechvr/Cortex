@@ -830,16 +830,19 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                     >
                                       <Move className="w-4 h-4" />
                                     </button>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSettingsAssessment(assessment);
-                                      }}
-                                      className="p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
-                                      title="Assessment settings"
-                                    >
-                                      <Settings className="w-4 h-4" />
-                                    </button>
+                                    {/* Only show Settings button for Editors and above */}
+                                    {(userRole === "owner" || userRole === "admin" || userRole === "editor") && (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSettingsAssessment(assessment);
+                                        }}
+                                        className="p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
+                                        title="Assessment settings"
+                                      >
+                                        <Settings className="w-4 h-4" />
+                                      </button>
+                                    )}
                                     {canCreateDelete && (
                                       <button
                                         onClick={(e) => {

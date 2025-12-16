@@ -3,6 +3,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { X, CheckCircle, UserPlus, Trash2, Pencil } from "lucide-react";
 import type { Assessment, User } from "@shared/schema";
 import AlertModal from "../common/AlertModal";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 interface AssessmentSettingsModalProps {
   assessment: Assessment;
@@ -17,6 +18,11 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
   const [showSuccess, setShowSuccess] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const queryClient = useQueryClient();
+  const { data: currentUser } = useCurrentUser();
+  
+  // Check if user can edit settings (only Editors and above)
+  const userRole = currentUser?.clientRole || currentUser?.role;
+  const canEditSettings = userRole === "owner" || userRole === "admin" || userRole === "editor";
 
   // Fetch the latest assessment data to ensure we have the most up-to-date settings
   const { data: currentAssessment, isLoading } = useQuery<Assessment>({
@@ -268,6 +274,40 @@ export default function AssessmentSettingsModal({ assessment, onClose }: Assessm
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
         <div className="bg-white rounded-lg shadow-xl p-6">
           <p>Loading settings...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If user is a Viewer, show access denied message
+  if (!canEditSettings) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">
+              Access Denied
+            </h3>
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-sm text-red-800">
+              You do not have permission to edit Assessment Settings. Only Editors, Admins, and Owners can edit settings.
+            </p>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     );
