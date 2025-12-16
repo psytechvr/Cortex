@@ -29,6 +29,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [expandedCampaigns, setExpandedCampaigns] = useState<Set<string>>(new Set());
   const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
+  const [expandedClients, setExpandedClients] = useState<Set<string>>(new Set()); // For super admin hierarchical view
   const [showCreateCampaign, setShowCreateCampaign] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
   const [showCreateAssessment, setShowCreateAssessment] = useState(false);
@@ -80,6 +81,97 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       };
     }
   }, [showClientSwitcher]);
+
+  // For super admin: fetch campaigns, projects, and assessments for each client
+  // We'll use a Map to store the data for each client
+  const [clientData, setClientData] = useState<Map<string, {
+    campaigns: Campaign[];
+    projects: Map<string, Project[]>;
+    assessments: Map<string, Assessment[]>;
+  }>>(new Map());
+
+  // Fetch all clients (for super admin hierarchical view)
+  const { data: allClients = [] } = useQuery<any[]>({
+    queryKey: ["super-admin-clients"],
+    queryFn: async () => {
+      if (!isSuperAdmin) return [];
+      const token = localStorage.getItem("token");
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch("/api/super-admin/clients", { headers });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ error: "Unknown error" }));
+        throw new Error(errorData.error || `Failed to fetch clients: ${res.status}`);
+      }
+      return res.json();
+    },
+    enabled: isSuperAdmin,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  // Fetch data for expanded clients
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+
+    const fetchClientHierarchy = async (clientId: string) => {
+      try {
+        const token = localStorage.getItem("token");
+        const headers: HeadersInit = {
+          "Content-Type": "application/json",
+        };
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+        
+        // Fetch campaigns
+        const campaignsRes = await fetch(`/api/super-admin/clients/${clientId}/campaigns`, { headers });
+        if (!campaignsRes.ok) throw new Error("Failed to fetch campaigns");
+        const campaigns = await campaignsRes.json();
+        
+        // Fetch projects for each campaign
+        const projectsMap = new Map<string, Project[]>();
+        const assessmentsMap = new Map<string, Assessment[]>();
+        
+        for (const campaign of campaigns) {
+          // Fetch projects
+          const projectsRes = await fetch(`/api/super-admin/clients/${clientId}/campaigns/${campaign.id}/projects`, { headers });
+          if (projectsRes.ok) {
+            const projects = await projectsRes.json();
+            projectsMap.set(campaign.id, projects);
+            
+            // Fetch assessments for each project
+            for (const project of projects) {
+              const assessmentsRes = await fetch(`/api/super-admin/clients/${clientId}/projects/${project.id}/assessments`, { headers });
+              if (assessmentsRes.ok) {
+                const assessments = await assessmentsRes.json();
+                assessmentsMap.set(project.id, assessments);
+              }
+            }
+          }
+        }
+        
+        setClientData(prev => {
+          const newMap = new Map(prev);
+          newMap.set(clientId, { campaigns, projects: projectsMap, assessments: assessmentsMap });
+          return newMap;
+        });
+      } catch (error) {
+        console.error(`[ProjectManager] Error fetching hierarchy for client ${clientId}:`, error);
+      }
+    };
+
+    // Fetch data for newly expanded clients
+    expandedClients.forEach(clientId => {
+      if (!clientData.has(clientId)) {
+        fetchClientHierarchy(clientId);
+      }
+    });
+  }, [expandedClients, isSuperAdmin, clientData]);
 
   // Fetch campaigns
   const { data: campaigns = [], error: campaignsError } = useQuery<Campaign[]>({
@@ -618,7 +710,149 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
         {!sidebarCollapsed && !projectsSectionCollapsed && (
           <div className="flex-1 overflow-y-auto p-2">
-          {campaignsError ? (
+          {/* Super Admin Hierarchical View */}
+          {isSuperAdmin ? (
+            allClients.length === 0 ? (
+              <div className="text-center text-gray-500 text-sm py-8">
+                <Building2 className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+                <p>No clients yet</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {allClients.map((client: any) => {
+                  const clientDataForClient = clientData.get(client.id);
+                  const isClientExpanded = expandedClients.has(client.id);
+                  
+                  return (
+                    <div key={client.id}>
+                      <div
+                        className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                        onClick={() => {
+                          const newExpanded = new Set(expandedClients);
+                          if (isClientExpanded) {
+                            newExpanded.delete(client.id);
+                          } else {
+                            newExpanded.add(client.id);
+                          }
+                          setExpandedClients(newExpanded);
+                        }}
+                      >
+                        {isClientExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-gray-400" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-gray-400" />
+                        )}
+                        <Building2 className="w-4 h-4 text-purple-500" />
+                        <span className="flex-1 text-sm font-medium text-gray-900">{client.name}</span>
+                      </div>
+                      
+                      {isClientExpanded && clientDataForClient && (
+                        <div className="ml-6 mt-1 space-y-1">
+                          {clientDataForClient.campaigns.length === 0 ? (
+                            <div className="text-xs text-gray-500 p-2">No campaigns</div>
+                          ) : (
+                            clientDataForClient.campaigns.map((campaign: Campaign) => {
+                              const isCampaignExpanded = expandedCampaigns.has(campaign.id);
+                              const projects = clientDataForClient.projects.get(campaign.id) || [];
+                              
+                              return (
+                                <div key={campaign.id}>
+                                  <div
+                                    className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                                    onClick={() => {
+                                      const newExpanded = new Set(expandedCampaigns);
+                                      if (isCampaignExpanded) {
+                                        newExpanded.delete(campaign.id);
+                                      } else {
+                                        newExpanded.add(campaign.id);
+                                      }
+                                      setExpandedCampaigns(newExpanded);
+                                    }}
+                                  >
+                                    {isCampaignExpanded ? (
+                                      <ChevronDown className="w-4 h-4 text-gray-400" />
+                                    ) : (
+                                      <ChevronRight className="w-4 h-4 text-gray-400" />
+                                    )}
+                                    <Folder className="w-4 h-4 text-gray-500" />
+                                    <span className="flex-1 text-sm text-gray-900">{campaign.name}</span>
+                                  </div>
+                                  
+                                  {isCampaignExpanded && (
+                                    <div className="ml-6 mt-1 space-y-1">
+                                      {projects.length === 0 ? (
+                                        <div className="text-xs text-gray-500 p-2">No projects</div>
+                                      ) : (
+                                        projects.map((project: Project) => {
+                                          const isProjectExpanded = expandedProjects.has(project.id);
+                                          const assessments = clientDataForClient.assessments.get(project.id) || [];
+                                          
+                                          return (
+                                            <div key={project.id}>
+                                              <div
+                                                className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                                                onClick={() => {
+                                                  const newExpanded = new Set(expandedProjects);
+                                                  if (isProjectExpanded) {
+                                                    newExpanded.delete(project.id);
+                                                  } else {
+                                                    newExpanded.add(project.id);
+                                                  }
+                                                  setExpandedProjects(newExpanded);
+                                                }}
+                                              >
+                                                {isProjectExpanded ? (
+                                                  <ChevronDown className="w-4 h-4 text-gray-400" />
+                                                ) : (
+                                                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                                                )}
+                                                <Folder className="w-4 h-4 text-blue-500" />
+                                                <span className="flex-1 text-sm text-gray-700">{project.name}</span>
+                                              </div>
+                                              
+                                              {isProjectExpanded && (
+                                                <div className="ml-6 mt-1 space-y-1">
+                                                  {assessments.length === 0 ? (
+                                                    <div className="text-xs text-gray-500 p-2">No assessments</div>
+                                                  ) : (
+                                                    assessments.map((assessment: Assessment) => (
+                                                      <div
+                                                        key={assessment.id}
+                                                        className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                                                        onClick={() => handleSelectAssessment(assessment)}
+                                                      >
+                                                        <FileText className="w-4 h-4 text-gray-500" />
+                                                        <span className="flex-1 text-sm text-gray-700">{assessment.name}</span>
+                                                        <span className={`text-xs px-1.5 py-0.5 rounded ${
+                                                          assessment.status === "published" ? "bg-green-100 text-green-700" :
+                                                          assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
+                                                          "bg-yellow-100 text-yellow-700"
+                                                        }`}>
+                                                          {assessment.status}
+                                                        </span>
+                                                      </div>
+                                                    ))
+                                                  )}
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : campaignsError ? (
             <div className="text-center text-gray-500 text-sm py-8 px-4">
               <Folder className="w-12 h-12 mx-auto mb-2 text-gray-400" />
               <p className="text-red-600 mb-2">Error loading campaigns</p>

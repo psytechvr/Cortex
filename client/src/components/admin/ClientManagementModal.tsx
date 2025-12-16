@@ -378,21 +378,21 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   // Add user to client mutation
   const addUserToClientMutation = useMutation({
     mutationFn: async ({ clientId, email, role }: { clientId: string; email: string; role: string }) => {
-      // First, check if user exists by email, if not create them
       const token = localStorage.getItem("token");
       let userId: string;
       
-      // Try to find user by email
-      const usersRes = await fetch("/api/admin/users", {
+      // First, try to find user by email globally (for super admin, we need to check all users)
+      // Use the super admin endpoint to find user by email
+      const findUserRes = await fetch(`/api/super-admin/users/by-email?email=${encodeURIComponent(email)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (usersRes.ok) {
-        const users = await usersRes.json();
-        const existingUser = users.find((u: any) => u.email === email);
-        if (existingUser) {
+      
+      if (findUserRes.ok) {
+        const existingUser = await findUserRes.json();
+        if (existingUser && existingUser.id) {
           userId = existingUser.id;
         } else {
-          // Create new user
+          // User doesn't exist, create new user
           const createRes = await fetch("/api/admin/users", {
             method: "POST",
             headers: {
@@ -401,12 +401,33 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
             },
             body: JSON.stringify({ email, role: "viewer" }),
           });
-          if (!createRes.ok) throw new Error("Failed to create user");
+          if (!createRes.ok) {
+            const errorData = await createRes.json().catch(() => ({}));
+            const errorMessage = errorData.error || errorData.details || "Failed to create user";
+            throw new Error(errorMessage);
+          }
           const newUser = await createRes.json();
           userId = newUser.id;
         }
+      } else if (findUserRes.status === 404) {
+        // User doesn't exist, create new user
+        const createRes = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ email, role: "viewer" }),
+        });
+        if (!createRes.ok) {
+          const errorData = await createRes.json().catch(() => ({}));
+          const errorMessage = errorData.error || errorData.details || "Failed to create user";
+          throw new Error(errorMessage);
+        }
+        const newUser = await createRes.json();
+        userId = newUser.id;
       } else {
-        throw new Error("Failed to fetch users");
+        throw new Error("Failed to check if user exists");
       }
 
       // Add user to client

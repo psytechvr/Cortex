@@ -3971,6 +3971,61 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Find user by email (for super admin to check if user exists globally)
+  superAdminRouter.get("/users/by-email", async (req: any, res) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) {
+        return res.status(400).json({ error: "Email parameter is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Don't return password
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error finding user by email:", error);
+      res.status(500).json({ error: "Failed to find user", details: error.message });
+    }
+  });
+
+  // Get campaigns for a client (super admin)
+  superAdminRouter.get("/clients/:id/campaigns", async (req: any, res) => {
+    try {
+      const campaigns = await storage.getCampaigns(req.params.id);
+      res.json(campaigns);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching client campaigns:", error);
+      res.status(500).json({ error: "Failed to fetch campaigns", details: error.message });
+    }
+  });
+
+  // Get projects for a campaign (super admin)
+  superAdminRouter.get("/clients/:clientId/campaigns/:campaignId/projects", async (req: any, res) => {
+    try {
+      const projects = await storage.getProjects(req.params.campaignId, req.params.clientId);
+      res.json(projects);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching projects:", error);
+      res.status(500).json({ error: "Failed to fetch projects", details: error.message });
+    }
+  });
+
+  // Get assessments for a project (super admin)
+  superAdminRouter.get("/clients/:clientId/projects/:projectId/assessments", async (req: any, res) => {
+    try {
+      const assessments = await storage.getAssessments(req.params.projectId, req.params.clientId);
+      res.json(assessments);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching assessments:", error);
+      res.status(500).json({ error: "Failed to fetch assessments", details: error.message });
+    }
+  });
+
   superAdminRouter.post("/clients/:id/users", async (req: any, res) => {
     try {
       const { userId, role } = req.body;
