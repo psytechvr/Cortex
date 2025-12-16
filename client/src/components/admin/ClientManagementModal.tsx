@@ -14,6 +14,8 @@ interface Client {
     planId: string;
     status: string;
     billingCycle: string;
+    currentPeriodStart?: string;
+    currentPeriodEnd?: string;
     plan?: {
       id: string;
       name: string;
@@ -31,8 +33,8 @@ interface SubscriptionPlan {
   id: string;
   name: string;
   monthlyCredits: number;
-  priceMonthly?: number;
-  priceYearly?: number;
+  priceMonthly?: number | null;
+  priceYearly?: number | null;
   active: boolean;
 }
 
@@ -303,7 +305,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
   // Update plan mutation
   const updatePlanMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<SubscriptionPlan> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<SubscriptionPlan & { priceMonthly?: number | null; priceYearly?: number | null }> }) => {
       const res = await fetch(`/api/super-admin/plans/${id}`, {
         method: "PUT",
         headers: {
@@ -966,7 +968,9 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                               </div>
                               <div className="text-sm text-gray-600">
                                 <p>Status: {selectedClient.subscription.status}</p>
-                                <p>Period End: {new Date(selectedClient.subscription.currentPeriodEnd).toLocaleDateString()}</p>
+                                {selectedClient.subscription.currentPeriodEnd && (
+                                  <p>Period End: {new Date(selectedClient.subscription.currentPeriodEnd).toLocaleDateString()}</p>
+                                )}
                               </div>
                             </div>
                           ) : (
@@ -1004,73 +1008,92 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
             {/* Create Client Modal */}
             {showCreateClient && (
-              <ConfirmModal
-                title="Create Client"
-                message=""
-                onConfirm={() => {
-                  createClientMutation.mutate({
-                    name: newClientName,
-                    description: newClientDescription || undefined,
-                  });
-                }}
-                onCancel={() => {
-                  setShowCreateClient(false);
-                  setNewClientName("");
-                  setNewClientDescription("");
-                }}
-                confirmText="Create"
-                cancelText="Cancel"
-              >
-                <div className="space-y-4 mt-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                    <input
-                      type="text"
-                      value={newClientName}
-                      onChange={(e) => setNewClientName(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="Client name"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                    <textarea
-                      value={newClientDescription}
-                      onChange={(e) => setNewClientDescription(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      rows={3}
-                      placeholder="Optional description"
-                    />
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+                  <div className="p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <h3 className="text-lg font-semibold text-gray-900">Create Client</h3>
+                      <button
+                        onClick={() => {
+                          setShowCreateClient(false);
+                          setNewClientName("");
+                          setNewClientDescription("");
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <div className="space-y-4 mb-6">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                        <input
+                          type="text"
+                          value={newClientName}
+                          onChange={(e) => setNewClientName(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          placeholder="Client name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                        <textarea
+                          value={newClientDescription}
+                          onChange={(e) => setNewClientDescription(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          rows={3}
+                          placeholder="Optional description"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex gap-3 justify-end">
+                      <button
+                        onClick={() => {
+                          setShowCreateClient(false);
+                          setNewClientName("");
+                          setNewClientDescription("");
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => {
+                          createClientMutation.mutate({
+                            name: newClientName,
+                            description: newClientDescription || undefined,
+                          });
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                      >
+                        Create
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </ConfirmModal>
+              </div>
             )}
 
             {/* Create/Edit Plan Modal */}
             {(showCreatePlan || showEditPlan) && (
-              <ConfirmModal
-                title={showEditPlan ? "Edit Plan" : "Create Plan"}
-                message=""
-                onConfirm={() => {
-                  if (showEditPlan && editingPlan) {
-                    updatePlanMutation.mutate({
-                      id: editingPlan.id,
-                      data: newPlan,
-                    });
-                  } else {
-                    createPlanMutation.mutate(newPlan);
-                  }
-                }}
-                onCancel={() => {
-                  setShowCreatePlan(false);
-                  setShowEditPlan(false);
-                  setEditingPlan(null);
-                  setNewPlan({ name: "", monthlyCredits: 100, priceMonthly: null, priceYearly: null, active: true });
-                }}
-                confirmText={showEditPlan ? "Update" : "Create"}
-                cancelText="Cancel"
-              >
-                <div className="space-y-4 mt-4">
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+                  <div className="p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <h3 className="text-lg font-semibold text-gray-900">{showEditPlan ? "Edit Plan" : "Create Plan"}</h3>
+                      <button
+                        onClick={() => {
+                          setShowCreatePlan(false);
+                          setShowEditPlan(false);
+                          setEditingPlan(null);
+                          setNewPlan({ name: "", monthlyCredits: 100, priceMonthly: null, priceYearly: null, active: true });
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <div className="space-y-4 mb-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Plan Name</label>
                     <input
@@ -1124,71 +1147,126 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                       <span className="text-sm font-medium text-gray-700">Active</span>
                     </label>
                   </div>
+                    </div>
+                    <div className="flex gap-3 justify-end">
+                      <button
+                        onClick={() => {
+                          setShowCreatePlan(false);
+                          setShowEditPlan(false);
+                          setEditingPlan(null);
+                          setNewPlan({ name: "", monthlyCredits: 100, priceMonthly: null, priceYearly: null, active: true });
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (showEditPlan && editingPlan) {
+                            updatePlanMutation.mutate({
+                              id: editingPlan.id,
+                              data: newPlan,
+                            });
+                          } else {
+                            createPlanMutation.mutate(newPlan);
+                          }
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                      >
+                        {showEditPlan ? "Update" : "Create"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </ConfirmModal>
+              </div>
             )}
 
             {/* Delete Plan Confirmation */}
             {planToDelete && (
               <ConfirmModal
+                isOpen={!!planToDelete}
                 title="Delete Plan"
                 message={`Are you sure you want to delete the "${planToDelete.name}" plan? This action cannot be undone.`}
                 onConfirm={() => {
                   deletePlanMutation.mutate(planToDelete.id);
                 }}
-                onCancel={() => setPlanToDelete(null)}
+                onClose={() => setPlanToDelete(null)}
                 confirmText="Delete"
                 cancelText="Cancel"
-                variant="danger"
+                confirmVariant="danger"
               />
             )}
 
             {/* Add User Modal */}
             {showAddUser && selectedClient && (
-              <ConfirmModal
-                title="Add User to Client"
-                message=""
-                onConfirm={() => {
-                  addUserToClientMutation.mutate({
-                    clientId: selectedClient.id,
-                    email: newUserEmail,
-                    role: newUserRole,
-                  });
-                }}
-                onCancel={() => {
-                  setShowAddUser(false);
-                  setNewUserEmail("");
-                  setNewUserRole("viewer");
-                }}
-                confirmText="Add"
-                cancelText="Cancel"
-              >
-                <div className="space-y-4 mt-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">User Email</label>
-                    <input
-                      type="email"
-                      value={newUserEmail}
-                      onChange={(e) => setNewUserEmail(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                      placeholder="user@example.com"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                    <select
-                      value={newUserRole}
-                      onChange={(e) => setNewUserRole(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                    >
-                      <option value="owner">Owner</option>
-                      <option value="admin">Admin</option>
-                      <option value="editor">Editor</option>
-                      <option value="viewer">Viewer</option>
-                    </select>
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+                  <div className="p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <h3 className="text-lg font-semibold text-gray-900">Add User to Client</h3>
+                      <button
+                        onClick={() => {
+                          setShowAddUser(false);
+                          setNewUserEmail("");
+                          setNewUserRole("viewer");
+                        }}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <div className="space-y-4 mb-6">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">User Email</label>
+                        <input
+                          type="email"
+                          value={newUserEmail}
+                          onChange={(e) => setNewUserEmail(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                          placeholder="user@example.com"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                        <select
+                          value={newUserRole}
+                          onChange={(e) => setNewUserRole(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                        >
+                          <option value="owner">Owner</option>
+                          <option value="admin">Admin</option>
+                          <option value="editor">Editor</option>
+                          <option value="viewer">Viewer</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 justify-end">
+                      <button
+                        onClick={() => {
+                          setShowAddUser(false);
+                          setNewUserEmail("");
+                          setNewUserRole("viewer");
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => {
+                          addUserToClientMutation.mutate({
+                            clientId: selectedClient.id,
+                            email: newUserEmail,
+                            role: newUserRole,
+                          });
+                        }}
+                        className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                      >
+                        Add
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </ConfirmModal>
+              </div>
             )}
           </main>
         </div>
@@ -1196,6 +1274,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
         {/* Alert Modal */}
         {alert && (
           <AlertModal
+            isOpen={!!alert}
             message={alert.message}
             variant={alert.variant}
             onClose={() => setAlert(null)}

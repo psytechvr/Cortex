@@ -1124,6 +1124,7 @@ export class Storage {
         twoFactorEnabled: users.twoFactorEnabled,
         twoFactorSecret: users.twoFactorSecret,
         active: users.active,
+        isSuperAdmin: users.isSuperAdmin,
         createdAt: users.createdAt,
         updatedAt: users.updatedAt,
         clientRole: clientUsers.role,
