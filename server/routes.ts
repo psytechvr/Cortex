@@ -3339,18 +3339,33 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(404).json({ error: "User not found" });
       }
       
-      // Get client role from storage
-      const usersForClient = await storage.getUsersForClient(user.clientId);
-      const clientUser = usersForClient.find(u => u.id === user.id);
+      // Get all clients the user belongs to
+      const userClients = await storage.getClientUsersForUser(user.id);
+      
+      // If JWT token's clientId doesn't match any of the user's clients, use the first one
+      // This handles the case where a user was added to a new client but hasn't logged out/in yet
+      let effectiveClientId = user.clientId;
+      let effectiveClientRole = user.role;
+      
+      if (userClients.length > 0) {
+        const matchingClient = userClients.find(cu => cu.clientId === user.clientId);
+        if (matchingClient) {
+          effectiveClientRole = matchingClient.role;
+        } else {
+          // JWT token has a clientId that user no longer belongs to, use first client
+          effectiveClientId = userClients[0].clientId;
+          effectiveClientRole = userClients[0].role;
+        }
+      }
       
       const isSuperAdmin = await storage.isSuperAdmin(userDetails.id);
       
       res.json({
         id: userDetails.id,
         email: userDetails.email,
-        clientId: user.clientId,
+        clientId: effectiveClientId,
         role: userDetails.role,
-        clientRole: clientUser?.clientRole || userDetails.role,
+        clientRole: effectiveClientRole,
         firstName: userDetails.firstName,
         lastName: userDetails.lastName,
         isSuperAdmin,

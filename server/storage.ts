@@ -1162,9 +1162,14 @@ export class Storage {
     return user || undefined;
   }
 
-  async getClientUsersForUser(userId: string): Promise<(ClientUser & { clientId: string; role: string })[]> {
+  async getClientUsersForUser(userId: string): Promise<Array<{ clientId: string; role: string; userId: string; id: string }>> {
     const result = await db
-      .select()
+      .select({
+        id: clientUsers.id,
+        userId: clientUsers.userId,
+        clientId: clientUsers.clientId,
+        role: clientUsers.role,
+      })
       .from(clientUsers)
       .where(eq(clientUsers.userId, userId));
     return result;

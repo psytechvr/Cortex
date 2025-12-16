@@ -17,13 +17,16 @@ export default function Admin() {
         if (res.ok) {
           const data = await res.json();
           console.log("Dev client initialized:", data);
+        } else if (res.status === 404) {
+          // Endpoint doesn't exist (expected in production), silently ignore
         }
       } catch (error) {
         // Silently fail if endpoint doesn't exist (production)
-        console.debug("Dev init endpoint not available (expected in production)");
+        // Don't log errors for missing endpoints
       }
       return null;
     },
+    retry: false,
   });
 
   // Test API connection
