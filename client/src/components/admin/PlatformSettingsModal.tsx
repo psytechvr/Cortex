@@ -499,6 +499,16 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       if (data.language) {
         setLanguage(data.language);
       }
+      
+      // Update the query cache directly so I18nProvider picks it up immediately
+      // This ensures the language change is reflected instantly without waiting for refetch
+      queryClient.setQueryData<PlatformSettings>(["platform-settings"], (oldData) => {
+        if (oldData) {
+          return { ...oldData, ...data };
+        }
+        return data as PlatformSettings;
+      });
+      
       queryClient.invalidateQueries({ queryKey: ["platform-settings"] });
       // Wait for refetch before closing to ensure state is updated
       queryClient.refetchQueries({ queryKey: ["platform-settings"] }).then(() => {

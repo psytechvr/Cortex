@@ -19,8 +19,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok) return null;
       return res.json();
     },
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    staleTime: 0, // Allow immediate refetches after invalidation
     gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+    refetchOnMount: true, // Ensure fresh data when component mounts
     retry: false, // Don't retry if not authenticated
   });
 
