@@ -3505,6 +3505,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         llmConfig: safeLlmConfig,
         domainWhitelist: settings.domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: settings.videoRecordingResolution || "480p",
+        language: settings.language || "en", // Add language field
         systemPrompts: settings.systemPrompts || {},
       });
     } catch (error: any) {

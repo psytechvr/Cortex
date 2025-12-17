@@ -158,6 +158,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       if (!res.ok) throw new Error("Failed to fetch settings");
       return res.json();
     },
+    refetchOnMount: true, // Ensure fresh data when modal opens
   });
 
   // Fetch available vision models
@@ -493,13 +494,20 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Update local state optimistically from response
+      if (data.language) {
+        setLanguage(data.language);
+      }
       queryClient.invalidateQueries({ queryKey: ["platform-settings"] });
-      setShowSuccess(true);
-      setTimeout(() => {
-        setShowSuccess(false);
-        onClose();
-      }, 1500);
+      // Wait for refetch before closing to ensure state is updated
+      queryClient.refetchQueries({ queryKey: ["platform-settings"] }).then(() => {
+        setShowSuccess(true);
+        setTimeout(() => {
+          setShowSuccess(false);
+          onClose();
+        }, 1500);
+      });
     },
     onError: (error) => {
       console.error("Error updating settings:", error);
