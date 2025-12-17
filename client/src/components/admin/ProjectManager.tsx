@@ -3,12 +3,13 @@ import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon, BarChart3 } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import AIAssessmentModal from "./AIAssessmentModal";
+import AnalyticsModal from "./AnalyticsModal";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 import { useSuperAdmin } from "../../hooks/useSuperAdmin";
 import ClientManagementModal from "./ClientManagementModal";
@@ -48,6 +49,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
   const [showClientManagement, setShowClientManagement] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
   const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
   const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
   const [showClientSwitcher, setShowClientSwitcher] = useState(false);
@@ -1243,6 +1245,16 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 <span>{t("projectManager.clientManagement")}</span>
               </button>
             )}
+            {/* Show Analytics button for editor, admin, or owner roles */}
+            {(userRole === "editor" || userRole === "admin" || userRole === "owner") && (
+              <button
+                onClick={() => setShowAnalytics(true)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 hover:border-blue-400 transition-colors"
+              >
+                <BarChart3 className="w-5 h-5 text-blue-600" />
+                <span>Analytics</span>
+              </button>
+            )}
             {/* Only show Platform Settings button for admin and owner roles */}
             {(userRole === "owner" || userRole === "admin") && (
               <button
@@ -1316,6 +1328,13 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       {showClientManagement && (
         <ClientManagementModal
           onClose={() => setShowClientManagement(false)}
+        />
+      )}
+
+      {/* Analytics Modal */}
+      {showAnalytics && (
+        <AnalyticsModal 
+          onClose={() => setShowAnalytics(false)}
         />
       )}
 

@@ -3833,6 +3833,224 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // =============================================================================
+  // ANALYTICS ROUTES (Client-Level)
+  // =============================================================================
+
+  // Client usage summary (current month)
+  adminRouter.get("/analytics/summary", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      const result = await db.execute(sql`
+        SELECT * FROM client_usage_summary WHERE client_id = ${clientId}
+      `);
+
+      res.json(result.rows[0] || null);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching analytics summary:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch analytics summary",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Client usage trends (last 30 days)
+  adminRouter.get("/analytics/trends", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      const result = await db.execute(sql`
+        SELECT * FROM client_usage_trends
+        WHERE client_id = ${clientId}
+        ORDER BY metric_date DESC
+      `);
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching analytics trends:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch analytics trends",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Client assessment performance
+  adminRouter.get("/analytics/assessments", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      const result = await db.execute(sql`
+        SELECT * FROM client_assessment_performance
+        WHERE client_id = ${clientId}
+        ORDER BY submission_count DESC
+      `);
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching assessment performance:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch assessment performance",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Export assessment results
+  adminRouter.get("/analytics/export", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      const dateFrom = req.query.dateFrom || null;
+      const dateTo = req.query.dateTo || null;
+      const assessmentId = req.query.assessmentId || null;
+      const status = req.query.status || null;
+      const limit = parseInt(req.query.limit as string) || 100;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const orderBy = req.query.orderBy || "created_at";
+      const orderDir = req.query.orderDir || "DESC";
+
+      const result = await db.execute(sql`
+        SELECT * FROM export_client_assessment_results(
+          ${clientId},
+          ${dateFrom}::DATE,
+          ${dateTo}::DATE,
+          ${assessmentId},
+          ${status},
+          ${limit}::INTEGER,
+          ${offset}::INTEGER,
+          ${orderBy}::TEXT,
+          ${orderDir}::TEXT
+        )
+      `);
+
+      // Get total count for pagination
+      const countResult = await db.execute(sql`
+        SELECT get_export_count(
+          ${clientId},
+          ${dateFrom}::DATE,
+          ${dateTo}::DATE,
+          ${assessmentId},
+          ${status}
+        ) AS total_count
+      `);
+
+      res.json({
+        data: result.rows,
+        total: parseInt(countResult.rows[0]?.total_count || "0"),
+        limit,
+        offset
+      });
+    } catch (error: any) {
+      console.error("[Routes] Error exporting assessment results:", error);
+      res.status(500).json({ 
+        error: "Failed to export assessment results",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Check if analytics need refresh
+  adminRouter.get("/analytics/check-refresh", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      const result = await db.execute(sql`
+        SELECT * FROM check_analytics_staleness(${clientId})
+      `);
+
+      res.json(result.rows[0] || { needs_refresh: true, last_refresh: null });
+    } catch (error: any) {
+      console.error("[Routes] Error checking analytics refresh:", error);
+      res.status(500).json({ 
+        error: "Failed to check analytics refresh",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Trigger analytics refresh (async, non-blocking)
+  adminRouter.post("/analytics/refresh", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.user.clientId;
+      const userRole = req.user.role || "viewer";
+
+      // Check access: editor, admin, or owner only
+      if (userRole !== "editor" && userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ error: "Access denied. Editor, admin, or owner role required." });
+      }
+
+      // Trigger refresh asynchronously (don't wait for completion)
+      db.execute(sql`SELECT refresh_client_analytics(${clientId})`).catch((err) => {
+        console.error("[Routes] Error refreshing analytics (async):", err);
+      });
+
+      res.json({ message: "Analytics refresh started", clientId });
+    } catch (error: any) {
+      console.error("[Routes] Error triggering analytics refresh:", error);
+      res.status(500).json({ 
+        error: "Failed to trigger analytics refresh",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
   // User Access Permissions
   adminRouter.get("/users/:id/permissions", async (req: any, res) => {
     try {
@@ -4298,6 +4516,134 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error: any) {
       console.error("[SuperAdmin] Error updating proctoring credit costs:", error);
       res.status(500).json({ error: "Failed to update proctoring credit costs", details: error.message });
+    }
+  });
+
+  // =============================================================================
+  // SUPER ADMIN ANALYTICS ROUTES (Cross-Tenant Analytics)
+  // =============================================================================
+
+  // Super admin: Client summary (all clients)
+  superAdminRouter.get("/analytics/clients", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      
+      const result = await db.execute(sql`SELECT * FROM super_admin_client_summary ORDER BY total_credits_spent DESC`);
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching client analytics:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch client analytics",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Super admin: Time series (last 90 days)
+  superAdminRouter.get("/analytics/time-series", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const clientId = req.query.clientId || null;
+
+      let result;
+      if (clientId) {
+        result = await db.execute(sql`
+          SELECT * FROM super_admin_time_series
+          WHERE client_id = ${clientId}
+          ORDER BY metric_date DESC
+        `);
+      } else {
+        result = await db.execute(sql`
+          SELECT * FROM super_admin_time_series
+          ORDER BY client_id, metric_date DESC
+        `);
+      }
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching time series:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch time series",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Super admin: Top clients by credits
+  superAdminRouter.get("/analytics/top-clients/credits", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const limit = parseInt(req.query.limit as string) || 50;
+
+      const result = await db.execute(sql`
+        SELECT * FROM super_admin_top_clients_credits
+        LIMIT ${limit}::INTEGER
+      `);
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching top clients:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch top clients",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Super admin: Top clients by revenue
+  superAdminRouter.get("/analytics/top-clients/revenue", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const limit = parseInt(req.query.limit as string) || 50;
+
+      const result = await db.execute(sql`
+        SELECT * FROM super_admin_top_clients_revenue
+        LIMIT ${limit}::INTEGER
+      `);
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching top clients by revenue:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch top clients by revenue",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
+    }
+  });
+
+  // Super admin: Top clients by submissions
+  superAdminRouter.get("/analytics/top-clients/submissions", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      const limit = parseInt(req.query.limit as string) || 50;
+
+      const result = await db.execute(sql`
+        SELECT * FROM super_admin_top_clients_submissions
+        LIMIT ${limit}::INTEGER
+      `);
+
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching top clients by submissions:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch top clients by submissions",
+        details: error?.message || String(error),
+        code: error?.code,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
+      });
     }
   });
 
