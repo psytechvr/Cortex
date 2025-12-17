@@ -30,12 +30,7 @@ interface LLMConfig {
   aiBuilderModel?: string;
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  editor: "Editor",
-  viewer: "Viewer",
-};
+// ROLE_LABELS will be replaced with translations using t() function
 
 interface UserWithRole extends Omit<User, "password"> {
   clientRole: string;
@@ -81,16 +76,16 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
           <div className="flex items-center gap-3 mb-4">
             <Lock className="w-6 h-6 text-red-600" />
-            <h3 className="text-lg font-semibold text-gray-900">Access Denied</h3>
+            <h3 className="text-lg font-semibold text-gray-900">{t("platformSettings.accessDenied")}</h3>
           </div>
           <p className="text-sm text-gray-600 mb-6">
-            You need to be an Admin or Owner to access Platform Settings.
+            {t("platformSettings.accessDeniedMessage")}
           </p>
           <button
             onClick={onClose}
             className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
           >
-            Close
+            {t("common.close")}
           </button>
         </div>
       </div>
@@ -604,7 +599,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts") {
         return (
           <div className="p-6 text-center text-gray-500">
-            <p>This section is only available to super administrators.</p>
+            <p>{t("platformSettings.superAdminOnly")}</p>
           </div>
         );
       }
@@ -615,10 +610,9 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">API Keys</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">{t("platformSettings.sections.apiKeys.title")}</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Configure API keys for AI features. Keys are encrypted and stored securely. 
-                Leave API key field empty to keep the existing key unchanged.
+                {t("platformSettings.sections.apiKeys.description")}
               </p>
 
               {/* OpenAI */}
@@ -635,13 +629,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                     }
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded"
                   />
-                  <span className="font-medium text-gray-900">OpenAI</span>
+                  <span className="font-medium text-gray-900">{t("platformSettings.sections.apiKeys.openai")}</span>
                 </label>
                 {llmConfig.openai.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        API Key
+                        {t("platformSettings.sections.apiKeys.apiKey")}
                       </label>
                       <div className="relative">
                         <input
@@ -653,7 +647,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                               openai: { ...llmConfig.openai, apiKey: e.target.value },
                             })
                           }
-                          placeholder="sk-..."
+                          placeholder={t("platformSettings.sections.apiKeys.apiKeyPlaceholder")}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
                         />
                         <button
@@ -671,7 +665,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                         </button>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        Leave empty to keep existing key. Enter new key to update.
+                        {t("platformSettings.sections.apiKeys.apiKeyHint")}
                       </p>
                     </div>
                   </div>
@@ -692,13 +686,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                     }
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded"
                   />
-                  <span className="font-medium text-gray-900">Google Gemini</span>
+                  <span className="font-medium text-gray-900">{t("platformSettings.sections.apiKeys.googleGemini")}</span>
                 </label>
                 {llmConfig.googleGemini.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        API Key
+                        {t("platformSettings.sections.apiKeys.apiKey")}
                       </label>
                       <div className="relative">
                         <input
@@ -728,7 +722,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                         </button>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        Leave empty to keep existing key. Enter new key to update.
+                        {t("platformSettings.sections.apiKeys.apiKeyHint")}
                       </p>
                     </div>
                   </div>
@@ -749,13 +743,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                     }
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded"
                   />
-                  <span className="font-medium text-gray-900">OpenRouter</span>
+                  <span className="font-medium text-gray-900">{t("platformSettings.sections.apiKeys.openRouter")}</span>
                 </label>
                 {llmConfig.openRouter.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        API Key
+                        {t("platformSettings.sections.apiKeys.apiKey")}
                       </label>
                       <div className="relative">
                         <input
@@ -785,7 +779,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                         </button>
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        Leave empty to keep existing key. Enter new key to update.
+                        {t("platformSettings.sections.apiKeys.apiKeyHint")}
                       </p>
                     </div>
                   </div>
@@ -904,9 +898,9 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Domain Whitelisting</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">{t("platformSettings.sections.access.title")}</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Restrict login to only email addresses from authorized domains. When enabled, only users with email addresses from the whitelisted domains will be able to log in via Auth0.
+                {t("platformSettings.sections.access.description")}
               </p>
 
               <div className="space-y-4">
@@ -922,14 +916,14 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                     }
                     className="w-4 h-4 text-blue-600 border-gray-300 rounded"
                   />
-                  <span className="font-medium text-gray-900">Enable Domain Whitelisting</span>
+                  <span className="font-medium text-gray-900">{t("platformSettings.sections.access.enableWhitelist")}</span>
                 </label>
 
                 {domainWhitelist.enabled && (
                   <div className="space-y-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Allowed Domains
+                        {t("platformSettings.sections.access.domains")}
                       </label>
                       <div className="flex gap-2 mb-3">
                         <input
@@ -942,7 +936,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                               addDomain();
                             }
                           }}
-                          placeholder="example.com"
+                          placeholder={t("platformSettings.sections.access.domainPlaceholder")}
                           className="flex-1 px-3 py-2 border border-gray-300 rounded-lg"
                         />
                         <button
@@ -951,7 +945,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                           className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
                         >
                           <Plus className="w-4 h-4" />
-                          Add
+                          {t("common.add")}
                         </button>
                       </div>
 
@@ -988,22 +982,22 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Video Recording Resolution</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">{t("platformSettings.sections.media.title")}</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Set the default video recording resolution for all video response blocks. Individual blocks can override this setting.
+                {t("platformSettings.sections.media.description")}
               </p>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Default Resolution
+                  {t("platformSettings.sections.media.resolution")}
                 </label>
                 <select
                   value={videoRecordingResolution}
                   onChange={(e) => setVideoRecordingResolution(e.target.value as "480p" | "720p" | "1080p")}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
-                  <option value="480p">480p (SD - Lower file size)</option>
-                  <option value="720p">720p (HD - Balanced)</option>
-                  <option value="1080p">1080p (Full HD - Higher quality)</option>
+                  <option value="480p">{t("platformSettings.sections.media.resolution480p")}</option>
+                  <option value="720p">{t("platformSettings.sections.media.resolution720p")}</option>
+                  <option value="1080p">{t("platformSettings.sections.media.resolution1080p")}</option>
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
                   This setting applies to all video response blocks by default. You can override it in individual block settings.
@@ -1310,7 +1304,7 @@ Keep it simple and objective - just describe what's in the video.`,
             {userManagementTab === "users" && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <h4 className="text-md font-semibold text-gray-900">All Users</h4>
+                  <h4 className="text-md font-semibold text-gray-900">{t("platformSettings.sections.userManagement.users")}</h4>
                   <button
                     onClick={() => {
                       setEditingUser(null);
@@ -1320,18 +1314,18 @@ Keep it simple and objective - just describe what's in the video.`,
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
                   >
                     <Users className="w-4 h-4" />
-                    Add User
+                    {t("common.add")} {t("platformSettings.sections.userManagement.users")}
                   </button>
                 </div>
 
                 {showUserForm && (
                   <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                     <h5 className="font-medium text-gray-900 mb-4">
-                      {editingUser ? "Edit User" : "Create New User"}
+                      {editingUser ? t("common.edit") + " " + t("platformSettings.sections.userManagement.users").toLowerCase() : t("common.create") + " " + t("platformSettings.sections.userManagement.users").toLowerCase()}
                     </h5>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.email")} *</label>
                         <input
                           type="email"
                           value={userForm.email}
@@ -1341,7 +1335,7 @@ Keep it simple and objective - just describe what's in the video.`,
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.firstName")}</label>
                         <input
                           type="text"
                           value={userForm.firstName}
@@ -1350,7 +1344,7 @@ Keep it simple and objective - just describe what's in the video.`,
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.lastName")}</label>
                         <input
                           type="text"
                           value={userForm.lastName}
@@ -1359,22 +1353,22 @@ Keep it simple and objective - just describe what's in the video.`,
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.role")}</label>
                         <select
                           value={userForm.role}
                           onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
+                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
+                            <option key={role} value={role}>
+                              {t(`platformSettings.roles.${role}`)}
                             </option>
                           ))}
                         </select>
                       </div>
                       {!editingUser && (
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.password")} *</label>
                           <input
                             type="password"
                             value={userForm.password}
@@ -1402,7 +1396,7 @@ Keep it simple and objective - just describe what's in the video.`,
                         disabled={createUser.isPending || updateUser.isPending}
                         className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
                       >
-                        {createUser.isPending || updateUser.isPending ? "Saving..." : editingUser ? "Update" : "Create"}
+                        {createUser.isPending || updateUser.isPending ? t("common.saving") : editingUser ? t("common.update") : t("common.create")}
                       </button>
                       <button
                         onClick={() => {
@@ -1412,16 +1406,16 @@ Keep it simple and objective - just describe what's in the video.`,
                         }}
                         className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
                       >
-                        Cancel
+                        {t("common.cancel")}
                       </button>
                     </div>
                   </div>
                 )}
 
                 {usersLoading ? (
-                  <p className="text-gray-500 text-center py-8">Loading users...</p>
+                  <p className="text-gray-500 text-center py-8">{t("platformSettings.sections.userManagement.loadingUsers")}</p>
                 ) : users.length === 0 ? (
-                  <p className="text-gray-500 text-center py-8">No users found</p>
+                  <p className="text-gray-500 text-center py-8">{t("platformSettings.sections.userManagement.noUsers")}</p>
                 ) : (
                   <div className="space-y-2">
                     {users.map((user) => (
@@ -1455,11 +1449,11 @@ Keep it simple and objective - just describe what's in the video.`,
                                 user.clientRole === "editor" ? "bg-blue-100 text-blue-700" :
                                 "bg-gray-100 text-gray-700"
                               }`}>
-                                {ROLE_LABELS[user.clientRole] || user.clientRole}
+                                {t(`platformSettings.roles.${user.clientRole}` as any) || user.clientRole}
                               </span>
                               {!user.active && (
                                 <span className="px-2 py-1 text-xs font-medium rounded bg-red-100 text-red-700">
-                                  Inactive
+                                  {t("platformSettings.sections.userManagement.inactive")}
                                 </span>
                               )}
                             </div>
@@ -1468,14 +1462,14 @@ Keep it simple and objective - just describe what's in the video.`,
                             <button
                               onClick={() => handleEditUser(user)}
                               className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                              title="Edit user"
+                              title={t("platformSettings.sections.userManagement.editUser")}
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setDeleteUserConfirm({ id: user.id, email: user.email })}
                               className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                              title="Remove user"
+                              title={t("platformSettings.sections.userManagement.removeUserTitle")}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1491,22 +1485,22 @@ Keep it simple and objective - just describe what's in the video.`,
             {userManagementTab === "invites" && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <h4 className="text-md font-semibold text-gray-900">Pending Invites</h4>
+                  <h4 className="text-md font-semibold text-gray-900">{t("platformSettings.sections.userManagement.invites")}</h4>
                   <button
                     onClick={() => setShowInviteForm(true)}
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
                   >
                     <Mail className="w-4 h-4" />
-                    Send Invite
+                    {t("platformSettings.sections.userManagement.sendInvite")}
                   </button>
                 </div>
 
                 {showInviteForm && (
                   <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                    <h5 className="font-medium text-gray-900 mb-4">Send Email Invite</h5>
+                    <h5 className="font-medium text-gray-900 mb-4">{t("platformSettings.sections.userManagement.sendEmailInvite")}</h5>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.email")} *</label>
                         <input
                           type="email"
                           value={inviteForm.email}
@@ -1516,15 +1510,15 @@ Keep it simple and objective - just describe what's in the video.`,
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("platformSettings.sections.userManagement.role")}</label>
                         <select
                           value={inviteForm.role}
                           onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
+                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
+                            <option key={role} value={role}>
+                              {t(`platformSettings.roles.${role}`)}
                             </option>
                           ))}
                         </select>
@@ -1536,7 +1530,7 @@ Keep it simple and objective - just describe what's in the video.`,
                         disabled={createInvite.isPending || !inviteForm.email}
                         className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 text-sm font-medium"
                       >
-                        {createInvite.isPending ? "Sending..." : "Send Invite"}
+                        {createInvite.isPending ? t("common.sending") : t("platformSettings.sections.userManagement.sendInvite")}
                       </button>
                       <button
                         onClick={() => {
@@ -1545,16 +1539,16 @@ Keep it simple and objective - just describe what's in the video.`,
                         }}
                         className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-sm font-medium"
                       >
-                        Cancel
+                        {t("common.cancel")}
                       </button>
                     </div>
                   </div>
                 )}
 
                 {invitesLoading ? (
-                  <p className="text-gray-500 text-center py-8">Loading invites...</p>
+                  <p className="text-gray-500 text-center py-8">{t("platformSettings.sections.userManagement.loadingInvites")}</p>
                 ) : invites.filter((i: any) => !i.acceptedAt).length === 0 ? (
-                  <p className="text-gray-500 text-center py-8">No pending invites</p>
+                  <p className="text-gray-500 text-center py-8">{t("platformSettings.sections.userManagement.noPendingInvites")}</p>
                 ) : (
                   <div className="space-y-2">
                     {invites
@@ -1568,7 +1562,7 @@ Keep it simple and objective - just describe what's in the video.`,
                             <div>
                               <div className="font-medium text-gray-900">{invite.email}</div>
                               <div className="text-sm text-gray-500">
-                                Invited {new Date(invite.createdAt).toLocaleDateString()} • Expires{" "}
+                                {t("platformSettings.sections.userManagement.invited")} {new Date(invite.createdAt).toLocaleDateString()} • {t("platformSettings.sections.userManagement.expires")}{" "}
                                 {new Date(invite.expiresAt).toLocaleDateString()}
                               </div>
                               <span className={`inline-block mt-1 px-2 py-1 text-xs font-medium rounded ${
@@ -1577,13 +1571,13 @@ Keep it simple and objective - just describe what's in the video.`,
                                 invite.role === "editor" ? "bg-blue-100 text-blue-700" :
                                 "bg-gray-100 text-gray-700"
                               }`}>
-                                {ROLE_LABELS[invite.role] || invite.role}
+                                {t(`platformSettings.roles.${invite.role}` as any) || invite.role}
                               </span>
                             </div>
                             <button
                               onClick={() => setDeleteInviteConfirm({ id: invite.id, email: invite.email })}
                               className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                              title="Cancel invite"
+                              title={t("platformSettings.sections.userManagement.cancelInvite")}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1607,7 +1601,7 @@ Keep it simple and objective - just describe what's in the video.`,
       <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl mx-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
-          <h3 className="text-lg font-semibold text-gray-900">Platform Settings</h3>
+          <h3 className="text-lg font-semibold text-gray-900">{t("platformSettings.title")}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X className="w-5 h-5" />
           </button>
@@ -1617,7 +1611,7 @@ Keep it simple and objective - just describe what's in the video.`,
         {showSuccess && (
           <div className="mx-6 mt-4 flex items-center gap-3 p-4 bg-green-50 border border-green-200 rounded-lg flex-shrink-0">
             <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-            <p className="text-sm font-medium text-green-900">Settings saved successfully!</p>
+            <p className="text-sm font-medium text-green-900">{t("platformSettings.settingsSaved")}</p>
           </div>
         )}
 
@@ -1638,7 +1632,7 @@ Keep it simple and objective - just describe what's in the video.`,
                     }`}
                   >
                     <Key className="w-4 h-4" />
-                    API Keys
+                    {t("platformSettings.apiKeys")}
                   </button>
                   <button
                     onClick={() => setActiveSection("models")}
@@ -1649,7 +1643,7 @@ Keep it simple and objective - just describe what's in the video.`,
                     }`}
                   >
                     <Settings className="w-4 h-4" />
-                    Models
+                    {t("platformSettings.models")}
                   </button>
                 </>
               )}
@@ -1662,7 +1656,7 @@ Keep it simple and objective - just describe what's in the video.`,
                 }`}
               >
                 <Shield className="w-4 h-4" />
-                Access
+                {t("platformSettings.access")}
               </button>
               <button
                 onClick={() => setActiveSection("media")}
@@ -1673,7 +1667,7 @@ Keep it simple and objective - just describe what's in the video.`,
                 }`}
               >
                 <Video className="w-4 h-4" />
-                Media
+                {t("platformSettings.media")}
               </button>
               <button
                 onClick={() => setActiveSection("localization")}
@@ -1684,7 +1678,7 @@ Keep it simple and objective - just describe what's in the video.`,
                 }`}
               >
                 <Globe className="w-4 h-4" />
-                Localization
+                {t("platformSettings.localization")}
               </button>
               {currentUser?.isSuperAdmin && (
                 <button
@@ -1696,8 +1690,8 @@ Keep it simple and objective - just describe what's in the video.`,
                   }`}
                 >
                   <FileText className="w-4 h-4" />
-                  System Prompts
-                </button>
+                  {t("platformSettings.systemPrompts")}
+              </button>
               )}
               <button
                 onClick={() => setActiveSection("user-management")}
@@ -1708,7 +1702,7 @@ Keep it simple and objective - just describe what's in the video.`,
                 }`}
               >
                 <Users className="w-4 h-4" />
-                User Management
+                {t("platformSettings.userManagement")}
               </button>
             </nav>
           </aside>
@@ -1725,14 +1719,14 @@ Keep it simple and objective - just describe what's in the video.`,
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             onClick={handleSave}
             disabled={updateSettings.isPending}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {updateSettings.isPending ? "Saving..." : "Save Settings"}
+            {updateSettings.isPending ? t("common.saving") : t("platformSettings.saveSettings")}
           </button>
         </div>
       </div>
@@ -1746,9 +1740,9 @@ Keep it simple and objective - just describe what's in the video.`,
             deleteUser.mutate(deleteUserConfirm.id);
             setDeleteUserConfirm(null);
           }}
-          title="Remove User"
-          message={`Are you sure you want to remove ${deleteUserConfirm.email}? This action cannot be undone.`}
-          confirmText="Remove"
+          title={t("platformSettings.sections.userManagement.removeUser")}
+          message={t("platformSettings.sections.userManagement.removeUserConfirm", { email: deleteUserConfirm.email })}
+          confirmText={t("common.remove")}
           confirmVariant="danger"
           isLoading={deleteUser.isPending}
         />
@@ -1763,9 +1757,9 @@ Keep it simple and objective - just describe what's in the video.`,
             deleteInvite.mutate(deleteInviteConfirm.id);
             setDeleteInviteConfirm(null);
           }}
-          title="Cancel Invite"
-          message={`Are you sure you want to cancel the invite for ${deleteInviteConfirm.email}?`}
-          confirmText="Cancel Invite"
+          title={t("platformSettings.sections.userManagement.cancelInvite")}
+          message={t("platformSettings.sections.userManagement.cancelInviteConfirm", { email: deleteInviteConfirm.email })}
+          confirmText={t("platformSettings.sections.userManagement.cancelInvite")}
           confirmVariant="danger"
           isLoading={deleteInvite.isPending}
         />

@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle, Info, X, AlertTriangle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface AlertModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ export default function AlertModal({
   message,
   variant = "info",
 }: AlertModalProps) {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   const variantStyles = {
@@ -83,7 +85,7 @@ export default function AlertModal({
               onClick={onClose}
               className={`px-4 py-2 text-sm font-medium ${styles.textColor} ${styles.bgColor} border ${styles.borderColor} rounded-lg hover:opacity-90 transition-opacity`}
             >
-              OK
+              {t("common.ok")}
             </button>
           </div>
         </div>

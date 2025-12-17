@@ -15,6 +15,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Eye, DollarSign } from "lucide-react";
 import DraggableBlock from "./DraggableBlock";
 import PreviewMode from "./PreviewMode";
@@ -35,6 +36,7 @@ interface BuilderCanvasProps {
 }
 
 export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true }: BuilderCanvasProps) {
+  const { t } = useTranslation();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showReview, setShowReview] = useState(false);
@@ -208,17 +210,17 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
           {/* Assessment name in center */}
           <div className="flex-1 text-center">
             <h1 className="text-2xl font-bold text-gray-900">
-              {assessmentName || assessment?.name || "Untitled Assessment"}
+              {assessmentName || assessment?.name || t("assessmentBuilder.untitledAssessment")}
             </h1>
             <div className="flex items-center justify-center gap-4 mt-1">
               <p className="text-sm text-gray-600">
-                {blocks.length} {blocks.length === 1 ? "block" : "blocks"}
+                {blocks.length} {blocks.length === 1 ? t("assessmentBuilder.block") : t("assessmentBuilder.blocks")}
               </p>
               {assessmentCost.credits > 0 && (
                 <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 border border-blue-200 rounded-lg">
                   <DollarSign className="w-4 h-4 text-blue-600" />
                   <span className="text-sm font-medium text-blue-900">
-                    {assessmentCost.credits} credit{assessmentCost.credits !== 1 ? "s" : ""}
+                    {assessmentCost.credits} {assessmentCost.credits !== 1 ? t("assessmentBuilder.credits") : t("assessmentBuilder.credit")}
                     {assessmentCost.dollarValue !== null && (
                       <span className="text-blue-600 ml-1">
                         (≈ ${assessmentCost.dollarValue.toFixed(2)})
@@ -236,7 +238,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
               className="px-3 py-1.5 text-xs font-medium rounded-lg text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 flex items-center gap-1.5"
             >
               <Eye className="w-3.5 h-3.5" />
-              Review
+              {t("assessmentBuilder.review")}
             </button>
             <button 
               onClick={() => setIsPreviewMode(true)}
@@ -247,7 +249,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                   : "text-gray-700 bg-white border border-gray-300 hover:bg-gray-50"
               }`}
             >
-              Preview
+              {t("assessmentBuilder.preview")}
             </button>
             {canEdit && assessment?.status === "published" && (
               <>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { runWebcamLivenessCheckWithFrames, type LivenessResult } from "../../utils/liveness/runLiveness";
 import { generateRandomPrompts, getPromptDuration, type Prompt } from "../../utils/liveness/prompts";
@@ -39,6 +40,7 @@ export default function LivenessCheck({
   publicUrl,
   onCountdownScreenshot,
 }: LivenessCheckProps) {
+  const { t } = useTranslation();
   const [state, setState] = useState<LivenessState>("pre-check");
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [currentPromptIndex, setCurrentPromptIndex] = useState(0);
@@ -875,9 +877,9 @@ export default function LivenessCheck({
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full">
           <div className="text-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Liveness Verification</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">{t("assessment.livenessCheck.title")}</h2>
             <p className="text-gray-600">
-              We need to verify that you are a real person before starting the assessment.
+              {t("assessment.livenessCheck.description")}
             </p>
           </div>
 
@@ -886,22 +888,21 @@ export default function LivenessCheck({
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-medium text-amber-900 mb-1">Important: Well-lit Environment</p>
+                  <p className="font-medium text-amber-900 mb-1">{t("assessment.livenessCheck.important")}</p>
                   <p className="text-sm text-amber-800">
-                    Please ensure you are in a well-lit environment. The verification will take about 9-10 seconds
-                    and will ask you to perform 3 simple actions (e.g., look up, smile, blink). Each action will be displayed for 3 seconds.
+                    {t("assessment.livenessCheck.wellLitHint")}
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="space-y-2 text-sm text-gray-700">
-              <p className="font-medium">What to expect:</p>
+              <p className="font-medium">{t("assessment.livenessCheck.whatToExpect")}:</p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li>You'll see a live video preview of yourself</li>
-                <li>You'll be asked to perform 3 simple actions (e.g., look up, smile, blink)</li>
-                <li>The verification takes about 9-10 seconds (3 seconds per action)</li>
-                <li>Attempt {attemptNumber} of {maxAttempts}</li>
+                <li>{t("assessment.livenessCheck.expectation1")}</li>
+                <li>{t("assessment.livenessCheck.expectation2")}</li>
+                <li>{t("assessment.livenessCheck.expectation3")}</li>
+                <li>{t("assessment.livenessCheck.attempt", { number: attemptNumber, max: maxAttempts })}</li>
               </ul>
             </div>
           </div>
@@ -917,14 +918,14 @@ export default function LivenessCheck({
               onClick={onCancel}
               className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-medium"
             >
-              Cancel
+              {t("assessment.livenessCheck.cancel")}
             </button>
             <button
               onClick={handleStart}
               disabled={!mediaPipeLoaded || !cameraAuthorized}
               className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
-              {!mediaPipeLoaded ? "Loading..." : !cameraAuthorized ? "Waiting for camera permission..." : "Start Verification"}
+              {!mediaPipeLoaded ? t("common.loading") : !cameraAuthorized ? t("assessment.livenessCheck.waitingForCamera") : t("assessment.livenessCheck.startVerification")}
             </button>
           </div>
         </div>
@@ -1056,8 +1057,8 @@ export default function LivenessCheck({
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full text-center">
           <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Processing Verification</h2>
-          <p className="text-gray-600">Please wait while we analyze your video...</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t("assessment.livenessCheck.processingVerification")}</h2>
+          <p className="text-gray-600">{t("assessment.livenessCheck.analyzingVideo")}</p>
         </div>
       </div>
     );
@@ -1068,12 +1069,12 @@ export default function LivenessCheck({
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full text-center">
           <CheckCircle className="w-16 h-16 text-green-600 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Verification Successful</h2>
-          <p className="text-gray-600 mb-4">You have passed the liveness check.</p>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t("assessment.livenessCheck.verificationSuccessful")}</h2>
+          <p className="text-gray-600 mb-4">{t("assessment.livenessCheck.passedLivenessCheck")}</p>
           {uploading && (
             <div className="flex items-center justify-center gap-2 text-sm text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Uploading results...</span>
+              <span>{t("assessment.livenessCheck.uploadingResults")}</span>
             </div>
           )}
         </div>
@@ -1087,9 +1088,9 @@ export default function LivenessCheck({
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full">
           <div className="text-center mb-6">
             <AlertCircle className="w-16 h-16 text-amber-600 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Verification Failed</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">{t("assessment.livenessCheck.verificationFailed")}</h2>
             <p className="text-gray-600 mb-4">
-              The liveness check did not pass. Please try again.
+              {t("assessment.livenessCheck.livenessCheckDidNotPass")}
             </p>
             {result && (
               <div className="bg-gray-50 rounded-lg p-4 mb-4 text-left">
@@ -1107,13 +1108,13 @@ export default function LivenessCheck({
               onClick={onCancel}
               className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-medium"
             >
-              Cancel
+              {t("assessment.livenessCheck.cancel")}
             </button>
             <button
               onClick={handleRetry}
               className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
             >
-              Try Again
+              {t("assessment.livenessCheck.tryAgain")}
             </button>
           </div>
         </div>
@@ -1126,16 +1127,15 @@ export default function LivenessCheck({
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full text-center">
           <AlertCircle className="w-16 h-16 text-red-600 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Maximum Attempts Reached</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t("assessment.livenessCheck.maximumAttemptsReached")}</h2>
           <p className="text-gray-600 mb-4">
-            You have reached the maximum number of verification attempts ({maxAttempts}).
-            Please contact an administrator for approval to proceed.
+            {t("assessment.livenessCheck.maxAttemptsMessage", { max: maxAttempts })}
           </p>
           <button
             onClick={onCancel}
             className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 font-medium"
           >
-            Go Back
+            {t("assessment.livenessCheck.goBack")}
           </button>
         </div>
       </div>

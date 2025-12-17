@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Save, ChevronDown, ChevronRight, CheckCircle, XCircle, Sparkles, RefreshCw } from "lucide-react";
 import { AssessmentSubmission, BlockResponse, Block } from "@shared/schema";
@@ -58,6 +59,7 @@ function LaTeXRenderer({ latex, displayMode }: { latex: string; displayMode: boo
 }
 
 export default function ReviewerView({ submission, assessmentId, onClose }: ReviewerViewProps) {
+  const { t } = useTranslation();
   const [notes, setNotes] = useState(submission.reviewerNotes || "");
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
@@ -778,7 +780,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-blue-600 bg-white border border-blue-300 rounded hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <RefreshCw className={`w-3 h-3 ${aiReviewing[response.blockId] ? "animate-spin" : ""}`} />
-                    {response.aiReviewStatus ? "Re-run AI Review" : "Run AI Review"}
+                    {response.aiReviewStatus ? t("review.rerunAIReview") : t("review.runAIReview")}
                   </button>
                 </div>
                 
@@ -786,7 +788,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                   <>
                     {/* AI Review Status */}
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-gray-600">Status:</span>
+                      <span className="text-xs font-medium text-gray-600">{t("review.statusLabel")}:</span>
                       <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded ${
                         response.aiReviewStatus === "correct"
                           ? "bg-green-100 text-green-800"
@@ -794,13 +796,11 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                           ? "bg-yellow-100 text-yellow-800"
                           : "bg-red-100 text-red-800"
                       }`}>
-                        {response.aiReviewStatus === "correct" ? "Correct" :
-                         response.aiReviewStatus === "partially_correct" ? "Partially Correct" :
-                         "Incorrect"}
+                        {t(`review.status.${response.aiReviewStatus}`)}
                       </span>
                       {response.aiReviewScore !== null && (
                         <span className="text-xs text-gray-600">
-                          (Suggested Score: {response.aiReviewScore} / {block.config.points || 0})
+                          ({t("review.suggestedScore")}: {response.aiReviewScore} / {block.config.points || 0})
                         </span>
                       )}
                     </div>
@@ -809,7 +809,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     {response.aiReviewFeedback && (
                       <div>
                         <label className="block text-xs font-medium text-gray-600 mb-1">
-                          AI Feedback
+                          {t("review.aiFeedback")}
                         </label>
                         <textarea
                           value={response.aiReviewFeedback}
@@ -821,7 +821,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-gray-600">AI review not yet run. Click "Run AI Review" to grade this response.</p>
+                  <p className="text-xs text-gray-600">{t("review.noAIReview")}</p>
                 )}
               </div>
             )}

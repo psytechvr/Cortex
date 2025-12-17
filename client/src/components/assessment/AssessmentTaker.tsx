@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCircle, AlertCircle } from "lucide-react";
 import { Block, Assessment } from "@shared/schema";
@@ -104,6 +105,7 @@ interface AssessmentTakerProps {
 }
 
 export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
+  const { t } = useTranslation();
   const [currentBlockIndex, setCurrentBlockIndex] = useState(0);
   const [responses, setResponses] = useState<Record<string, any>>({});
   const [timeRemaining, setTimeRemaining] = useState<Record<string, number>>({});
@@ -528,7 +530,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       const prevBlock = blocks[prevIdx];
       // Prevent going back to expired blocks
       if (prevBlock?.id && expiredBlocks.has(prevBlock.id)) {
-        alert("You cannot go back to a question that has already expired.");
+        alert(t("assessment.cannotGoBack"));
         return;
       }
       setCurrentBlockIndex(prevIdx);
@@ -1304,7 +1306,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
           <h2 className="text-2xl font-semibold text-gray-900 mb-2">Thank You!</h2>
           <p className="text-gray-600 mb-4">
-            Your assessment has been submitted successfully.
+            {t("assessment.submissionSuccess")}
           </p>
           {creditsDeducted !== null && (
             <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
@@ -1422,7 +1424,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    First Name <span className="text-red-500">*</span>
+                    {t("assessment.firstName")} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1434,7 +1436,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Last Name <span className="text-red-500">*</span>
+                    {t("assessment.lastName")} <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1447,7 +1449,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email Address <span className="text-red-500">*</span>
+                  {t("assessment.emailAddress")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -1461,8 +1463,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
 
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <p className="text-sm text-blue-800">
-                <strong>Instructions:</strong> This assessment contains {blocks.length} {blocks.length === 1 ? 'question' : 'questions'}. 
-                Please answer all required questions before submitting.
+                <strong>{t("assessment.instructions")}:</strong> {t("assessment.instructionsText", { count: blocks.length, questions: blocks.length === 1 ? t("assessment.question") : t("assessment.questions") })}
               </p>
             </div>
           </div>
@@ -1470,15 +1471,15 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           <button
             onClick={async () => {
               if (!email) {
-                alert("Please enter your email address");
+                alert(t("assessment.pleaseEnterEmail"));
                 return;
               }
               if (!firstName) {
-                alert("Please enter your first name");
+                alert(t("assessment.pleaseEnterFirstName"));
                 return;
               }
               if (!lastName) {
-                alert("Please enter your last name");
+                alert(t("assessment.pleaseEnterLastName"));
                 return;
               }
               
@@ -1514,7 +1515,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
             }}
             className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
           >
-            Continue
+            {t("assessment.continue")}
           </button>
         </div>
       </div>
@@ -1651,19 +1652,19 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                     onClick={handleTimeUpSubmit}
                     className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
                   >
-                    Submit Assessment
+                    {t("assessment.submitAssessment")}
                   </button>
                 </>
               ) : (
                 <>
                   <p className="text-gray-600 mb-6">
-                    Your time for this question has expired. We'll now move to the next question.
+                    {t("assessment.timeExpired")} {t("assessment.timeExpiredContinue")}
                   </p>
                   <button
                     onClick={handleTimeUpContinue}
                     className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
                   >
-                    Continue to Next Question
+                    {t("assessment.continueToNext")}
                   </button>
                 </>
               )}
@@ -1815,7 +1816,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               {currentBlock.required && (
                 <div className="mb-4">
                   <span className="inline-block px-3 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded">
-                    Required
+                    {t("assessment.required")}
                   </span>
                 </div>
               )}
@@ -2215,7 +2216,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
             }`}
           >
             <ArrowLeft className="w-4 h-4" />
-            Previous
+            {t("assessment.previous")}
           </button>
 
           <div className="text-sm text-gray-600">
@@ -2241,7 +2242,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 }).length;
                 
                 if (responseCount === 0) {
-                  alert("Please answer at least one question before submitting.");
+                  alert(t("assessment.pleaseAnswerOne"));
                   return;
                 }
                 
@@ -2251,7 +2252,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               disabled={submitAssessment.isPending}
               className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitAssessment.isPending ? "Submitting..." : "Submit Assessment"}
+              {submitAssessment.isPending ? t("assessment.submitting") : t("assessment.submitAssessment")}
             </button>
           ) : (
             <button
@@ -2263,7 +2264,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                   : "bg-gray-100 text-gray-400 cursor-not-allowed"
               }`}
             >
-              Next
+              {t("assessment.next")}
               <ArrowRight className="w-4 h-4" />
             </button>
           )}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AssessmentSubmission } from "@shared/schema";
 import SubmissionsTable from "./SubmissionsTable";
 import ReviewerView from "./ReviewerView";
@@ -10,6 +11,7 @@ interface ReviewPageProps {
 }
 
 export default function ReviewPage({ assessmentId }: ReviewPageProps) {
+  const { t } = useTranslation();
   const [selectedSubmission, setSelectedSubmission] = useState<AssessmentSubmission | null>(null);
   const { data: currentUser, isLoading: userLoading } = useCurrentUser();
   const canReview = useCanReviewAssessment(assessmentId);
@@ -27,11 +29,11 @@ export default function ReviewPage({ assessmentId }: ReviewPageProps) {
     return (
       <div className="p-6">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Review Submissions</h1>
-          <p className="text-gray-600 mt-1">Review and score assessment submissions</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t("review.title")}</h1>
+          <p className="text-gray-600 mt-1">{t("review.subtitle")}</p>
         </div>
         <div className="flex items-center justify-center h-64">
-          <div className="text-gray-500">Loading permissions...</div>
+          <div className="text-gray-500">{t("review.loadingPermissions")}</div>
         </div>
       </div>
     );
@@ -44,8 +46,8 @@ export default function ReviewPage({ assessmentId }: ReviewPageProps) {
         <AlertModal
           isOpen={true}
           onClose={() => {}}
-          title="Access Denied"
-          message="You do not have permission to review submissions for this assessment. Only users with explicit access or Owners/Admins can review assessments."
+          title={t("review.accessDenied")}
+          message={t("review.accessDeniedMessage")}
           variant="error"
         />
       </div>
@@ -55,8 +57,8 @@ export default function ReviewPage({ assessmentId }: ReviewPageProps) {
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Review Submissions</h1>
-        <p className="text-gray-600 mt-1">Review and score assessment submissions</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t("review.title")}</h1>
+        <p className="text-gray-600 mt-1">{t("review.subtitle")}</p>
       </div>
 
       <SubmissionsTable

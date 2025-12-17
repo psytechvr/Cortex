@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -18,11 +19,14 @@ export default function ConfirmModal({
   onConfirm,
   title,
   message,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText,
+  cancelText,
   confirmVariant = "danger",
   isLoading = false,
 }: ConfirmModalProps) {
+  const { t } = useTranslation();
+  const defaultConfirmText = confirmText || t("common.confirm");
+  const defaultCancelText = cancelText || t("common.cancel");
   if (!isOpen) return null;
 
   return (
@@ -51,7 +55,7 @@ export default function ConfirmModal({
               disabled={isLoading}
               className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {cancelText}
+              {defaultCancelText}
             </button>
             <button
               onClick={onConfirm}
@@ -62,7 +66,7 @@ export default function ConfirmModal({
                   : "bg-blue-600 hover:bg-blue-700"
               }`}
             >
-              {isLoading ? "Processing..." : confirmText}
+              {isLoading ? t("common.processing") : defaultConfirmText}
             </button>
           </div>
         </div>

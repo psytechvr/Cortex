@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon } from "lucide-react";
@@ -24,6 +25,7 @@ interface ProjectManagerProps {
 }
 
 export default function ProjectManager({ onSelectAssessment }: ProjectManagerProps) {
+  const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
@@ -671,7 +673,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 type="text"
                 value={newCampaignName}
                 onChange={(e) => setNewCampaignName(e.target.value)}
-                placeholder="Campaign name..."
+                placeholder={t("projectManager.campaignName")}
                 className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && newCampaignName.trim()) {
@@ -749,7 +751,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                       {isClientExpanded && clientDataForClient && (
                         <div className="ml-6 mt-1 space-y-1">
                           {clientDataForClient.campaigns.length === 0 ? (
-                            <div className="text-xs text-gray-500 p-2">No campaigns</div>
+                            <div className="text-xs text-gray-500 p-2">{t("projectManager.noCampaigns")}</div>
                           ) : (
                             clientDataForClient.campaigns.map((campaign: Campaign) => {
                               const isCampaignExpanded = expandedCampaigns.has(campaign.id);
@@ -781,7 +783,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   {isCampaignExpanded && (
                                     <div className="ml-6 mt-1 space-y-1">
                                       {projects.length === 0 ? (
-                                        <div className="text-xs text-gray-500 p-2">No projects</div>
+                                        <div className="text-xs text-gray-500 p-2">{t("projectManager.noProjects")}</div>
                                       ) : (
                                         projects.map((project: Project) => {
                                           const isProjectExpanded = expandedProjects.has(project.id);
@@ -828,7 +830,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                                           assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
                                                           "bg-yellow-100 text-yellow-700"
                                                         }`}>
-                                                          {assessment.status}
+                                                          {t(`projectManager.status.${assessment.status}`)}
                                                         </span>
                                                       </div>
                                                     ))
@@ -855,14 +857,14 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
           ) : campaignsError ? (
             <div className="text-center text-gray-500 text-sm py-8 px-4">
               <Folder className="w-12 h-12 mx-auto mb-2 text-gray-400" />
-              <p className="text-red-600 mb-2">Error loading campaigns</p>
-              <p className="text-xs">{campaignsError instanceof Error ? campaignsError.message : "Please check your connection"}</p>
+              <p className="text-red-600 mb-2">{t("projectManager.errorLoadingCampaigns")}</p>
+              <p className="text-xs">{campaignsError instanceof Error ? campaignsError.message : t("projectManager.checkConnection")}</p>
             </div>
           ) : campaigns.length === 0 ? (
             <div className="text-center text-gray-500 text-sm py-8">
               <Folder className="w-12 h-12 mx-auto mb-2 text-gray-400" />
-              <p>No campaigns yet</p>
-              <p className="text-xs mt-1">Create a campaign to get started</p>
+              <p>{t("projectManager.noCampaigns")}</p>
+              <p className="text-xs mt-1">{t("projectManager.noCampaignsHint")}</p>
             </div>
           ) : (
             <div className="space-y-1">
@@ -889,7 +891,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                           setDeleteConfirm({ type: "campaign", id: campaign.id, name: campaign.name });
                         }}
                         className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                        title="Delete campaign"
+                        title={t("projectManager.deleteCampaign")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -904,7 +906,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                 type="text"
                                 value={newProjectName}
                                 onChange={(e) => setNewProjectName(e.target.value)}
-                                placeholder="Project name..."
+                                placeholder={t("projectManager.projectName")}
                                 className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter" && newProjectName.trim()) {
@@ -925,7 +927,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   }}
                                   className="flex-1 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                                 >
-                                  Create
+                                  {t("common.create")}
                                 </button>
                                 <button
                                   onClick={() => {
@@ -934,7 +936,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   }}
                                   className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
                                 >
-                                  Cancel
+                                  {t("common.cancel")}
                                 </button>
                               </div>
                             </div>
@@ -945,7 +947,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                           className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
                         >
                           <Plus className="w-4 h-4" />
-                          <span>New Project</span>
+                          <span>{t("projectManager.newProject")}</span>
                         </button>
                       )}
 
@@ -972,7 +974,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                   setDeleteConfirm({ type: "project", id: project.id, name: project.name });
                                 }}
                                 className="delete-btn opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700 transition-opacity"
-                                title="Delete project"
+                                        title={t("projectManager.deleteProject")}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -987,7 +989,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                     type="text"
                                     value={newAssessmentName}
                                     onChange={(e) => setNewAssessmentName(e.target.value)}
-                                    placeholder="Assessment name..."
+                                    placeholder={t("projectManager.assessmentName")}
                                     className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
                                     onKeyDown={(e) => {
                                       if (e.key === "Enter" && newAssessmentName.trim()) {
@@ -1008,7 +1010,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                       }}
                                       className="flex-1 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                                     >
-                                      Create
+                                      {t("common.create")}
                                     </button>
                                     <button
                                       onClick={() => {
@@ -1017,7 +1019,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                       }}
                                       className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
                                     >
-                                      Cancel
+                                      {t("common.cancel")}
                                     </button>
                                   </div>
                                 </div>
@@ -1029,7 +1031,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                     className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
                                   >
                                     <Plus className="w-4 h-4" />
-                                    <span>New Manual Assessment</span>
+                                    <span>{t("projectManager.newManualAssessment")}</span>
                                   </button>
                                   <button
                                     onClick={() => {
@@ -1039,7 +1041,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                     className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
                                   >
                                     <Plus className="w-4 h-4" />
-                                    <span>New AI Assessment</span>
+                                    <span>{t("projectManager.newAIAssessment")}</span>
                                   </button>
                                 </div>
                               )}
@@ -1069,7 +1071,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                         setCloneAssessment(assessment);
                                       }}
                                       className="p-1 hover:bg-blue-50 rounded text-blue-600 hover:text-blue-700"
-                                      title="Clone assessment"
+                                      title={t("projectManager.cloneAssessment")}
                                     >
                                       <Copy className="w-4 h-4" />
                                     </button>
@@ -1079,7 +1081,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                         setMoveAssessment(assessment);
                                       }}
                                       className="p-1 hover:bg-purple-50 rounded text-purple-600 hover:text-purple-700"
-                                      title="Move assessment"
+                                      title={t("projectManager.moveAssessment")}
                                     >
                                       <Move className="w-4 h-4" />
                                     </button>
@@ -1091,7 +1093,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                           setSettingsAssessment(assessment);
                                         }}
                                         className="p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
-                                        title="Assessment settings"
+                                        title={t("projectManager.assessmentSettings")}
                                       >
                                         <Settings className="w-4 h-4" />
                                       </button>
@@ -1103,7 +1105,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                           setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
                                         }}
                                         className="delete-btn p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700"
-                                        title="Delete assessment"
+                                        title={t("projectManager.deleteAssessment")}
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </button>
@@ -1142,7 +1144,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-gray-600" />
                   <span className="truncate">
-                    {currentUser.availableClients.find(c => c.id === currentUser.clientId)?.name || "Switch Client"}
+                    {currentUser.availableClients.find(c => c.id === currentUser.clientId)?.name || t("projectManager.switchClient")}
                   </span>
                 </div>
                 <ChevronDownIcon className={`w-4 h-4 text-gray-600 transition-transform ${showClientSwitcher ? "rotate-180" : ""}`} />
@@ -1215,10 +1217,10 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="font-medium">{client.name}</p>
-                          <p className="text-xs text-gray-500 capitalize">Role: {client.role}</p>
+                          <p className="text-xs text-gray-500 capitalize">{t("platformSettings.sections.userManagement.role")}: {t(`platformSettings.roles.${client.role}`)}</p>
                         </div>
                         {client.id === currentUser.clientId && (
-                          <span className="text-xs text-blue-600 font-medium">Current</span>
+                          <span className="text-xs text-blue-600 font-medium">{t("projectManager.current")}</span>
                         )}
                       </div>
                     </button>
@@ -1238,7 +1240,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 hover:border-purple-400 transition-colors"
               >
                 <Building2 className="w-5 h-5 text-purple-600" />
-                <span>Client Management</span>
+                <span>{t("projectManager.clientManagement")}</span>
               </button>
             )}
             {/* Only show Platform Settings button for admin and owner roles */}
@@ -1251,7 +1253,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                 className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
               >
                 <Settings className="w-5 h-5 text-gray-600" />
-                <span>Platform Settings</span>
+                <span>{t("projectManager.platformSettings")}</span>
               </button>
             )}
             <button
@@ -1285,7 +1287,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
               className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 hover:border-red-400 transition-colors mt-2"
             >
               <LogOut className="w-5 h-5 text-red-600" />
-              <span>Logout</span>
+              <span>{t("projectManager.logout")}</span>
             </button>
           </div>
         )}
@@ -1296,7 +1298,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         <div className="flex-1 bg-gray-50 flex items-center justify-center">
           <div className="text-center text-gray-500">
             <Folder className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-            <p className="text-lg font-medium mb-2">Select a project or assessment</p>
+            <p className="text-lg font-medium mb-2">{t("projectManager.selectProjectOrAssessment")}</p>
             <p className="text-sm">Create campaigns, projects, and assessments to organize your work</p>
           </div>
         </div>
@@ -1343,27 +1345,24 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              Delete {deleteConfirm.type === "campaign" ? "Campaign" : deleteConfirm.type === "project" ? "Project" : "Assessment"}?
+              {deleteConfirm.type === "campaign" ? t("projectManager.deleteCampaign") : deleteConfirm.type === "project" ? t("projectManager.deleteProject") : t("projectManager.deleteAssessment")}
             </h3>
             <p className="text-sm text-gray-600 mb-4">
-              Are you sure you want to delete <strong>"{deleteConfirm.name}"</strong>? 
-              {deleteConfirm.type === "campaign" && " This will also delete all projects and assessments within it."}
-              {deleteConfirm.type === "project" && " This will also delete all assessments within it."}
-              {" This action cannot be undone."}
+              {t(`projectManager.deleteConfirm.${deleteConfirm.type}`, { name: deleteConfirm.name })}
             </p>
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setDeleteConfirm(null)}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
               <button
                 onClick={handleDelete}
                 disabled={deleteCampaign.isPending || deleteProject.isPending || deleteAssessment.isPending}
                 className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {deleteCampaign.isPending || deleteProject.isPending || deleteAssessment.isPending ? "Deleting..." : "Delete"}
+                {deleteCampaign.isPending || deleteProject.isPending || deleteAssessment.isPending ? t("common.processing") : t("common.delete")}
               </button>
             </div>
           </div>

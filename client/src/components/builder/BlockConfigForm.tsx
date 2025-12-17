@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { Block, PlatformSettings } from "@shared/schema";
 import CodingBlock from "./CodingBlock";
@@ -11,6 +12,7 @@ interface BlockConfigFormProps {
 }
 
 export default function BlockConfigForm({ block, allBlocks, onChange }: BlockConfigFormProps) {
+  const { t } = useTranslation();
   const [codingSuggestedTab, setCodingSuggestedTab] = useState<"code" | "text">("code");
   const [latexSuggestedTab, setLatexSuggestedTab] = useState<"latex" | "text">("latex");
 
@@ -383,27 +385,27 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
       {/* Basic Settings */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Block Title
+          {t("assessmentBuilder.blockTitle")}
         </label>
         <input
           type="text"
           value={block.title || ""}
           onChange={(e) => updateBlock({ title: e.target.value })}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          placeholder="Enter block title..."
+          placeholder={t("assessmentBuilder.blockTitlePlaceholder")}
         />
       </div>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Instructions
+          {t("assessmentBuilder.instructions")}
         </label>
         <textarea
           value={block.instructions || ""}
           onChange={(e) => updateBlock({ instructions: e.target.value })}
           rows={3}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          placeholder="Enter instructions for this block..."
+          placeholder={t("assessmentBuilder.instructionsPlaceholder")}
         />
       </div>
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, Menu, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Block } from "@shared/schema";
 
@@ -7,20 +8,21 @@ interface BuilderSidebarProps {
   onAddBlock: (type: Block["type"]) => void;
 }
 
-const blockTypes: Array<{ type: Block["type"]; label: string; icon: string; description: string }> = [
-  { type: "multiple_choice", label: "Multiple Choice", icon: "○", description: "Single-select question" },
-  { type: "multi_select", label: "Multi-Select", icon: "☑", description: "Multiple selection question" },
-  { type: "free_text", label: "Free Text", icon: "📝", description: "Text response question" },
-  { type: "coding_block", label: "Coding Block", icon: "💻", description: "Code editor with syntax highlighting" },
-  { type: "latex_block", label: "LaTeX Block", icon: "📐", description: "LaTeX equation and math notation editor" },
-  { type: "audio_response", label: "Audio Response", icon: "🎤", description: "Record audio answer" },
-  { type: "video_response", label: "Video Response", icon: "📹", description: "Record video answer" },
-  { type: "media_stimulus", label: "Media Block", icon: "🖼️", description: "Image, video, or audio with questions" },
-  { type: "comparison_block", label: "Comparison Block", icon: "⚖️", description: "Compare up to 4 media items with questions below each" },
-];
-
 export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
+
+  const blockTypes: Array<{ type: Block["type"]; label: string; icon: string; description: string }> = [
+    { type: "multiple_choice", label: t("assessmentBuilder.blockTypes.multipleChoice"), icon: "○", description: t("assessmentBuilder.blockDescriptions.multipleChoice") },
+    { type: "multi_select", label: t("assessmentBuilder.blockTypes.multiSelect"), icon: "☑", description: t("assessmentBuilder.blockDescriptions.multiSelect") },
+    { type: "free_text", label: t("assessmentBuilder.blockTypes.freeText"), icon: "📝", description: t("assessmentBuilder.blockDescriptions.freeText") },
+    { type: "coding_block", label: t("assessmentBuilder.blockTypes.codingBlock"), icon: "💻", description: t("assessmentBuilder.blockDescriptions.codingBlock") },
+    { type: "latex_block", label: t("assessmentBuilder.blockTypes.latexBlock"), icon: "📐", description: t("assessmentBuilder.blockDescriptions.latexBlock") },
+    { type: "audio_response", label: t("assessmentBuilder.blockTypes.audioResponse"), icon: "🎤", description: t("assessmentBuilder.blockDescriptions.audioResponse") },
+    { type: "video_response", label: t("assessmentBuilder.blockTypes.videoResponse"), icon: "📹", description: t("assessmentBuilder.blockDescriptions.videoResponse") },
+    { type: "media_stimulus", label: t("assessmentBuilder.blockTypes.mediaStimulus"), icon: "🖼️", description: t("assessmentBuilder.blockDescriptions.mediaStimulus") },
+    { type: "comparison_block", label: t("assessmentBuilder.blockTypes.comparisonBlock"), icon: "⚖️", description: t("assessmentBuilder.blockDescriptions.comparisonBlock") },
+  ];
 
   return (
     <div className="relative flex">
@@ -41,8 +43,8 @@ export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {
           <>
             <div className="mb-6 flex-shrink-0 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">Add Block</h2>
-                <p className="text-sm text-gray-600">Drag or click to add blocks to your assessment</p>
+                <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("assessmentBuilder.addBlock")}</h2>
+                <p className="text-sm text-gray-600">{t("assessmentBuilder.addBlockDescription")}</p>
               </div>
               <button
                 onClick={() => setCollapsed(true)}
@@ -77,12 +79,12 @@ export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {
 
             <div className="mt-6 pt-6 border-t border-gray-200 flex-shrink-0">
               <div className="text-xs text-gray-500">
-                <p className="font-medium mb-2">Tips:</p>
+                <p className="font-medium mb-2">{t("assessmentBuilder.tips")}</p>
                 <ul className="space-y-1 list-disc list-inside">
-                  <li>Click a block to configure it</li>
-                  <li>Drag to reorder blocks</li>
-                  <li>Set time limits per block</li>
-                  <li>Add scoring rules</li>
+                  <li>{t("assessmentBuilder.tip1")}</li>
+                  <li>{t("assessmentBuilder.tip2")}</li>
+                  <li>{t("assessmentBuilder.tip3")}</li>
+                  <li>{t("assessmentBuilder.tip4")}</li>
                 </ul>
               </div>
             </div>
