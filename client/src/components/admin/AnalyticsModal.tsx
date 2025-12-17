@@ -461,7 +461,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                             <tr key={client.client_id} className="hover:bg-gray-50">
                               <td className="px-4 py-3">{client.client_name}</td>
                               <td className="px-4 py-3">{client.total_credits_spent?.toLocaleString() || 0}</td>
-                              <td className="px-4 py-3">${client.total_money_spent?.toFixed(2) || "0.00"}</td>
+                              <td className="px-4 py-3">${(parseFloat(String(client.total_money_spent || 0)) || 0).toFixed(2)}</td>
                               <td className="px-4 py-3">{client.total_assessments_created || 0}</td>
                               <td className="px-4 py-3">{client.total_submissions_completed || 0}</td>
                               <td className="px-4 py-3">
@@ -505,7 +505,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                           <DollarSign className="w-5 h-5" />
                           <span className="text-sm font-medium">Money Spent (This Month)</span>
                         </div>
-                        <p className="text-2xl font-bold text-green-900">${summaryData?.money_spent_this_month?.toFixed(2) || "0.00"}</p>
+                        <p className="text-2xl font-bold text-green-900">${(parseFloat(String(summaryData?.money_spent_this_month || 0)) || 0).toFixed(2)}</p>
                       </div>
                       <div className="bg-purple-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-purple-600 mb-2">
@@ -526,7 +526,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                           <Activity className="w-5 h-5" />
                           <span className="text-sm font-medium">Completion Rate</span>
                         </div>
-                        <p className="text-2xl font-bold text-indigo-900">{summaryData?.completion_rate_percent?.toFixed(1) || 0}%</p>
+                        <p className="text-2xl font-bold text-indigo-900">{(parseFloat(String(summaryData?.completion_rate_percent || 0)) || 0).toFixed(1)}%</p>
                       </div>
                       <div className="bg-teal-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-teal-600 mb-2">
@@ -588,7 +588,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                               <td className="px-4 py-3">{assessment.assessment_name}</td>
                               <td className="px-4 py-3">{assessment.submission_count}</td>
                               <td className="px-4 py-3">{assessment.completed_count}</td>
-                              <td className="px-4 py-3">{assessment.completion_rate_percent?.toFixed(1)}%</td>
+                              <td className="px-4 py-3">{(parseFloat(String(assessment.completion_rate_percent || 0)) || 0).toFixed(1)}%</td>
                               <td className="px-4 py-3">
                                 {assessment.avg_score !== null
                                   ? `${assessment.avg_score}/${assessment.avg_max_score}`
