@@ -373,7 +373,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                           <span className="text-sm font-medium">Total Revenue</span>
                         </div>
                         <p className="text-2xl font-bold text-purple-900">
-                          ${clientsData?.reduce((sum, c) => sum + (c.total_money_spent || 0), 0).toFixed(2) || "0.00"}
+                          ${(clientsData?.reduce((sum, c) => sum + (parseFloat(String(c.total_money_spent || 0)) || 0), 0) || 0).toFixed(2)}
                         </p>
                       </div>
                       <div className="bg-orange-50 p-4 rounded-lg">
