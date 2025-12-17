@@ -4529,34 +4529,34 @@ export async function registerRoutes(app: Express): Promise<void> {
       const { db } = await import("./db.js");
       const { sql } = await import("drizzle-orm");
       
-      // Try to query the view directly
-      const result = await db.execute(sql`SELECT * FROM super_admin_client_summary ORDER BY total_credits_spent DESC`);
+      // Check if view exists
+      const viewCheck = await db.execute(sql`
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.views 
+          WHERE table_schema = 'public' 
+          AND table_name = 'super_admin_client_summary'
+        ) as view_exists
+      `);
       
-      // Return empty array if no data (this is normal for new installations)
-      res.json(result.rows || []);
+      if (!viewCheck.rows[0]?.view_exists) {
+        return res.status(503).json({ 
+          error: "Analytics views not initialized",
+          message: "Please run the analytics migrations (001-005) to create the required views and tables.",
+          details: "The super_admin_client_summary view does not exist. Run migrations/001_analytics_schema.sql through migrations/005_analytics_indexes.sql"
+        });
+      }
+      
+      const result = await db.execute(sql`SELECT * FROM super_admin_client_summary ORDER BY total_credits_spent DESC`);
+      res.json(result.rows);
     } catch (error: any) {
       console.error("[SuperAdmin] Error fetching client analytics:", error);
-      console.error("[SuperAdmin] Full error object:", JSON.stringify(error, Object.getOwnPropertyNames(error)));
       
       // Check if it's a "relation does not exist" error
       if (error?.message?.includes("does not exist") || error?.code === "42P01") {
         return res.status(503).json({ 
           error: "Analytics views not initialized",
           message: "Please run the analytics migrations (001-005) to create the required views and tables.",
-          details: error?.message || String(error),
-          hint: error?.hint || "The view or a table it references may not exist. Check Cloud Run logs for more details.",
-          code: error?.code
-        });
-      }
-      
-      // Check if it's a function error (helper functions might be failing)
-      if (error?.message?.includes("function") || error?.code === "42883" || error?.code === "42804") {
-        return res.status(503).json({ 
-          error: "Analytics functions error",
-          message: "The analytics helper functions may not exist or are failing.",
-          details: error?.message || String(error),
-          hint: error?.hint || "Try re-running migration 002_analytics_views.sql to recreate the helper functions.",
-          code: error?.code
+          details: error?.message || String(error)
         });
       }
       
@@ -4564,9 +4564,6 @@ export async function registerRoutes(app: Express): Promise<void> {
         error: "Failed to fetch client analytics",
         details: error?.message || String(error),
         code: error?.code,
-        hint: error?.hint,
-        detail: error?.detail,
-        position: error?.position,
         stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
       });
     }

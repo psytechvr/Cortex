@@ -298,5 +298,94 @@
         "blink": "Blinzeln"
       }
     }
+  },
+  "analytics": {
+    "title": "Analysen",
+    "refreshing": "Aktualisiere...",
+    "tabs": {
+      "summary": "Zusammenfassung",
+      "trends": "Trends",
+      "assessments": "Bewertungen",
+      "export": "Exportieren",
+      "clients": "Kunden"
+    },
+    "superAdmin": {
+      "summary": {
+        "totalClients": "Gesamt Kunden",
+        "totalCreditsSpent": "Gesamt Ausgegebene Credits",
+        "totalRevenue": "Gesamteinnahmen",
+        "totalAssessments": "Gesamt Bewertungen",
+        "totalSubmissions": "Gesamt Einreichungen"
+      },
+      "trends": {
+        "filterByClient": "Nach Kunde filtern (optional)",
+        "allClients": "Alle Kunden",
+        "timeSeriesData": "Zeitreihendaten (letzte 90 Tage)",
+        "credits": "Credits",
+        "submissions": "Einreichungen"
+      },
+      "clients": {
+        "clientName": "Kundenname",
+        "creditsSpent": "Ausgegebene Credits",
+        "moneySpent": "Ausgegebenes Geld",
+        "assessments": "Bewertungen",
+        "submissions": "Einreichungen",
+        "status": "Status",
+        "na": "N/A"
+      }
+    },
+    "client": {
+      "summary": {
+        "creditsSpentThisMonth": "Ausgegebene Credits (Dieser Monat)",
+        "moneySpentThisMonth": "Ausgegebenes Geld (Dieser Monat)",
+        "assessmentsCreated": "Erstellte Bewertungen",
+        "submissionsCompleted": "Abgeschlossene Einreichungen",
+        "completionRate": "Abschlussrate",
+        "currentCreditBalance": "Aktueller Credit-Saldo"
+      },
+      "trends": {
+        "last30Days": "Trends der letzten 30 Tage",
+        "credits": "Credits",
+        "submissions": "Einreichungen",
+        "assessments": "Bewertungen"
+      },
+      "assessments": {
+        "assessmentName": "Bewertungsname",
+        "submissions": "Einreichungen",
+        "completed": "Abgeschlossen",
+        "completionRate": "Abschlussrate",
+        "avgScore": "Durchschnittliche Punktzahl",
+        "na": "N/A"
+      },
+      "export": {
+        "dateFrom": "Datum Von",
+        "dateTo": "Datum Bis",
+        "status": "Status",
+        "all": "Alle",
+        "inProgress": "In Bearbeitung",
+        "reviewed": "Überprüft",
+        "abandoned": "Abgebrochen",
+        "downloadCSV": "CSV Herunterladen",
+        "assessment": "Bewertung",
+        "email": "E-Mail",
+        "name": "Name",
+        "score": "Punktzahl",
+        "submitted": "Eingereicht",
+        "showing": "Zeige {{from}}-{{to}} von {{total}}",
+        "previous": "Zurück",
+        "next": "Weiter"
+      }
+    },
+    "loading": "Lade...",
+    "errors": {
+      "failedToFetchSummary": "Fehler beim Abrufen der Zusammenfassung",
+      "failedToFetchTrends": "Fehler beim Abrufen der Trends",
+      "failedToFetchAssessments": "Fehler beim Abrufen der Bewertungen",
+      "failedToFetchExport": "Fehler beim Abrufen der Exportdaten",
+      "failedToFetchClients": "Fehler beim Abrufen der Kunden",
+      "failedToFetchTimeSeries": "Fehler beim Abrufen der Zeitreihen",
+      "failedToCheckRefresh": "Fehler beim Überprüfen des Aktualisierungsstatus",
+      "failedToRefresh": "Fehler beim Aktualisieren der Analysen"
+    }
   }
 }

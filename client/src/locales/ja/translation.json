@@ -298,5 +298,94 @@
         "blink": "まばたき"
       }
     }
+  },
+  "analytics": {
+    "title": "分析",
+    "refreshing": "更新中...",
+    "tabs": {
+      "summary": "概要",
+      "trends": "トレンド",
+      "assessments": "評価",
+      "export": "エクスポート",
+      "clients": "クライアント"
+    },
+    "superAdmin": {
+      "summary": {
+        "totalClients": "総クライアント数",
+        "totalCreditsSpent": "総使用クレジット",
+        "totalRevenue": "総収益",
+        "totalAssessments": "総評価数",
+        "totalSubmissions": "総提出数"
+      },
+      "trends": {
+        "filterByClient": "クライアントでフィルター（オプション）",
+        "allClients": "すべてのクライアント",
+        "timeSeriesData": "時系列データ（過去90日間）",
+        "credits": "クレジット",
+        "submissions": "提出"
+      },
+      "clients": {
+        "clientName": "クライアント名",
+        "creditsSpent": "使用クレジット",
+        "moneySpent": "使用金額",
+        "assessments": "評価",
+        "submissions": "提出",
+        "status": "ステータス",
+        "na": "N/A"
+      }
+    },
+    "client": {
+      "summary": {
+        "creditsSpentThisMonth": "今月使用クレジット",
+        "moneySpentThisMonth": "今月使用金額",
+        "assessmentsCreated": "作成された評価",
+        "submissionsCompleted": "完了した提出",
+        "completionRate": "完了率",
+        "currentCreditBalance": "現在のクレジット残高"
+      },
+      "trends": {
+        "last30Days": "過去30日間のトレンド",
+        "credits": "クレジット",
+        "submissions": "提出",
+        "assessments": "評価"
+      },
+      "assessments": {
+        "assessmentName": "評価名",
+        "submissions": "提出",
+        "completed": "完了",
+        "completionRate": "完了率",
+        "avgScore": "平均スコア",
+        "na": "N/A"
+      },
+      "export": {
+        "dateFrom": "開始日",
+        "dateTo": "終了日",
+        "status": "ステータス",
+        "all": "すべて",
+        "inProgress": "進行中",
+        "reviewed": "レビュー済み",
+        "abandoned": "放棄",
+        "downloadCSV": "CSVをダウンロード",
+        "assessment": "評価",
+        "email": "メール",
+        "name": "名前",
+        "score": "スコア",
+        "submitted": "提出日",
+        "showing": "{{from}}-{{to}} / {{total}}を表示",
+        "previous": "前へ",
+        "next": "次へ"
+      }
+    },
+    "loading": "読み込み中...",
+    "errors": {
+      "failedToFetchSummary": "概要の取得に失敗しました",
+      "failedToFetchTrends": "トレンドの取得に失敗しました",
+      "failedToFetchAssessments": "評価の取得に失敗しました",
+      "failedToFetchExport": "エクスポートデータの取得に失敗しました",
+      "failedToFetchClients": "クライアントの取得に失敗しました",
+      "failedToFetchTimeSeries": "時系列データの取得に失敗しました",
+      "failedToCheckRefresh": "更新ステータスの確認に失敗しました",
+      "failedToRefresh": "分析の更新に失敗しました"
+    }
   }
 }

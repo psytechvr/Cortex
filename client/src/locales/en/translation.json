@@ -156,6 +156,7 @@
     "current": "Current",
     "clientManagement": "Client Management",
     "platformSettings": "Platform Settings",
+    "analytics": "Analytics",
     "logout": "Logout",
     "deleteConfirm": {
       "campaign": "Are you sure you want to delete the campaign \"{{name}}\"? This will also delete all projects and assessments within it.",
@@ -297,6 +298,95 @@
         "smile": "Smile",
         "blink": "Blink"
       }
+    }
+  },
+  "analytics": {
+    "title": "Analytics",
+    "refreshing": "Refreshing...",
+    "tabs": {
+      "summary": "Summary",
+      "trends": "Trends",
+      "assessments": "Assessments",
+      "export": "Export",
+      "clients": "Clients"
+    },
+    "superAdmin": {
+      "summary": {
+        "totalClients": "Total Clients",
+        "totalCreditsSpent": "Total Credits Spent",
+        "totalRevenue": "Total Revenue",
+        "totalAssessments": "Total Assessments",
+        "totalSubmissions": "Total Submissions"
+      },
+      "trends": {
+        "filterByClient": "Filter by Client (optional)",
+        "allClients": "All Clients",
+        "timeSeriesData": "Time series data (last 90 days)",
+        "credits": "Credits",
+        "submissions": "Submissions"
+      },
+      "clients": {
+        "clientName": "Client Name",
+        "creditsSpent": "Credits Spent",
+        "moneySpent": "Money Spent",
+        "assessments": "Assessments",
+        "submissions": "Submissions",
+        "status": "Status",
+        "na": "N/A"
+      }
+    },
+    "client": {
+      "summary": {
+        "creditsSpentThisMonth": "Credits Spent (This Month)",
+        "moneySpentThisMonth": "Money Spent (This Month)",
+        "assessmentsCreated": "Assessments Created",
+        "submissionsCompleted": "Submissions Completed",
+        "completionRate": "Completion Rate",
+        "currentCreditBalance": "Current Credit Balance"
+      },
+      "trends": {
+        "last30Days": "Last 30 days trends",
+        "credits": "Credits",
+        "submissions": "Submissions",
+        "assessments": "Assessments"
+      },
+      "assessments": {
+        "assessmentName": "Assessment Name",
+        "submissions": "Submissions",
+        "completed": "Completed",
+        "completionRate": "Completion Rate",
+        "avgScore": "Avg Score",
+        "na": "N/A"
+      },
+      "export": {
+        "dateFrom": "Date From",
+        "dateTo": "Date To",
+        "status": "Status",
+        "all": "All",
+        "inProgress": "In Progress",
+        "reviewed": "Reviewed",
+        "abandoned": "Abandoned",
+        "downloadCSV": "Download CSV",
+        "assessment": "Assessment",
+        "email": "Email",
+        "name": "Name",
+        "score": "Score",
+        "submitted": "Submitted",
+        "showing": "Showing {{from}}-{{to}} of {{total}}",
+        "previous": "Previous",
+        "next": "Next"
+      }
+    },
+    "loading": "Loading...",
+    "errors": {
+      "failedToFetchSummary": "Failed to fetch summary",
+      "failedToFetchTrends": "Failed to fetch trends",
+      "failedToFetchAssessments": "Failed to fetch assessments",
+      "failedToFetchExport": "Failed to fetch export data",
+      "failedToFetchClients": "Failed to fetch clients",
+      "failedToFetchTimeSeries": "Failed to fetch time series",
+      "failedToCheckRefresh": "Failed to check refresh status",
+      "failedToRefresh": "Failed to refresh analytics"
     }
   }
 }

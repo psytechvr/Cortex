@@ -298,5 +298,94 @@
         "blink": "眨眼"
       }
     }
+  },
+  "analytics": {
+    "title": "分析",
+    "refreshing": "刷新中...",
+    "tabs": {
+      "summary": "摘要",
+      "trends": "趋势",
+      "assessments": "评估",
+      "export": "导出",
+      "clients": "客户"
+    },
+    "superAdmin": {
+      "summary": {
+        "totalClients": "总客户数",
+        "totalCreditsSpent": "总消费积分",
+        "totalRevenue": "总收入",
+        "totalAssessments": "总评估数",
+        "totalSubmissions": "总提交数"
+      },
+      "trends": {
+        "filterByClient": "按客户筛选（可选）",
+        "allClients": "所有客户",
+        "timeSeriesData": "时间序列数据（最近90天）",
+        "credits": "积分",
+        "submissions": "提交"
+      },
+      "clients": {
+        "clientName": "客户名称",
+        "creditsSpent": "消费积分",
+        "moneySpent": "消费金额",
+        "assessments": "评估",
+        "submissions": "提交",
+        "status": "状态",
+        "na": "N/A"
+      }
+    },
+    "client": {
+      "summary": {
+        "creditsSpentThisMonth": "本月消费积分",
+        "moneySpentThisMonth": "本月消费金额",
+        "assessmentsCreated": "创建的评估",
+        "submissionsCompleted": "已完成的提交",
+        "completionRate": "完成率",
+        "currentCreditBalance": "当前积分余额"
+      },
+      "trends": {
+        "last30Days": "最近30天趋势",
+        "credits": "积分",
+        "submissions": "提交",
+        "assessments": "评估"
+      },
+      "assessments": {
+        "assessmentName": "评估名称",
+        "submissions": "提交",
+        "completed": "已完成",
+        "completionRate": "完成率",
+        "avgScore": "平均分数",
+        "na": "N/A"
+      },
+      "export": {
+        "dateFrom": "开始日期",
+        "dateTo": "结束日期",
+        "status": "状态",
+        "all": "全部",
+        "inProgress": "进行中",
+        "reviewed": "已审核",
+        "abandoned": "已放弃",
+        "downloadCSV": "下载CSV",
+        "assessment": "评估",
+        "email": "电子邮件",
+        "name": "姓名",
+        "score": "分数",
+        "submitted": "提交日期",
+        "showing": "显示 {{from}}-{{to}} / {{total}}",
+        "previous": "上一页",
+        "next": "下一页"
+      }
+    },
+    "loading": "加载中...",
+    "errors": {
+      "failedToFetchSummary": "获取摘要失败",
+      "failedToFetchTrends": "获取趋势失败",
+      "failedToFetchAssessments": "获取评估失败",
+      "failedToFetchExport": "获取导出数据失败",
+      "failedToFetchClients": "获取客户失败",
+      "failedToFetchTimeSeries": "获取时间序列数据失败",
+      "failedToCheckRefresh": "检查刷新状态失败",
+      "failedToRefresh": "刷新分析失败"
+    }
   }
 }

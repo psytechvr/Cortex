@@ -83,7 +83,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to check refresh status");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToCheckRefresh"));
       return res.json();
     },
     enabled: !isSuperAdmin,
@@ -100,7 +100,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to trigger refresh");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToRefresh"));
       return res.json();
     },
     onSuccess: () => {
@@ -131,7 +131,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch summary");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchSummary"));
       return res.json();
     },
     enabled: !isSuperAdmin && activeTab === "summary",
@@ -147,7 +147,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch trends");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchTrends"));
       return res.json();
     },
     enabled: !isSuperAdmin && activeTab === "trends",
@@ -163,7 +163,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch assessments");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchAssessments"));
       return res.json();
     },
     enabled: !isSuperAdmin && activeTab === "assessments",
@@ -200,7 +200,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch export data");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchExport"));
       return res.json();
     },
     enabled: !isSuperAdmin && activeTab === "export",
@@ -216,7 +216,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch clients");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchClients"));
       return res.json();
     },
     enabled: isSuperAdmin && (activeTab === "clients" || activeTab === "summary"),
@@ -234,7 +234,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) throw new Error("Failed to fetch time series");
+      if (!res.ok) throw new Error(t("analytics.errors.failedToFetchTimeSeries"));
       return res.json();
     },
     enabled: isSuperAdmin && activeTab === "trends",
@@ -286,15 +286,15 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
 
   const tabs = isSuperAdmin
     ? [
-        { id: "summary", label: "Summary", icon: BarChart3 },
-        { id: "trends", label: "Trends", icon: TrendingUp },
-        { id: "clients", label: "Clients", icon: Users },
+        { id: "summary", label: t("analytics.tabs.summary"), icon: BarChart3 },
+        { id: "trends", label: t("analytics.tabs.trends"), icon: TrendingUp },
+        { id: "clients", label: t("analytics.tabs.clients"), icon: Users },
       ]
     : [
-        { id: "summary", label: "Summary", icon: BarChart3 },
-        { id: "trends", label: "Trends", icon: TrendingUp },
-        { id: "assessments", label: "Assessments", icon: FileText },
-        { id: "export", label: "Export", icon: Download },
+        { id: "summary", label: t("analytics.tabs.summary"), icon: BarChart3 },
+        { id: "trends", label: t("analytics.tabs.trends"), icon: TrendingUp },
+        { id: "assessments", label: t("analytics.tabs.assessments"), icon: FileText },
+        { id: "export", label: t("analytics.tabs.export"), icon: Download },
       ];
 
   return (
@@ -302,12 +302,12 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
       <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl mx-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-900">Analytics</h2>
+          <h2 className="text-xl font-semibold text-gray-900">{t("analytics.title")}</h2>
           <div className="flex items-center gap-2">
             {isRefreshing && (
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Refreshing...</span>
+                <span>{t("analytics.refreshing")}</span>
               </div>
             )}
             <button
@@ -348,20 +348,20 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "summary" && (
                 <div>
                   {clientsLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="bg-blue-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-blue-600 mb-2">
                           <Users className="w-5 h-5" />
-                          <span className="text-sm font-medium">Total Clients</span>
+                          <span className="text-sm font-medium">{t("analytics.superAdmin.summary.totalClients")}</span>
                         </div>
                         <p className="text-2xl font-bold text-blue-900">{clientsData?.length || 0}</p>
                       </div>
                       <div className="bg-green-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-green-600 mb-2">
                           <CreditCard className="w-5 h-5" />
-                          <span className="text-sm font-medium">Total Credits Spent</span>
+                          <span className="text-sm font-medium">{t("analytics.superAdmin.summary.totalCreditsSpent")}</span>
                         </div>
                         <p className="text-2xl font-bold text-green-900">
                           {clientsData?.reduce((sum, c) => sum + (c.total_credits_spent || 0), 0).toLocaleString() || 0}
@@ -370,7 +370,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                       <div className="bg-purple-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-purple-600 mb-2">
                           <DollarSign className="w-5 h-5" />
-                          <span className="text-sm font-medium">Total Revenue</span>
+                          <span className="text-sm font-medium">{t("analytics.superAdmin.summary.totalRevenue")}</span>
                         </div>
                         <p className="text-2xl font-bold text-purple-900">
                           ${(clientsData?.reduce((sum, c) => sum + (parseFloat(String(c.total_money_spent || 0)) || 0), 0) || 0).toFixed(2)}
@@ -379,7 +379,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                       <div className="bg-orange-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-orange-600 mb-2">
                           <FileText className="w-5 h-5" />
-                          <span className="text-sm font-medium">Total Assessments</span>
+                          <span className="text-sm font-medium">{t("analytics.superAdmin.summary.totalAssessments")}</span>
                         </div>
                         <p className="text-2xl font-bold text-orange-900">
                           {clientsData?.reduce((sum, c) => sum + (c.total_assessments_created || 0), 0).toLocaleString() || 0}
@@ -388,7 +388,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                       <div className="bg-indigo-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-indigo-600 mb-2">
                           <FileCheck className="w-5 h-5" />
-                          <span className="text-sm font-medium">Total Submissions</span>
+                          <span className="text-sm font-medium">{t("analytics.superAdmin.summary.totalSubmissions")}</span>
                         </div>
                         <p className="text-2xl font-bold text-indigo-900">
                           {clientsData?.reduce((sum, c) => sum + (c.total_submissions_completed || 0), 0).toLocaleString() || 0}
@@ -403,13 +403,13 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "trends" && (
                 <div>
                   <div className="mb-4">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Filter by Client (optional)</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">{t("analytics.superAdmin.trends.filterByClient")}</label>
                     <select
                       value={selectedClientId}
                       onChange={(e) => setSelectedClientId(e.target.value)}
                       className="w-full md:w-64 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     >
-                      <option value="">All Clients</option>
+                      <option value="">{t("analytics.superAdmin.trends.allClients")}</option>
                       {clientsData?.map((client) => (
                         <option key={client.client_id} value={client.client_id}>
                           {client.client_name}
@@ -418,17 +418,17 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                     </select>
                   </div>
                   {timeSeriesLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="bg-gray-50 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-4">Time series data (last 90 days)</p>
+                      <p className="text-sm text-gray-600 mb-4">{t("analytics.superAdmin.trends.timeSeriesData")}</p>
                       <div className="space-y-2">
                         {timeSeriesData?.slice(0, 30).map((item, idx) => (
                           <div key={idx} className="flex items-center justify-between p-2 bg-white rounded">
                             <span className="text-sm text-gray-700">{item.metric_date}</span>
                             <div className="flex gap-4 text-sm">
-                              <span>Credits: {item.credits_spent}</span>
-                              <span>Submissions: {item.submissions_completed}</span>
+                              <span>{t("analytics.superAdmin.trends.credits")}: {item.credits_spent}</span>
+                              <span>{t("analytics.superAdmin.trends.submissions")}: {item.submissions_completed}</span>
                             </div>
                           </div>
                         ))}
@@ -442,18 +442,18 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "clients" && (
                 <div>
                   {clientsLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Client Name</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Credits Spent</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Money Spent</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Assessments</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Submissions</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Status</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.clientName")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.creditsSpent")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.moneySpent")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.assessments")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.submissions")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.superAdmin.clients.status")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
@@ -472,7 +472,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                                       : "bg-gray-100 text-gray-700"
                                   }`}
                                 >
-                                  {client.subscription_status || "N/A"}
+                                  {client.subscription_status || t("analytics.superAdmin.clients.na")}
                                 </span>
                               </td>
                             </tr>
@@ -490,48 +490,48 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "summary" && (
                 <div>
                   {summaryLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       <div className="bg-blue-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-blue-600 mb-2">
                           <CreditCard className="w-5 h-5" />
-                          <span className="text-sm font-medium">Credits Spent (This Month)</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.creditsSpentThisMonth")}</span>
                         </div>
                         <p className="text-2xl font-bold text-blue-900">{summaryData?.credits_spent_this_month || 0}</p>
                       </div>
                       <div className="bg-green-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-green-600 mb-2">
                           <DollarSign className="w-5 h-5" />
-                          <span className="text-sm font-medium">Money Spent (This Month)</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.moneySpentThisMonth")}</span>
                         </div>
                         <p className="text-2xl font-bold text-green-900">${(parseFloat(String(summaryData?.money_spent_this_month || 0)) || 0).toFixed(2)}</p>
                       </div>
                       <div className="bg-purple-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-purple-600 mb-2">
                           <FileText className="w-5 h-5" />
-                          <span className="text-sm font-medium">Assessments Created</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.assessmentsCreated")}</span>
                         </div>
                         <p className="text-2xl font-bold text-purple-900">{summaryData?.assessments_created_this_month || 0}</p>
                       </div>
                       <div className="bg-orange-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-orange-600 mb-2">
                           <FileCheck className="w-5 h-5" />
-                          <span className="text-sm font-medium">Submissions Completed</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.submissionsCompleted")}</span>
                         </div>
                         <p className="text-2xl font-bold text-orange-900">{summaryData?.submissions_completed_this_month || 0}</p>
                       </div>
                       <div className="bg-indigo-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-indigo-600 mb-2">
                           <Activity className="w-5 h-5" />
-                          <span className="text-sm font-medium">Completion Rate</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.completionRate")}</span>
                         </div>
                         <p className="text-2xl font-bold text-indigo-900">{(parseFloat(String(summaryData?.completion_rate_percent || 0)) || 0).toFixed(1)}%</p>
                       </div>
                       <div className="bg-teal-50 p-4 rounded-lg">
                         <div className="flex items-center gap-2 text-teal-600 mb-2">
                           <CreditCard className="w-5 h-5" />
-                          <span className="text-sm font-medium">Current Credit Balance</span>
+                          <span className="text-sm font-medium">{t("analytics.client.summary.currentCreditBalance")}</span>
                         </div>
                         <p className="text-2xl font-bold text-teal-900">{summaryData?.current_credit_balance || 0}</p>
                       </div>
@@ -544,18 +544,18 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "trends" && (
                 <div>
                   {trendsLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="bg-gray-50 p-4 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-4">Last 30 days trends</p>
+                      <p className="text-sm text-gray-600 mb-4">{t("analytics.client.trends.last30Days")}</p>
                       <div className="space-y-2">
                         {trendsData?.map((item, idx) => (
                           <div key={idx} className="flex items-center justify-between p-2 bg-white rounded">
                             <span className="text-sm text-gray-700">{item.metric_date}</span>
                             <div className="flex gap-4 text-sm">
-                              <span>Credits: {item.credits_spent}</span>
-                              <span>Submissions: {item.submissions_completed}</span>
-                              <span>Assessments: {item.assessments_created}</span>
+                              <span>{t("analytics.client.trends.credits")}: {item.credits_spent}</span>
+                              <span>{t("analytics.client.trends.submissions")}: {item.submissions_completed}</span>
+                              <span>{t("analytics.client.trends.assessments")}: {item.assessments_created}</span>
                             </div>
                           </div>
                         ))}
@@ -569,17 +569,17 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               {activeTab === "assessments" && (
                 <div>
                   {assessmentsLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Assessment Name</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Submissions</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Completed</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Completion Rate</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Avg Score</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.assessments.assessmentName")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.assessments.submissions")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.assessments.completed")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.assessments.completionRate")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.assessments.avgScore")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
@@ -592,7 +592,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                               <td className="px-4 py-3">
                                 {assessment.avg_score !== null
                                   ? `${assessment.avg_score}/${assessment.avg_max_score}`
-                                  : "N/A"}
+                                  : t("analytics.client.assessments.na")}
                               </td>
                             </tr>
                           ))}
@@ -609,7 +609,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                   <div className="mb-6 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Date From</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("analytics.client.export.dateFrom")}</label>
                         <input
                           type="date"
                           value={exportFilters.dateFrom}
@@ -618,7 +618,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Date To</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("analytics.client.export.dateTo")}</label>
                         <input
                           type="date"
                           value={exportFilters.dateTo}
@@ -627,16 +627,16 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t("analytics.client.export.status")}</label>
                         <select
                           value={exportFilters.status}
                           onChange={(e) => setExportFilters({ ...exportFilters, status: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         >
-                          <option value="">All</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="reviewed">Reviewed</option>
-                          <option value="abandoned">Abandoned</option>
+                          <option value="">{t("analytics.client.export.all")}</option>
+                          <option value="in_progress">{t("analytics.client.export.inProgress")}</option>
+                          <option value="reviewed">{t("analytics.client.export.reviewed")}</option>
+                          <option value="abandoned">{t("analytics.client.export.abandoned")}</option>
                         </select>
                       </div>
                     </div>
@@ -647,34 +647,34 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                         className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                       >
                         <Download className="w-4 h-4" />
-                        Download CSV
+                        {t("analytics.client.export.downloadCSV")}
                       </button>
                     </div>
                   </div>
                   {exportLoading ? (
-                    <div className="text-center py-8 text-gray-500">Loading...</div>
+                    <div className="text-center py-8 text-gray-500">{t("analytics.loading")}</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Assessment</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Email</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Name</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Status</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Score</th>
-                            <th className="px-4 py-3 text-left font-medium text-gray-700">Submitted</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.assessment")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.email")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.name")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.status")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.score")}</th>
+                            <th className="px-4 py-3 text-left font-medium text-gray-700">{t("analytics.client.export.submitted")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200">
                           {exportData?.data.map((row) => (
                             <tr key={row.submission_id} className="hover:bg-gray-50">
                               <td className="px-4 py-3">{row.assessment_name}</td>
-                              <td className="px-4 py-3">{row.email || "N/A"}</td>
+                              <td className="px-4 py-3">{row.email || t("analytics.client.assessments.na")}</td>
                               <td className="px-4 py-3">
                                 {row.first_name || row.last_name
                                   ? `${row.first_name || ""} ${row.last_name || ""}`.trim()
-                                  : "N/A"}
+                                  : t("analytics.client.assessments.na")}
                               </td>
                               <td className="px-4 py-3">
                                 <span
@@ -690,9 +690,9 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                                 </span>
                               </td>
                               <td className="px-4 py-3">
-                                {row.total_score !== null ? `${row.total_score}/${row.max_score}` : "N/A"}
+                                {row.total_score !== null ? `${row.total_score}/${row.max_score}` : t("analytics.client.assessments.na")}
                               </td>
-                              <td className="px-4 py-3">{row.submitted_at ? new Date(row.submitted_at).toLocaleDateString() : "N/A"}</td>
+                              <td className="px-4 py-3">{row.submitted_at ? new Date(row.submitted_at).toLocaleDateString() : t("analytics.client.assessments.na")}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -700,7 +700,11 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                       {exportData && exportData.total > exportFilters.limit && (
                         <div className="mt-4 flex items-center justify-between">
                           <p className="text-sm text-gray-600">
-                            Showing {exportFilters.offset + 1}-{Math.min(exportFilters.offset + exportFilters.limit, exportData.total)} of {exportData.total}
+                            {t("analytics.client.export.showing", {
+                              from: exportFilters.offset + 1,
+                              to: Math.min(exportFilters.offset + exportFilters.limit, exportData.total),
+                              total: exportData.total
+                            })}
                           </p>
                           <div className="flex gap-2">
                             <button
@@ -708,14 +712,14 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
                               disabled={exportFilters.offset === 0}
                               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
                             >
-                              Previous
+                              {t("analytics.client.export.previous")}
                             </button>
                             <button
                               onClick={() => setExportFilters({ ...exportFilters, offset: exportFilters.offset + exportFilters.limit })}
                               disabled={exportFilters.offset + exportFilters.limit >= exportData.total}
                               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
                             >
-                              Next
+                              {t("analytics.client.export.next")}
                             </button>
                           </div>
                         </div>

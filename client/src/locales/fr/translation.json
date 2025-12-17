@@ -298,5 +298,94 @@
         "blink": "Cligner des Yeux"
       }
     }
+  },
+  "analytics": {
+    "title": "Analytiques",
+    "refreshing": "Actualisation...",
+    "tabs": {
+      "summary": "Résumé",
+      "trends": "Tendances",
+      "assessments": "Évaluations",
+      "export": "Exporter",
+      "clients": "Clients"
+    },
+    "superAdmin": {
+      "summary": {
+        "totalClients": "Total des Clients",
+        "totalCreditsSpent": "Total des Crédits Dépensés",
+        "totalRevenue": "Revenus Totaux",
+        "totalAssessments": "Total des Évaluations",
+        "totalSubmissions": "Total des Soumissions"
+      },
+      "trends": {
+        "filterByClient": "Filtrer par Client (optionnel)",
+        "allClients": "Tous les Clients",
+        "timeSeriesData": "Données de séries temporelles (90 derniers jours)",
+        "credits": "Crédits",
+        "submissions": "Soumissions"
+      },
+      "clients": {
+        "clientName": "Nom du Client",
+        "creditsSpent": "Crédits Dépensés",
+        "moneySpent": "Argent Dépensé",
+        "assessments": "Évaluations",
+        "submissions": "Soumissions",
+        "status": "Statut",
+        "na": "N/A"
+      }
+    },
+    "client": {
+      "summary": {
+        "creditsSpentThisMonth": "Crédits Dépensés (Ce Mois)",
+        "moneySpentThisMonth": "Argent Dépensé (Ce Mois)",
+        "assessmentsCreated": "Évaluations Créées",
+        "submissionsCompleted": "Soumissions Complétées",
+        "completionRate": "Taux de Complétion",
+        "currentCreditBalance": "Solde de Crédits Actuel"
+      },
+      "trends": {
+        "last30Days": "Tendances des 30 derniers jours",
+        "credits": "Crédits",
+        "submissions": "Soumissions",
+        "assessments": "Évaluations"
+      },
+      "assessments": {
+        "assessmentName": "Nom de l'Évaluation",
+        "submissions": "Soumissions",
+        "completed": "Complétées",
+        "completionRate": "Taux de Complétion",
+        "avgScore": "Score Moyen",
+        "na": "N/A"
+      },
+      "export": {
+        "dateFrom": "Date de Début",
+        "dateTo": "Date de Fin",
+        "status": "Statut",
+        "all": "Tous",
+        "inProgress": "En Cours",
+        "reviewed": "Révisé",
+        "abandoned": "Abandonné",
+        "downloadCSV": "Télécharger CSV",
+        "assessment": "Évaluation",
+        "email": "E-mail",
+        "name": "Nom",
+        "score": "Score",
+        "submitted": "Soumis",
+        "showing": "Affichage {{from}}-{{to}} sur {{total}}",
+        "previous": "Précédent",
+        "next": "Suivant"
+      }
+    },
+    "loading": "Chargement...",
+    "errors": {
+      "failedToFetchSummary": "Échec de la récupération du résumé",
+      "failedToFetchTrends": "Échec de la récupération des tendances",
+      "failedToFetchAssessments": "Échec de la récupération des évaluations",
+      "failedToFetchExport": "Échec de la récupération des données d'exportation",
+      "failedToFetchClients": "Échec de la récupération des clients",
+      "failedToFetchTimeSeries": "Échec de la récupération des séries temporelles",
+      "failedToCheckRefresh": "Échec de la vérification du statut d'actualisation",
+      "failedToRefresh": "Échec de l'actualisation des analytiques"
+    }
   }
 }
