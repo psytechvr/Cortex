@@ -3457,14 +3457,23 @@ export async function registerRoutes(app: Express): Promise<void> {
           : currentLlmConfig.aiBuilderModel,
       } : currentLlmConfig;
       
-      const settings = await storage.upsertPlatformSettings(clientId, {
+      // Build settings object, only include language if it's provided
+      // Note: We don't include language by default to avoid errors if the column doesn't exist in production yet
+      const settingsToSave: any = {
         ...otherSettings,
         llmConfig: encryptedLlmConfig,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: videoRecordingResolution || "480p",
-        language: language !== undefined ? language : currentSettings?.language || "en",
         systemPrompts: systemPrompts !== undefined ? systemPrompts : currentSettings?.systemPrompts || {},
-      });
+      };
+      
+      // Only include language if it's explicitly provided in the request
+      // This prevents errors if the language column doesn't exist in the database yet
+      if (language !== undefined && language !== null) {
+        settingsToSave.language = language;
+      }
+      
+      const settings = await storage.upsertPlatformSettings(clientId, settingsToSave);
       
       // Return safe version (without API keys)
       const { llmConfig: returnedLlmConfig, ...rest } = settings;

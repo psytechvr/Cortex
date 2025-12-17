@@ -1077,12 +1077,44 @@ export class Storage {
 
   // Platform Settings methods
   async getPlatformSettings(clientId: string): Promise<PlatformSettings | null> {
-    const [settings] = await db
-      .select()
-      .from(platformSettings)
-      .where(eq(platformSettings.clientId, clientId))
-      .limit(1);
-    return settings || null;
+    try {
+      const [settings] = await db
+        .select()
+        .from(platformSettings)
+        .where(eq(platformSettings.clientId, clientId))
+        .limit(1);
+      return settings || null;
+    } catch (error: any) {
+      // Handle case where language column doesn't exist yet in production database
+      // This can happen if the migration hasn't been run yet
+      if (error?.message?.includes("column") && error?.message?.includes("language")) {
+        console.warn("[Storage] Language column doesn't exist yet, fetching without it");
+        // Try to select without language column by using raw SQL
+        const result = await db.execute(sql`
+          SELECT id, client_id, branding, domain, email_templates, storage_provider, 
+                 storage_config, llm_config, domain_whitelist, video_recording_resolution, 
+                 system_prompts, created_at, updated_at
+          FROM platform_settings
+          WHERE client_id = ${clientId}
+          LIMIT 1
+        `);
+        if (result.rows && result.rows.length > 0) {
+          const row = result.rows[0] as any;
+          return {
+            ...row,
+            clientId: row.client_id,
+            videoRecordingResolution: row.video_recording_resolution,
+            systemPrompts: row.system_prompts,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at,
+            language: undefined, // Column doesn't exist yet
+          } as PlatformSettings;
+        }
+        return null;
+      }
+      // Re-throw other errors
+      throw error;
+    }
   }
 
   async upsertPlatformSettings(

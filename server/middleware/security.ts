@@ -17,12 +17,13 @@ export function configureHelmet() {
       },
     },
     // Disable Permissions-Policy to avoid browser warnings about unrecognized features
-    permissionsPolicy: false,
+    // Using type assertion since helmet v8 supports this but types may not be updated
+    permissionsPolicy: false as any,
     // Disable CSP in development for Vite HMR
     ...(process.env.NODE_ENV === "development" && {
       contentSecurityPolicy: false,
     }),
-  });
+  } as any);
 }
 
 export function configureCORS() {
