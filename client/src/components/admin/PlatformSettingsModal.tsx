@@ -251,6 +251,17 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     if (settings?.systemPrompts) {
       setSystemPrompts(settings.systemPrompts || {});
     }
+    if (settings?.language) {
+      setLanguage(settings.language);
+    } else {
+      setLanguage("en"); // Default to English if not set
+    }
+    if (settings?.videoRecordingResolution) {
+      const resolution = settings.videoRecordingResolution as "480p" | "720p" | "1080p";
+      if (resolution === "480p" || resolution === "720p" || resolution === "1080p") {
+        setVideoRecordingResolution(resolution);
+      }
+    }
   }, [settings]);
 
   useEffect(() => {

@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "キャンセル",
+    "delete": "削除",
+    "edit": "編集",
+    "close": "閉じる",
+    "loading": "読み込み中...",
+    "error": "エラー",
+    "success": "成功"
+  },
+  "platformSettings": {
+    "title": "プラットフォーム設定",
+    "apiKeys": "APIキー",
+    "models": "モデル",
+    "access": "アクセス",
+    "media": "メディア",
+    "localization": "ローカライゼーション",
+    "systemPrompts": "システムプロンプト",
+    "userManagement": "ユーザー管理"
+  },
+  "localization": {
+    "title": "言語設定",
+    "description": "ユーザーインターフェースのデフォルト言語を選択してください。これは、クライアント組織内のすべてのユーザーに影響します。",
+    "defaultLanguage": "デフォルト言語",
+    "description2": "この言語は、組織内のすべてのユーザーのデフォルトとして使用されます。ユーザーは必要に応じて個人の言語設定を変更できます。"
+  }
+}
+

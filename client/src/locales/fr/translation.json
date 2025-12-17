@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "close": "Fermer",
+    "loading": "Chargement...",
+    "error": "Erreur",
+    "success": "Succès"
+  },
+  "platformSettings": {
+    "title": "Paramètres de la Plateforme",
+    "apiKeys": "Clés API",
+    "models": "Modèles",
+    "access": "Accès",
+    "media": "Médias",
+    "localization": "Localisation",
+    "systemPrompts": "Invites Système",
+    "userManagement": "Gestion des Utilisateurs"
+  },
+  "localization": {
+    "title": "Paramètres de Langue",
+    "description": "Sélectionnez la langue par défaut pour l'interface utilisateur. Cela affectera tous les utilisateurs au sein de votre organisation cliente.",
+    "defaultLanguage": "Langue par Défaut",
+    "description2": "Cette langue sera utilisée par défaut pour tous les utilisateurs de votre organisation. Les utilisateurs peuvent modifier leur préférence de langue personnelle si nécessaire."
+  }
+}
+

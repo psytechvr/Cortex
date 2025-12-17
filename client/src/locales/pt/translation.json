@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "edit": "Editar",
+    "close": "Fechar",
+    "loading": "Carregando...",
+    "error": "Erro",
+    "success": "Sucesso"
+  },
+  "platformSettings": {
+    "title": "Configurações da Plataforma",
+    "apiKeys": "Chaves API",
+    "models": "Modelos",
+    "access": "Acesso",
+    "media": "Mídia",
+    "localization": "Localização",
+    "systemPrompts": "Prompts do Sistema",
+    "userManagement": "Gerenciamento de Usuários"
+  },
+  "localization": {
+    "title": "Configurações de Idioma",
+    "description": "Selecione o idioma padrão para a interface do usuário. Isso afetará todos os usuários dentro da sua organização de cliente.",
+    "defaultLanguage": "Idioma Padrão",
+    "description2": "Este idioma será usado como padrão para todos os usuários da sua organização. Os usuários podem alterar sua preferência de idioma pessoal, se necessário."
+  }
+}
+

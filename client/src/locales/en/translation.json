@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "close": "Close",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success"
+  },
+  "platformSettings": {
+    "title": "Platform Settings",
+    "apiKeys": "API Keys",
+    "models": "Models",
+    "access": "Access",
+    "media": "Media",
+    "localization": "Localization",
+    "systemPrompts": "System Prompts",
+    "userManagement": "User Management"
+  },
+  "localization": {
+    "title": "Language Settings",
+    "description": "Select the default language for the user interface. This will affect all users within your client organization.",
+    "defaultLanguage": "Default Language",
+    "description2": "This language will be used as the default for all users in your organization. Users can change their personal language preference if needed."
+  }
+}
+

@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "edit": "Bearbeiten",
+    "close": "Schließen",
+    "loading": "Laden...",
+    "error": "Fehler",
+    "success": "Erfolg"
+  },
+  "platformSettings": {
+    "title": "Plattform-Einstellungen",
+    "apiKeys": "API-Schlüssel",
+    "models": "Modelle",
+    "access": "Zugriff",
+    "media": "Medien",
+    "localization": "Lokalisierung",
+    "systemPrompts": "System-Prompts",
+    "userManagement": "Benutzerverwaltung"
+  },
+  "localization": {
+    "title": "Spracheinstellungen",
+    "description": "Wählen Sie die Standardsprache für die Benutzeroberfläche. Dies wirkt sich auf alle Benutzer innerhalb Ihrer Client-Organisation aus.",
+    "defaultLanguage": "Standardsprache",
+    "description2": "Diese Sprache wird als Standard für alle Benutzer in Ihrer Organisation verwendet. Benutzer können ihre persönliche Spracheinstellung bei Bedarf ändern."
+  }
+}
+

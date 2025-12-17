@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "loading": "Cargando...",
+    "error": "Error",
+    "success": "Éxito"
+  },
+  "platformSettings": {
+    "title": "Configuración de la Plataforma",
+    "apiKeys": "Claves API",
+    "models": "Modelos",
+    "access": "Acceso",
+    "media": "Medios",
+    "localization": "Localización",
+    "systemPrompts": "Prompts del Sistema",
+    "userManagement": "Gestión de Usuarios"
+  },
+  "localization": {
+    "title": "Configuración de Idioma",
+    "description": "Seleccione el idioma predeterminado para la interfaz de usuario. Esto afectará a todos los usuarios dentro de su organización de cliente.",
+    "defaultLanguage": "Idioma Predeterminado",
+    "description2": "Este idioma se utilizará como predeterminado para todos los usuarios de su organización. Los usuarios pueden cambiar su preferencia de idioma personal si es necesario."
+  }
+}
+

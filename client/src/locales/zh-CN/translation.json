@@ -1,0 +1,29 @@
+{
+  "common": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "close": "关闭",
+    "loading": "加载中...",
+    "error": "错误",
+    "success": "成功"
+  },
+  "platformSettings": {
+    "title": "平台设置",
+    "apiKeys": "API密钥",
+    "models": "模型",
+    "access": "访问",
+    "media": "媒体",
+    "localization": "本地化",
+    "systemPrompts": "系统提示",
+    "userManagement": "用户管理"
+  },
+  "localization": {
+    "title": "语言设置",
+    "description": "选择用户界面的默认语言。这将影响您客户组织内的所有用户。",
+    "defaultLanguage": "默认语言",
+    "description2": "此语言将用作您组织中所有用户的默认语言。用户可以根据需要更改其个人语言偏好。"
+  }
+}
+
