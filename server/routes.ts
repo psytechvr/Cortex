@@ -4529,10 +4529,37 @@ export async function registerRoutes(app: Express): Promise<void> {
       const { db } = await import("./db.js");
       const { sql } = await import("drizzle-orm");
       
+      // Check if view exists
+      const viewCheck = await db.execute(sql`
+        SELECT EXISTS (
+          SELECT 1 FROM information_schema.views 
+          WHERE table_schema = 'public' 
+          AND table_name = 'super_admin_client_summary'
+        ) as view_exists
+      `);
+      
+      if (!viewCheck.rows[0]?.view_exists) {
+        return res.status(503).json({ 
+          error: "Analytics views not initialized",
+          message: "Please run the analytics migrations (001-005) to create the required views and tables.",
+          details: "The super_admin_client_summary view does not exist. Run migrations/001_analytics_schema.sql through migrations/005_analytics_indexes.sql"
+        });
+      }
+      
       const result = await db.execute(sql`SELECT * FROM super_admin_client_summary ORDER BY total_credits_spent DESC`);
       res.json(result.rows);
     } catch (error: any) {
       console.error("[SuperAdmin] Error fetching client analytics:", error);
+      
+      // Check if it's a "relation does not exist" error
+      if (error?.message?.includes("does not exist") || error?.code === "42P01") {
+        return res.status(503).json({ 
+          error: "Analytics views not initialized",
+          message: "Please run the analytics migrations (001-005) to create the required views and tables.",
+          details: error?.message || String(error)
+        });
+      }
+      
       res.status(500).json({ 
         error: "Failed to fetch client analytics",
         details: error?.message || String(error),

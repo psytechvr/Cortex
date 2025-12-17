@@ -17,9 +17,9 @@ SELECT
   COUNT(DISTINCT a.id) AS total_assessments_created,
   COUNT(DISTINCT asub.id) FILTER (WHERE asub.status = 'reviewed') AS total_submissions_completed,
   COUNT(DISTINCT asub.id) AS total_submissions_all,
-  COALESCE(cc.balance, 0) AS current_credit_balance,
-  s.status AS subscription_status,
-  sp.name AS subscription_plan_name,
+  COALESCE(MAX(cc.balance), 0) AS current_credit_balance,
+  MAX(s.status) AS subscription_status,
+  MAX(sp.name) AS subscription_plan_name,
   MAX(asub.created_at) AS last_submission_date
 FROM clients c
 LEFT JOIN client_daily_metrics dm ON dm.client_id = c.id
@@ -28,7 +28,7 @@ LEFT JOIN assessment_submissions asub ON asub.client_id = c.id
 LEFT JOIN client_credits cc ON cc.client_id = c.id
 LEFT JOIN subscriptions s ON s.client_id = c.id
 LEFT JOIN subscription_plans sp ON sp.id = s.plan_id
-GROUP BY c.id, c.name, c.active, c.created_at, cc.balance, s.status, sp.name;
+GROUP BY c.id, c.name, c.active, c.created_at;
 
 -- Super Admin: Time Series View (Last 90 Days)
 CREATE OR REPLACE VIEW super_admin_time_series AS
