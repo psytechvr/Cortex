@@ -29,15 +29,25 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (platformSettings?.language) {
       const newLanguage = platformSettings.language;
+      console.log('[I18n] Language change detected:', { 
+        current: i18n.language, 
+        new: newLanguage,
+        willChange: i18n.language !== newLanguage 
+      });
       if (i18n.language !== newLanguage) {
-        i18n.changeLanguage(newLanguage).catch((err) => {
+        i18n.changeLanguage(newLanguage).then(() => {
+          console.log('[I18n] Language changed successfully to:', i18n.language);
+        }).catch((err) => {
           console.error('[I18n] Failed to change language:', err);
         });
       }
     } else {
       // Default to English if no language is set
+      console.log('[I18n] No language in platform settings, defaulting to English');
       if (i18n.language !== 'en') {
-        i18n.changeLanguage('en').catch((err) => {
+        i18n.changeLanguage('en').then(() => {
+          console.log('[I18n] Language changed to English (default)');
+        }).catch((err) => {
           console.error('[I18n] Failed to change language to en:', err);
         });
       }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock, Globe } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";
@@ -41,6 +42,7 @@ interface UserWithRole extends Omit<User, "password"> {
 }
 
 export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
+  const { t } = useTranslation();
   const { data: currentUser, isLoading: userLoading } = useCurrentUser();
   const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "localization" | "system-prompts" | "user-management">(initialSection);
 
@@ -1006,13 +1008,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         return (
           <div className="space-y-6">
             <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Language Settings</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">{t("localization.title")}</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Select the default language for the user interface. This will affect all users within your client organization.
+                {t("localization.description")}
               </p>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Default Language
+                  {t("localization.defaultLanguage")}
                 </label>
                 <select
                   value={language}
@@ -1028,7 +1030,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                   <option value="ja">Japanese</option>
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
-                  This language will be used as the default for all users in your organization. Users can change their personal language preference if needed.
+                  {t("localization.description2")}
                 </p>
               </div>
             </div>
