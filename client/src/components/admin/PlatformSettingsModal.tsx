@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock } from "lucide-react";
+import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock, Globe } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";
 import AlertModal from "../common/AlertModal";
@@ -9,7 +9,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 interface PlatformSettingsModalProps {
   onClose: () => void;
-  initialSection?: "api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management";
+  initialSection?: "api-keys" | "models" | "access" | "media" | "localization" | "system-prompts" | "user-management";
 }
 
 interface LLMConfig {
@@ -42,7 +42,7 @@ interface UserWithRole extends Omit<User, "password"> {
 
 export default function PlatformSettingsModal({ onClose, initialSection = "api-keys" }: PlatformSettingsModalProps) {
   const { data: currentUser, isLoading: userLoading } = useCurrentUser();
-  const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "system-prompts" | "user-management">(initialSection);
+  const [activeSection, setActiveSection] = useState<"api-keys" | "models" | "access" | "media" | "localization" | "system-prompts" | "user-management">(initialSection);
 
   // Update active section when initialSection prop changes
   useEffect(() => {
@@ -119,6 +119,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   });
   const [newDomain, setNewDomain] = useState("");
   const [videoRecordingResolution, setVideoRecordingResolution] = useState<"480p" | "720p" | "1080p">("480p");
+  const [language, setLanguage] = useState<string>("en");
   
   // System Prompts state
   const [systemPrompts, setSystemPrompts] = useState<{
@@ -463,7 +464,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   };
 
   const updateSettings = useMutation({
-    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p"; systemPrompts?: any }) => {
+    mutationFn: async (data: { llmConfig: LLMConfig; domainWhitelist: { enabled: boolean; domains: string[] }; videoRecordingResolution: "480p" | "720p" | "1080p"; language?: string; systemPrompts?: any }) => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/platform-settings", {
         method: "PUT",
@@ -517,6 +518,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
       videoRecordingResolution: videoRecordingResolution,
+      language: language,
       systemPrompts: systemPrompts,
     });
   };
@@ -965,6 +967,39 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                 </select>
                 <p className="text-xs text-gray-500 mt-1">
                   This setting applies to all video response blocks by default. You can override it in individual block settings.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+
+      case "localization":
+        return (
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Language Settings</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Select the default language for the user interface. This will affect all users within your client organization.
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Default Language
+                </label>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                >
+                  <option value="en">English</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="zh-CN">Chinese (Simplified)</option>
+                  <option value="ja">Japanese</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  This language will be used as the default for all users in your organization. Users can change their personal language preference if needed.
                 </p>
               </div>
             </div>
@@ -1599,6 +1634,17 @@ Keep it simple and objective - just describe what's in the video.`,
               >
                 <Video className="w-4 h-4" />
                 Media
+              </button>
+              <button
+                onClick={() => setActiveSection("localization")}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeSection === "localization"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <Globe className="w-4 h-4" />
+                Localization
               </button>
               {currentUser?.isSuperAdmin && (
                 <button

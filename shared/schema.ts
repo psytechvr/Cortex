@@ -640,6 +640,7 @@ export const platformSettings = pgTable("platform_settings", {
     domains?: string[]; // List of allowed email domains (e.g., ["example.com", "company.com"])
   }>().notNull().default({ enabled: false, domains: [] }),
   videoRecordingResolution: text("video_recording_resolution").notNull().default("480p"), // Global default video recording resolution: "480p", "720p", or "1080p"
+  language: text("language").default("en"), // Default language for the UI (e.g., "en", "es", "fr", "de", "pt", "zh-CN", "ja")
   systemPrompts: json("system_prompts").$type<{
     assessmentGeneration?: string; // Main prompt for AI assessment generation
     mediaResponseReview?: string; // Review prompt template for video/audio responses (with {level} placeholder)

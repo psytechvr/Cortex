@@ -3411,7 +3411,7 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
-      const { llmConfig, domainWhitelist, videoRecordingResolution, systemPrompts, ...otherSettings } = req.body;
+      const { llmConfig, domainWhitelist, videoRecordingResolution, language, systemPrompts, ...otherSettings } = req.body;
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
@@ -3462,6 +3462,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         llmConfig: encryptedLlmConfig,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: videoRecordingResolution || "480p",
+        language: language !== undefined ? language : currentSettings?.language || "en",
         systemPrompts: systemPrompts !== undefined ? systemPrompts : currentSettings?.systemPrompts || {},
       });
       
