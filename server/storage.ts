@@ -1121,22 +1121,50 @@ export class Storage {
     clientId: string,
     settings: Partial<Omit<InsertPlatformSettings, "clientId">>
   ): Promise<PlatformSettings> {
-    const [result] = await db
-      .insert(platformSettings)
-      .values({
-        clientId,
-        ...settings,
-        updatedAt: new Date(),
-      } as InsertPlatformSettings)
-      .onConflictDoUpdate({
-        target: platformSettings.clientId,
-        set: {
+    try {
+      const [result] = await db
+        .insert(platformSettings)
+        .values({
+          clientId,
           ...settings,
           updatedAt: new Date(),
-        },
-      })
-      .returning();
-    return result;
+        } as InsertPlatformSettings)
+        .onConflictDoUpdate({
+          target: platformSettings.clientId,
+          set: {
+            ...settings,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+      return result;
+    } catch (error: any) {
+      // Handle case where language column doesn't exist yet in production database
+      // This can happen if the migration hasn't been run yet
+      if (error?.message?.includes("column") && error?.message?.includes("language") && settings.language !== undefined) {
+        console.warn("[Storage] Language column doesn't exist yet, retrying without language field");
+        // Retry without the language field
+        const { language, ...settingsWithoutLanguage } = settings;
+        const [result] = await db
+          .insert(platformSettings)
+          .values({
+            clientId,
+            ...settingsWithoutLanguage,
+            updatedAt: new Date(),
+          } as InsertPlatformSettings)
+          .onConflictDoUpdate({
+            target: platformSettings.clientId,
+            set: {
+              ...settingsWithoutLanguage,
+              updatedAt: new Date(),
+            },
+          })
+          .returning();
+        return result;
+      }
+      // Re-throw other errors
+      throw error;
+    }
   }
 
   // User Management methods
