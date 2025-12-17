@@ -620,8 +620,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         {!sidebarCollapsed && (
           <div className="px-4 py-2 border-b border-gray-200 flex-shrink-0 flex justify-center">
             <img 
-              src="/alchemist-logo.png" 
-              alt="Cortex" 
+              src="/faro-logo.png" 
+              alt="Faro" 
               className="h-auto"
               style={{ width: '174px' }}
             />

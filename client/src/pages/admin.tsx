@@ -7,7 +7,7 @@ import type { Assessment } from "@shared/schema";
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
 
-  // Initialize dev client in development
+  // Initialize dev client in development only
   useQuery({
     queryKey: ["dev-init"],
     queryFn: async () => {
@@ -27,6 +27,7 @@ export default function Admin() {
       return null;
     },
     retry: false,
+    enabled: import.meta.env.DEV, // Only run in development (Vite env var)
   });
 
   // Test API connection

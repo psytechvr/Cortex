@@ -24,18 +24,25 @@ export function useCurrentUser() {
     queryKey: ["current-user"],
     queryFn: async () => {
       const token = localStorage.getItem("token");
-      console.log("[useCurrentUser] Fetching user, token exists:", !!token);
+      
+      // Only log in development mode to reduce console noise
+      if (import.meta.env.DEV) {
+        console.log("[useCurrentUser] Fetching user, token exists:", !!token);
+      }
+      
       if (token) {
-        console.log("[useCurrentUser] Token preview:", `${token.substring(0, 30)}... (length: ${token.length})`);
-        // Check token format
-        const parts = token.split(".");
-        console.log("[useCurrentUser] Token parts:", parts.length);
-        if (parts.length === 3) {
-          try {
-            const payload = JSON.parse(atob(parts[1]));
-            console.log("[useCurrentUser] Token payload:", { id: payload.id, email: payload.email, exp: payload.exp });
-          } catch (e) {
-            console.error("[useCurrentUser] Failed to decode token payload:", e);
+        if (import.meta.env.DEV) {
+          console.log("[useCurrentUser] Token preview:", `${token.substring(0, 30)}... (length: ${token.length})`);
+          // Check token format
+          const parts = token.split(".");
+          console.log("[useCurrentUser] Token parts:", parts.length);
+          if (parts.length === 3) {
+            try {
+              const payload = JSON.parse(atob(parts[1]));
+              console.log("[useCurrentUser] Token payload:", { id: payload.id, email: payload.email, exp: payload.exp });
+            } catch (e) {
+              console.error("[useCurrentUser] Failed to decode token payload:", e);
+            }
           }
         }
       }
@@ -46,30 +53,44 @@ export function useCurrentUser() {
         const headers: HeadersInit = {};
         if (token) {
           headers.Authorization = `Bearer ${token}`;
-          console.log("[useCurrentUser] Sending Authorization header:", `Bearer ${token.substring(0, 30)}...`);
+          if (import.meta.env.DEV) {
+            console.log("[useCurrentUser] Sending Authorization header:", `Bearer ${token.substring(0, 30)}...`);
+          }
         } else {
-          console.warn("[useCurrentUser] No token, making request without Authorization header");
+          // Only log warning in development - 401 is expected when not logged in
+          if (import.meta.env.DEV) {
+            console.warn("[useCurrentUser] No token, making request without Authorization header");
+          }
         }
         
         const res = await fetch("/api/admin/users/me", { headers });
         
-        console.log("[useCurrentUser] Response status:", res.status, res.statusText);
+        if (import.meta.env.DEV) {
+          console.log("[useCurrentUser] Response status:", res.status, res.statusText);
+        }
         
         if (res.ok) {
           const user = await res.json();
-          console.log("[useCurrentUser] User fetched from API:", user.email);
+          if (import.meta.env.DEV) {
+            console.log("[useCurrentUser] User fetched from API:", user.email);
+          }
           return user;
         }
         
-        // Try to get error details
-        try {
-          const errorData = await res.json();
-          console.warn("[useCurrentUser] API call failed:", res.status, errorData);
-        } catch (e) {
-          console.warn("[useCurrentUser] API call failed:", res.status, res.statusText);
+        // Only log errors in development - 401 is expected when not logged in
+        if (import.meta.env.DEV) {
+          try {
+            const errorData = await res.json();
+            console.warn("[useCurrentUser] API call failed:", res.status, errorData);
+          } catch (e) {
+            console.warn("[useCurrentUser] API call failed:", res.status, res.statusText);
+          }
         }
       } catch (error) {
-        console.warn("[useCurrentUser] API call error:", error);
+        // Only log errors in development
+        if (import.meta.env.DEV) {
+          console.warn("[useCurrentUser] API call error:", error);
+        }
       }
       
       // Fallback: try to decode JWT if available

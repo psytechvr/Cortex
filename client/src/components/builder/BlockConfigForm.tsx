@@ -727,6 +727,12 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               <li>• Resolution: {block.config?.videoResolution ? `${block.config.videoResolution} (override)` : "Global default"}</li>
               <li>• Format: WebM (VP8 + Opus)</li>
               <li>• Bitrate: Varies by resolution</li>
+              {block.config?.videoResolution === "720p" && (
+                <li className="text-amber-700 font-medium">⚠️ Additional cost: +1 credit per submission</li>
+              )}
+              {block.config?.videoResolution === "1080p" && (
+                <li className="text-amber-700 font-medium">⚠️ Additional cost: +2 credits per submission</li>
+              )}
             </ul>
           </div>
           <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">

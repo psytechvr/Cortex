@@ -16,6 +16,8 @@ export function configureHelmet() {
         formAction: ["'self'", "https://accounts.google.com"], // Allow OAuth redirects
       },
     },
+    // Disable Permissions-Policy to avoid browser warnings about unrecognized features
+    permissionsPolicy: false,
     // Disable CSP in development for Vite HMR
     ...(process.env.NODE_ENV === "development" && {
       contentSecurityPolicy: false,
