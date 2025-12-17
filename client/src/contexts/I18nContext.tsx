@@ -9,15 +9,27 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     queryKey: ['platform-settings'],
     queryFn: async () => {
       const token = localStorage.getItem('token');
-      if (!token) return null;
+      if (!token) {
+        console.log('[I18n] No token, returning null');
+        return null;
+      }
       
       const res = await fetch('/api/admin/platform-settings', {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      if (!res.ok) return null;
-      return res.json();
+      if (!res.ok) {
+        console.log('[I18n] Fetch failed, status:', res.status);
+        return null;
+      }
+      const data = await res.json();
+      console.log('[I18n] Fetched platform settings:', { 
+        hasLanguage: !!data?.language, 
+        language: data?.language,
+        keys: data ? Object.keys(data) : []
+      });
+      return data;
     },
     staleTime: 0, // Allow immediate refetches after invalidation
     gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes

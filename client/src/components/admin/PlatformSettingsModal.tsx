@@ -511,9 +511,18 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         return data as PlatformSettings;
       });
       
+      // Invalidate and refetch, but preserve language if refetch doesn't include it
       queryClient.invalidateQueries({ queryKey: ["platform-settings"] });
-      // Wait for refetch before closing to ensure state is updated
-      queryClient.refetchQueries({ queryKey: ["platform-settings"] }).then(() => {
+      queryClient.refetchQueries({ queryKey: ["platform-settings"] }).then((results) => {
+        // Ensure language is preserved after refetch
+        const refetchedData = queryClient.getQueryData<PlatformSettings>(["platform-settings"]);
+        if (refetchedData && data.language && !refetchedData.language) {
+          // If refetch lost the language, restore it
+          queryClient.setQueryData<PlatformSettings>(["platform-settings"], {
+            ...refetchedData,
+            language: data.language,
+          });
+        }
         setShowSuccess(true);
         setTimeout(() => {
           setShowSuccess(false);
