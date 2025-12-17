@@ -1,5 +1,66 @@
 -- Migration: Analytics Views
 -- Creates views for easy querying of aggregated analytics data
+-- Note: These views work even if credit/subscription tables don't exist yet
+
+-- Drop existing views if they exist (to allow recreation)
+DROP VIEW IF EXISTS super_admin_top_clients_submissions CASCADE;
+DROP VIEW IF EXISTS super_admin_top_clients_revenue CASCADE;
+DROP VIEW IF EXISTS super_admin_top_clients_credits CASCADE;
+DROP VIEW IF EXISTS super_admin_time_series CASCADE;
+DROP VIEW IF EXISTS super_admin_client_summary CASCADE;
+DROP VIEW IF EXISTS client_assessment_performance CASCADE;
+DROP VIEW IF EXISTS client_usage_trends CASCADE;
+DROP VIEW IF EXISTS client_usage_summary CASCADE;
+
+-- Drop existing functions if they exist
+DROP FUNCTION IF EXISTS get_client_subscription_plan_name(VARCHAR);
+DROP FUNCTION IF EXISTS get_client_subscription_status(VARCHAR);
+DROP FUNCTION IF EXISTS get_client_credit_balance(VARCHAR);
+
+-- Helper function to safely get client credit balance (handles missing table)
+CREATE OR REPLACE FUNCTION get_client_credit_balance(p_client_id VARCHAR)
+RETURNS INTEGER AS $$
+BEGIN
+  -- Check if client_credits table exists
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'client_credits') THEN
+    RETURN (SELECT balance FROM client_credits WHERE client_id = p_client_id LIMIT 1);
+  END IF;
+  RETURN 0;
+EXCEPTION
+  WHEN OTHERS THEN
+    RETURN 0;
+END;
+$$ LANGUAGE plpgsql STABLE;
+
+-- Helper function to safely get subscription status (handles missing table)
+CREATE OR REPLACE FUNCTION get_client_subscription_status(p_client_id VARCHAR)
+RETURNS TEXT AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'subscriptions') THEN
+    RETURN (SELECT status FROM subscriptions WHERE client_id = p_client_id LIMIT 1);
+  END IF;
+  RETURN NULL;
+EXCEPTION
+  WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql STABLE;
+
+-- Helper function to safely get subscription plan name (handles missing table)
+CREATE OR REPLACE FUNCTION get_client_subscription_plan_name(p_client_id VARCHAR)
+RETURNS TEXT AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'subscriptions') THEN
+    RETURN (SELECT sp.name FROM subscriptions s 
+            LEFT JOIN subscription_plans sp ON sp.id = s.plan_id 
+            WHERE s.client_id = p_client_id LIMIT 1);
+  END IF;
+  RETURN NULL;
+EXCEPTION
+  WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql STABLE;
 
 -- =============================================================================
 -- SUPER ADMIN VIEWS (Cross-Tenant Analytics)
@@ -17,17 +78,14 @@ SELECT
   COUNT(DISTINCT a.id) AS total_assessments_created,
   COUNT(DISTINCT asub.id) FILTER (WHERE asub.status = 'reviewed') AS total_submissions_completed,
   COUNT(DISTINCT asub.id) AS total_submissions_all,
-  COALESCE(MAX(cc.balance), 0) AS current_credit_balance,
-  MAX(s.status) AS subscription_status,
-  MAX(sp.name) AS subscription_plan_name,
+  get_client_credit_balance(c.id) AS current_credit_balance,
+  get_client_subscription_status(c.id) AS subscription_status,
+  get_client_subscription_plan_name(c.id) AS subscription_plan_name,
   MAX(asub.created_at) AS last_submission_date
 FROM clients c
 LEFT JOIN client_daily_metrics dm ON dm.client_id = c.id
 LEFT JOIN assessments a ON a.client_id = c.id
 LEFT JOIN assessment_submissions asub ON asub.client_id = c.id
-LEFT JOIN client_credits cc ON cc.client_id = c.id
-LEFT JOIN subscriptions s ON s.client_id = c.id
-LEFT JOIN subscription_plans sp ON sp.id = s.plan_id
 GROUP BY c.id, c.name, c.active, c.created_at;
 
 -- Super Admin: Time Series View (Last 90 Days)
@@ -93,7 +151,7 @@ CREATE OR REPLACE VIEW client_usage_summary AS
 SELECT 
   c.id AS client_id,
   c.name AS client_name,
-  COALESCE(cc.balance, 0) AS current_credit_balance,
+  get_client_credit_balance(c.id) AS current_credit_balance,
   COALESCE(SUM(dm.credits_spent) FILTER (
     WHERE dm.metric_date >= date_trunc('month', CURRENT_DATE)
   ), 0) AS credits_spent_this_month,
@@ -124,11 +182,10 @@ SELECT
     ELSE 0
   END AS completion_rate_percent
 FROM clients c
-LEFT JOIN client_credits cc ON cc.client_id = c.id
 LEFT JOIN client_daily_metrics dm ON dm.client_id = c.id
 LEFT JOIN assessments a ON a.client_id = c.id
 LEFT JOIN assessment_submissions asub ON asub.client_id = c.id
-GROUP BY c.id, c.name, cc.balance;
+GROUP BY c.id, c.name;
 
 -- Client: Usage Trends View (Last 30 Days)
 CREATE OR REPLACE VIEW client_usage_trends AS
@@ -170,4 +227,3 @@ SELECT
 FROM assessments a
 LEFT JOIN assessment_submissions asub ON asub.assessment_id = a.id
 GROUP BY a.id, a.name, a.client_id, a.status, a.published_at;
-

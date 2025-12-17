@@ -1,6 +1,13 @@
 -- Migration: Analytics Refresh Functions
 -- PL/pgSQL functions to refresh analytics aggregation tables
 
+-- Drop existing functions if they exist (to allow recreation)
+DROP FUNCTION IF EXISTS refresh_all_analytics();
+DROP FUNCTION IF EXISTS refresh_client_analytics(VARCHAR);
+DROP FUNCTION IF EXISTS check_analytics_staleness(VARCHAR);
+DROP FUNCTION IF EXISTS refresh_monthly_rollup(VARCHAR, DATE);
+DROP FUNCTION IF EXISTS refresh_daily_metrics(VARCHAR, DATE);
+
 -- Function to refresh daily metrics for a specific client and date
 CREATE OR REPLACE FUNCTION refresh_daily_metrics(
   p_client_id VARCHAR,

@@ -1,6 +1,10 @@
 -- Migration: Export Functions
 -- Functions for exporting assessment results with pagination, filtering, and sorting
 
+-- Drop existing functions if they exist (to allow recreation)
+DROP FUNCTION IF EXISTS get_export_count(VARCHAR, DATE, DATE, VARCHAR, TEXT);
+DROP FUNCTION IF EXISTS export_client_assessment_results(VARCHAR, DATE, DATE, VARCHAR, TEXT, INTEGER, INTEGER, TEXT, TEXT);
+
 -- Function to export assessment results with filters
 CREATE OR REPLACE FUNCTION export_client_assessment_results(
   p_client_id VARCHAR,
