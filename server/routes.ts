@@ -3977,7 +3977,7 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       res.json({
         data: result.rows,
-        total: parseInt(countResult.rows[0]?.total_count || "0"),
+        total: parseInt(String(countResult.rows[0]?.total_count || "0"), 10),
         limit,
         offset
       });
