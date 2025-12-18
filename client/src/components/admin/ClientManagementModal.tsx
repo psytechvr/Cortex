@@ -407,6 +407,9 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
             throw new Error(errorMessage);
           }
           const newUser = await createRes.json();
+          if (!newUser || !newUser.id) {
+            throw new Error("User creation succeeded but no user ID returned");
+          }
           userId = newUser.id;
         }
       } else if (findUserRes.status === 404) {
@@ -425,9 +428,17 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
           throw new Error(errorMessage);
         }
         const newUser = await createRes.json();
+        if (!newUser || !newUser.id) {
+          throw new Error("User creation succeeded but no user ID returned");
+        }
         userId = newUser.id;
       } else {
         throw new Error("Failed to check if user exists");
+      }
+
+      // Validate userId before proceeding
+      if (!userId) {
+        throw new Error("User ID is required but was not obtained");
       }
 
       // Add user to client

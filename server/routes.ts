@@ -334,6 +334,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Get user's client associations
       const userClientUsers = await storage.getClientUsersForUser(user.id);
       
+      // Check if user is super admin
+      const isSuperAdmin = await storage.isSuperAdmin(user.id);
+      
       // Reject login if user is not associated with any client
       if (userClientUsers.length === 0) {
         console.log(`[Google OAuth] Login rejected: User ${user.id} (${email}) is not associated with any client`);
@@ -344,6 +347,38 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       // If user has multiple clients, check if they have a preferred client stored
       if (userClientUsers.length > 1) {
+        // If super admin, skip client selection and use first client
+        if (isSuperAdmin) {
+          console.log(`[Google OAuth] Super admin user ${user.id} (${email}) has ${userClientUsers.length} clients, using first client and skipping selection`);
+          const userClient = userClientUsers[0];
+          const userClientId = userClient.clientId;
+          const clientRole = userClient.role;
+          
+          const { generateToken } = await import("./middleware/auth");
+          const jwt = generateToken({
+            id: user.id,
+            email: user.email,
+            clientId: userClientId,
+            role: clientRole,
+          });
+
+          const sessionToken = randomBytes(32).toString("hex");
+          (req as any).session.authToken = jwt;
+          (req as any).session.authTokenId = sessionToken;
+          (req as any).session.authTokenExpiry = Date.now() + 60000;
+
+          (req as any).session.save((err: any) => {
+            if (err) {
+              console.error("[Google OAuth] Error saving session:", err);
+              const encodedToken = encodeURIComponent(jwt);
+              return res.redirect(`${frontendUrl}/auth/callback?token=${encodedToken}`);
+            }
+            return res.redirect(`${frontendUrl}/auth/callback?sessionToken=${sessionToken}`);
+          });
+          return;
+        }
+        
+        // Not super admin - check for preferred client
         const preferredClientId = (req as any).session?.preferredClientId;
         
         // Check if preferred client is valid
