@@ -7,7 +7,7 @@
 PROJECT_ID="cortex-481317"
 SERVICE_NAME="cortex"
 REGION="us-west1"
-CALLBACK_URL="https://cortex-916037870846.us-west1.run.app/api/auth/google/callback"
+CALLBACK_URL="https://dashboard.faroassessments.com/oauth2/callback"
 APP_BASE_URL="https://cortex-916037870846.us-west1.run.app"
 FRONTEND_URL="https://cortex-916037870846.us-west1.run.app"
 

@@ -21,7 +21,7 @@ function validateCallbackURL(url: string): void {
     if (url.includes("localhost") || url.includes("127.0.0.1")) {
       throw new Error(
         `INVALID CALLBACK URL FOR PRODUCTION: ${url}. ` +
-        `Production requires HTTPS URL (e.g., https://your-service.run.app/api/auth/google/callback). ` +
+        `Production requires HTTPS URL (e.g., https://your-service.run.app/oauth2/callback). ` +
         `Set GOOGLE_CALLBACK_URL environment variable in Cloud Run.`
       );
     }
@@ -59,7 +59,7 @@ function getCallbackURLFromEnv(): string {
     callbackURL = process.env.GOOGLE_CALLBACK_URL.trim();
     console.log("[Passport] Using GOOGLE_CALLBACK_URL:", callbackURL);
   } else if (process.env.APP_BASE_URL) {
-    callbackURL = `${process.env.APP_BASE_URL.trim()}/api/auth/google/callback`;
+    callbackURL = `${process.env.APP_BASE_URL.trim()}/oauth2/callback`;
     console.log("[Passport] Constructed from APP_BASE_URL:", callbackURL);
   } else {
     // No fallback - fail loudly if not configured

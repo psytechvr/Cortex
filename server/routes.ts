@@ -130,7 +130,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       callbackURL = process.env.GOOGLE_CALLBACK_URL.trim();
       console.log("[Google OAuth] Using GOOGLE_CALLBACK_URL from env:", callbackURL);
     } else if (process.env.APP_BASE_URL) {
-      callbackURL = `${process.env.APP_BASE_URL.trim()}/api/auth/google/callback`;
+      callbackURL = `${process.env.APP_BASE_URL.trim()}/oauth2/callback`;
       console.log("[Google OAuth] Constructed from APP_BASE_URL:", callbackURL);
     } else {
       const errorMsg = "GOOGLE_CALLBACK_URL or APP_BASE_URL must be set in Cloud Run environment variables";
@@ -201,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (layer.route) {
       const path = layer.route.path;
       return path === "/api/auth/login" || 
-             path === "/api/auth/google/callback" || 
+             path === "/oauth2/callback" || 
              path === "/api/auth/token" || 
              path === "/api/auth/logout";
     }
@@ -210,15 +210,15 @@ export async function registerRoutes(app: Express): Promise<void> {
   
   console.log("[Routes] ✅ Google OAuth routes registered:", {
     login: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/login"),
-    callback: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/google/callback"),
+    callback: registeredRoutes.some((r: any) => r.route?.path === "/oauth2/callback"),
     token: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/token"),
     logout: registeredRoutes.some((r: any) => r.route?.path === "/api/auth/logout"),
   });
 
   // Google OAuth callback - handles OAuth callback
   // Always register the route, even if Google OAuth isn't configured (returns 503)
-  app.get("/api/auth/google/callback", async (req: any, res, next) => {
-    console.log("[Google OAuth] /api/auth/google/callback route hit");
+  app.get("/oauth2/callback", async (req: any, res, next) => {
+    console.log("[Google OAuth] /oauth2/callback route hit");
     
     if (!isGoogleConfigured) {
       return res.status(503).json({ error: "Google OAuth is not configured" });

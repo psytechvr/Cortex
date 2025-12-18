@@ -19,7 +19,7 @@ This will show you:
 2. Click on the `cortex` service
 3. Go to the **"Variables & Secrets"** tab
 4. Verify these environment variables are set:
-   - `GOOGLE_CALLBACK_URL=https://cortex-916037870846.us-west1.run.app/api/auth/google/callback`
+   - `GOOGLE_CALLBACK_URL=https://dashboard.faroassessments.com/oauth2/callback`
    - `APP_BASE_URL=https://cortex-916037870846.us-west1.run.app`
    - `FRONTEND_URL=https://cortex-916037870846.us-west1.run.app`
 
@@ -38,7 +38,7 @@ https://cortex-916037870846.us-west1.run.app
 
 #### Authorized redirect URIs:
 ```
-https://cortex-916037870846.us-west1.run.app/api/auth/google/callback
+https://dashboard.faroassessments.com/oauth2/callback
 ```
 
 **IMPORTANT:** 
@@ -63,9 +63,9 @@ https://cortex-916037870846.us-west1.run.app/api/auth/google/callback
 After deployment, check logs for these messages:
 
 ```
-[Passport] GOOGLE_CALLBACK_URL from env: https://cortex-916037870846.us-west1.run.app/api/auth/google/callback
+[Passport] GOOGLE_CALLBACK_URL from env: https://dashboard.faroassessments.com/oauth2/callback
 [Passport] Configuring Google OAuth strategy...
-[Passport] Callback URL being used: https://cortex-916037870846.us-west1.run.app/api/auth/google/callback
+[Passport] Callback URL being used: https://dashboard.faroassessments.com/oauth2/callback
 ```
 
 If you see an incorrect callback URL, the environment variable isn't being set correctly.
@@ -78,10 +78,10 @@ Expected output:
 ```json
 {
   "isConfigured": true,
-  "callbackURL": "https://cortex-916037870846.us-west1.run.app/api/auth/google/callback",
-  "actualRedirectUri": "https://cortex-916037870846.us-west1.run.app/api/auth/google/callback",
+  "callbackURL": "https://dashboard.faroassessments.com/oauth2/callback",
+  "actualRedirectUri": "https://dashboard.faroassessments.com/oauth2/callback",
   "env": {
-    "GOOGLE_CALLBACK_URL": "https://cortex-916037870846.us-west1.run.app/api/auth/google/callback",
+    "GOOGLE_CALLBACK_URL": "https://dashboard.faroassessments.com/oauth2/callback",
     "APP_BASE_URL": "https://cortex-916037870846.us-west1.run.app",
     "FRONTEND_URL": "https://cortex-916037870846.us-west1.run.app",
     "GOOGLE_CLIENT_ID": "SET",
@@ -131,7 +131,7 @@ If you have the extension installed in Cursor:
 2. Navigate to OAuth configuration
 3. Verify:
    - Client ID matches what's in Secret Manager
-   - Redirect URI matches: `https://cortex-916037870846.us-west1.run.app/api/auth/google/callback`
+   - Redirect URI matches: `https://dashboard.faroassessments.com/oauth2/callback`
    - Authorized origins include: `https://cortex-916037870846.us-west1.run.app`
 
 ## Manual Verification Commands
