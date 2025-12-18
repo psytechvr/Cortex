@@ -6,6 +6,7 @@ import type { Assessment } from "@shared/schema";
 
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
+  const [openInReviewMode, setOpenInReviewMode] = useState(false);
 
   // Initialize dev client in development only
   useQuery({
@@ -42,12 +43,21 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex relative">
-      <ProjectManager onSelectAssessment={setSelectedAssessment} />
+      <ProjectManager 
+        onSelectAssessment={(assessment, options) => {
+          setSelectedAssessment(assessment);
+          setOpenInReviewMode(options?.openInReview || false);
+        }} 
+      />
       {selectedAssessment && (
         <div className="flex-1">
           <AssessmentBuilder 
             assessment={selectedAssessment} 
-            onClose={() => setSelectedAssessment(null)}
+            initialView={openInReviewMode ? "review" : "builder"}
+            onClose={() => {
+              setSelectedAssessment(null);
+              setOpenInReviewMode(false);
+            }}
           />
         </div>
       )}

@@ -2235,6 +2235,21 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Get assessments list with metadata (for dashboard)
+  adminRouter.get("/assessments/list", async (req: any, res) => {
+    try {
+      const clientId = req.user.clientId;
+      const assessments = await storage.getAssessmentsWithMetadata(clientId);
+      res.json(assessments);
+    } catch (error: any) {
+      console.error("[Routes] Error fetching assessments list:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch assessments list",
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+      });
+    }
+  });
+
   adminRouter.get("/assessments", async (req: any, res) => {
     try {
       const { projectId } = req.query;

@@ -1308,13 +1308,6 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
           <p className="text-gray-600 mb-4">
             {t("assessment.submissionSuccess")}
           </p>
-          {creditsDeducted !== null && (
-            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <p className="text-sm text-blue-800">
-                <strong>{creditsDeducted}</strong> credit{creditsDeducted !== 1 ? "s" : ""} deducted from your account.
-              </p>
-            </div>
-          )}
         </div>
       </div>
     );

@@ -10,9 +10,10 @@ import AlertModal from "../common/AlertModal";
 interface AssessmentBuilderProps {
   assessment: Assessment | null;
   onClose?: () => void;
+  initialView?: "builder" | "review";
 }
 
-export default function AssessmentBuilder({ assessment, onClose }: AssessmentBuilderProps) {
+export default function AssessmentBuilder({ assessment, onClose, initialView = "builder" }: AssessmentBuilderProps) {
   const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -236,6 +237,7 @@ export default function AssessmentBuilder({ assessment, onClose }: AssessmentBui
         assessmentName={assessment.name}
         assessment={assessment}
         canEdit={canEdit}
+        initialView={initialView}
       />
       {isConfigModalOpen && selectedBlock && canEdit && (
         <BlockConfigModal

@@ -256,6 +256,61 @@ export class Storage {
       .orderBy(desc(assessments.updatedAt));
   }
 
+  async getAssessmentsWithMetadata(clientId: string): Promise<Array<Assessment & {
+    submissionCount: number;
+    lastActivity: Date | null;
+  }>> {
+    // Use raw SQL for efficient aggregation
+    const result: any = await db.execute(sql`
+      SELECT 
+        a.id,
+        a.project_id,
+        a.name,
+        a.description,
+        a.client_id,
+        a.status,
+        a.public_url,
+        a.version,
+        a.published_at,
+        a.archived,
+        a.tags,
+        a.settings,
+        a.created_at,
+        a.updated_at,
+        COUNT(DISTINCT asub.id)::INTEGER as submission_count,
+        MAX(asub.created_at) as last_activity
+      FROM assessments a
+      LEFT JOIN assessment_submissions asub ON asub.assessment_id = a.id
+      WHERE a.client_id = ${clientId} AND a.archived = false
+      GROUP BY a.id, a.project_id, a.name, a.description, a.client_id, a.status, 
+               a.public_url, a.version, a.published_at, a.archived, a.tags, 
+               a.settings, a.created_at, a.updated_at
+      ORDER BY COALESCE(MAX(asub.created_at), a.updated_at) DESC
+    `);
+
+    return (result.rows || []).map((row: any) => ({
+      id: row.id,
+      projectId: row.project_id,
+      name: row.name,
+      description: row.description,
+      clientId: row.client_id,
+      status: row.status,
+      publicUrl: row.public_url,
+      version: row.version || 1,
+      publishedAt: row.published_at,
+      archived: row.archived || false,
+      tags: row.tags || [],
+      settings: row.settings || {},
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      submissionCount: parseInt(row.submission_count || "0", 10),
+      lastActivity: row.last_activity ? new Date(row.last_activity) : null,
+    })) as Array<Assessment & {
+      submissionCount: number;
+      lastActivity: Date | null;
+    }>;
+  }
+
   async getAssessment(id: string, clientId: string): Promise<Assessment | undefined> {
     const [assessment] = await db
       .select()

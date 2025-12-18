@@ -10,6 +10,7 @@ import PlatformSettingsModal from "./PlatformSettingsModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import AIAssessmentModal from "./AIAssessmentModal";
 import AnalyticsModal from "./AnalyticsModal";
+import AssessmentList from "./AssessmentList";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 import { useSuperAdmin } from "../../hooks/useSuperAdmin";
 import ClientManagementModal from "./ClientManagementModal";
@@ -22,7 +23,7 @@ interface DeleteConfirmState {
 }
 
 interface ProjectManagerProps {
-  onSelectAssessment?: (assessment: Assessment) => void;
+  onSelectAssessment?: (assessment: Assessment, options?: { openInReview?: boolean }) => void;
 }
 
 export default function ProjectManager({ onSelectAssessment }: ProjectManagerProps) {
@@ -1307,13 +1308,13 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
       {/* Main Content Area - Only show when no assessment is selected */}
       {!selectedAssessment && (
-        <div className="flex-1 bg-gray-50 flex items-center justify-center">
-          <div className="text-center text-gray-500">
-            <Folder className="w-16 h-16 mx-auto mb-4 text-gray-400" />
-            <p className="text-lg font-medium mb-2">{t("projectManager.selectProjectOrAssessment")}</p>
-            <p className="text-sm">Create campaigns, projects, and assessments to organize your work</p>
-          </div>
-        </div>
+        <AssessmentList 
+          onSelectAssessment={(assessment) => {
+            if (onSelectAssessment) {
+              onSelectAssessment(assessment, { openInReview: true });
+            }
+          }}
+        />
       )}
 
       {/* Assessment Settings Modal */}

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   DndContext,
   closestCenter,
@@ -33,17 +33,25 @@ interface BuilderCanvasProps {
   assessmentName?: string;
   assessment?: Assessment | null;
   canEdit?: boolean;
+  initialView?: "builder" | "review";
 }
 
-export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true }: BuilderCanvasProps) {
+export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true, initialView = "builder" }: BuilderCanvasProps) {
   const { t } = useTranslation();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
-  const [showReview, setShowReview] = useState(false);
+  const [showReview, setShowReview] = useState(initialView === "review");
   const [showUnpublishConfirm, setShowUnpublishConfirm] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const queryClient = useQueryClient();
   const token = localStorage.getItem("token");
+
+  // Auto-show review when initialView is "review" and assessment is loaded
+  useEffect(() => {
+    if (initialView === "review" && assessment?.id) {
+      setShowReview(true);
+    }
+  }, [initialView, assessment?.id]);
 
   // Fetch credit costs
   const { data: creditCosts } = useQuery<{ blocks: Array<{ blockType: string; creditCost: number }>; proctoring: Array<{ feature: string; creditCost: number }> }>({
