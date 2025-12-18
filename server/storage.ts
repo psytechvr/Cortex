@@ -64,7 +64,7 @@ import {
   livenessChecks,
 } from "../shared/schema";
 import { db } from "./db";
-import { eq, and, desc, asc, count, or, lt } from "drizzle-orm";
+import { eq, and, desc, asc, count, or, lt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { randomUUID, createHash } from "crypto";
 
