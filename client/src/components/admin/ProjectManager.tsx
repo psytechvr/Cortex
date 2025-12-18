@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import AlertModal from "../common/AlertModal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon, BarChart3 } from "lucide-react";
+import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon, BarChart3, Home } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
 import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
@@ -623,13 +623,26 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
       <div className={`${sidebarCollapsed ? 'w-0' : 'w-80'} bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative`}>
         {/* Logo at top of sidebar */}
         {!sidebarCollapsed && (
-          <div className="px-4 py-2 border-b border-gray-200 flex-shrink-0 flex justify-center">
+          <div className="px-4 py-2 border-b border-gray-200 flex-shrink-0 flex items-center justify-center gap-3">
             <img 
               src="/faro-logo.png" 
               alt="Faro" 
               className="h-auto"
               style={{ width: '174px' }}
             />
+            <button
+              onClick={() => {
+                // Clear any selected assessment to return to home (assessment list)
+                setSelectedAssessment(null);
+                if (onSelectAssessment) {
+                  onSelectAssessment(null, { openInReview: false });
+                }
+              }}
+              className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+              title="Return to home"
+            >
+              <Home className="w-5 h-5 text-gray-600" />
+            </button>
           </div>
         )}
         

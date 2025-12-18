@@ -45,8 +45,14 @@ export default function Admin() {
     <div className="min-h-screen bg-gray-50 flex relative">
       <ProjectManager 
         onSelectAssessment={(assessment, options) => {
-          setSelectedAssessment(assessment);
-          setOpenInReviewMode(options?.openInReview || false);
+          if (assessment) {
+            setSelectedAssessment(assessment);
+            setOpenInReviewMode(options?.openInReview || false);
+          } else {
+            // Clear selection to return to home
+            setSelectedAssessment(null);
+            setOpenInReviewMode(false);
+          }
         }} 
       />
       {selectedAssessment && (

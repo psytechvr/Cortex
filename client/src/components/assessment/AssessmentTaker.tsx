@@ -434,7 +434,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
       if (error instanceof Error && error.message.includes("Insufficient credits")) {
         alert(`Cannot submit assessment: ${error.message}\n\nPlease contact your administrator to add more credits.`);
       } else {
-        alert(`Failed to submit assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
+      alert(`Failed to submit assessment: ${error instanceof Error ? error.message : "Unknown error"}`);
       }
     },
   });
@@ -1113,22 +1113,22 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                 : options;
               
               return displayOptions.map((option, index) => (
-                <label
+              <label
                   key={option.id || index}
-                  className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    checked={(responses[block.id || ''] || []).includes(option.value)}
-                    onChange={(e) => {
-                      const current = responses[block.id || ''] || [];
-                      const updated = e.target.checked
-                        ? [...current, option.value]
-                        : current.filter((v: string) => v !== option.value);
-                      updateResponse(block.id || '', updated);
-                    }}
-                    className="w-4 h-4 text-blue-600"
-                  />
+                className="flex items-center gap-3 p-4 border border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 cursor-pointer transition-colors"
+              >
+                <input
+                  type="checkbox"
+                  checked={(responses[block.id || ''] || []).includes(option.value)}
+                  onChange={(e) => {
+                    const current = responses[block.id || ''] || [];
+                    const updated = e.target.checked
+                      ? [...current, option.value]
+                      : current.filter((v: string) => v !== option.value);
+                    updateResponse(block.id || '', updated);
+                  }}
+                  className="w-4 h-4 text-blue-600"
+                />
                 <span className="flex-1">{option.label}</span>
               </label>
               ));
@@ -1349,7 +1349,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
         <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full">
           <div className="text-center mb-6">
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Photo ID Verification</h2>
-            <p className="text-gray-600">
+          <p className="text-gray-600">
               Please hold your Photo ID clearly in front of the camera
             </p>
           </div>
@@ -1488,7 +1488,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
               
               // Show liveness check if enabled
               if (assessmentData.settings?.enableLivenessCheck === true) {
-                setShowStartScreen(false);
+              setShowStartScreen(false);
                 setShowLivenessCheck(true);
               } else if (assessmentData.settings?.enableProctoring === true) {
                 // Only show consent screen if proctoring is enabled (and liveness is not)
@@ -2007,8 +2007,8 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                             </label>
                                           ));
                                         })()}
-                                      </div>
-                                    )}
+            </div>
+          )}
                                     
                                     {/* Multi-Select */}
                                     {question.type === "multi_select" && (
@@ -2128,7 +2128,7 @@ export default function AssessmentTaker({ publicUrl }: AssessmentTakerProps) {
                                           </label>
                                           ));
                                         })()}
-                                      </div>
+        </div>
                                     )}
                                     
                                     {/* Free Text */}

@@ -91,8 +91,8 @@ export default function AssessmentList({ onSelectAssessment }: AssessmentListPro
   }
 
   return (
-    <div className="flex-1 bg-gray-50 overflow-y-auto">
-      <div className="p-6">
+    <div className="flex-1 bg-gray-50 overflow-y-auto flex">
+      <div className="w-full max-w-7xl p-6 m-auto">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">

@@ -69,7 +69,7 @@ export async function registerRoutes(app: Express): Promise<void> {
     if (!isGoogleConfigured) {
       console.warn("[Routes] Google OAuth not configured - authentication routes will not work");
       console.warn("[Routes] Check that GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set in environment variables or Secret Manager");
-    } else {
+  } else {
       console.log("[Routes] Google OAuth routes will be registered");
     }
   } catch (error: any) {
