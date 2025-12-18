@@ -260,55 +260,61 @@ export class Storage {
     submissionCount: number;
     lastActivity: Date | null;
   }>> {
-    // Use raw SQL for efficient aggregation
-    const result: any = await db.execute(sql`
-      SELECT 
-        a.id,
-        a.project_id,
-        a.name,
-        a.description,
-        a.client_id,
-        a.status,
-        a.public_url,
-        a.version,
-        a.published_at,
-        a.archived,
-        a.tags,
-        a.settings,
-        a.created_at,
-        a.updated_at,
-        COUNT(DISTINCT asub.id)::INTEGER as submission_count,
-        MAX(asub.created_at) as last_activity
-      FROM assessments a
-      LEFT JOIN assessment_submissions asub ON asub.assessment_id = a.id
-      WHERE a.client_id = ${clientId} AND a.archived = false
-      GROUP BY a.id, a.project_id, a.name, a.description, a.client_id, a.status, 
-               a.public_url, a.version, a.published_at, a.archived, a.tags, 
-               a.settings, a.created_at, a.updated_at
-      ORDER BY COALESCE(MAX(asub.created_at), a.updated_at) DESC
-    `);
+    try {
+      // Get all assessments
+      const allAssessments = await this.getAllAssessments(clientId);
+      
+      if (allAssessments.length === 0) {
+        return [];
+      }
 
-    return (result.rows || []).map((row: any) => ({
-      id: row.id,
-      projectId: row.project_id,
-      name: row.name,
-      description: row.description,
-      clientId: row.client_id,
-      status: row.status,
-      publicUrl: row.public_url,
-      version: row.version || 1,
-      publishedAt: row.published_at,
-      archived: row.archived || false,
-      tags: row.tags || [],
-      settings: row.settings || {},
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      submissionCount: parseInt(row.submission_count || "0", 10),
-      lastActivity: row.last_activity ? new Date(row.last_activity) : null,
-    })) as Array<Assessment & {
-      submissionCount: number;
-      lastActivity: Date | null;
-    }>;
+      // Get all submission metadata in one query
+      const assessmentIds = allAssessments.map(a => a.id);
+      const submissionMetadata = await db
+        .select({
+          assessmentId: assessmentSubmissions.assessmentId,
+          createdAt: assessmentSubmissions.createdAt,
+        })
+        .from(assessmentSubmissions)
+        .where(inArray(assessmentSubmissions.assessmentId, assessmentIds));
+
+      // Group by assessment ID
+      const metadataMap = new Map<string, { count: number; lastActivity: Date | null }>();
+      for (const sub of submissionMetadata) {
+        if (!sub.assessmentId) continue;
+        const existing = metadataMap.get(sub.assessmentId) || { count: 0, lastActivity: null };
+        existing.count++;
+        const subDate = sub.createdAt ? new Date(sub.createdAt) : null;
+        if (subDate && (!existing.lastActivity || subDate > existing.lastActivity)) {
+          existing.lastActivity = subDate;
+        }
+        metadataMap.set(sub.assessmentId, existing);
+      }
+
+      // Combine assessments with metadata
+      const assessmentsWithMetadata = allAssessments.map((assessment) => {
+        const metadata = metadataMap.get(assessment.id) || { count: 0, lastActivity: null };
+        return {
+          ...assessment,
+          submissionCount: metadata.count,
+          lastActivity: metadata.lastActivity,
+        };
+      });
+
+      // Sort by last activity (most recent first), then by updatedAt
+      return assessmentsWithMetadata.sort((a, b) => {
+        const aDate = a.lastActivity || a.updatedAt;
+        const bDate = b.lastActivity || b.updatedAt;
+        if (!aDate && !bDate) return 0;
+        if (!aDate) return 1;
+        if (!bDate) return -1;
+        return new Date(bDate).getTime() - new Date(aDate).getTime();
+      });
+    } catch (error: any) {
+      console.error("[Storage] Error in getAssessmentsWithMetadata:", error);
+      console.error("[Storage] Error stack:", error?.stack);
+      throw error;
+    }
   }
 
   async getAssessment(id: string, clientId: string): Promise<Assessment | undefined> {

@@ -58,7 +58,7 @@ export default function AssessmentList({ onSelectAssessment }: AssessmentListPro
 
   if (isLoading) {
     return (
-      <div className="flex-1 bg-gray-50 flex items-center justify-center">
+      <div className="flex-1 bg-gray-50 flex items-center justify-center" style={{ minHeight: 'calc(100vh - 200px)' }}>
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">{t("assessmentList.loading")}</p>

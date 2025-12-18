@@ -2239,13 +2239,18 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.get("/assessments/list", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      if (!clientId) {
+        return res.status(400).json({ error: "Client ID is required" });
+      }
       const assessments = await storage.getAssessmentsWithMetadata(clientId);
       res.json(assessments);
     } catch (error: any) {
       console.error("[Routes] Error fetching assessments list:", error);
+      console.error("[Routes] Error stack:", error?.stack);
       res.status(500).json({ 
         error: "Failed to fetch assessments list",
-        details: process.env.NODE_ENV === "development" ? error?.message : undefined
+        details: process.env.NODE_ENV === "development" ? error?.message : undefined,
+        stack: process.env.NODE_ENV === "development" ? error?.stack : undefined
       });
     }
   });
