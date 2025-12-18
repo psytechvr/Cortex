@@ -277,7 +277,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 </button>
               </>
             )}
-            {canEdit && !assessment?.status && (
+            {canEdit && assessment?.status !== "published" && (
               <button 
                 onClick={handlePublish}
                 disabled={blocks.length === 0 || publishAssessment.isPending}
@@ -287,7 +287,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                     : "text-white bg-blue-600 hover:bg-blue-700"
                 }`}
               >
-                {publishAssessment.isPending ? "Publishing..." : "Publish"}
+                {publishAssessment.isPending ? "Publishing..." : t("assessmentBuilder.publish")}
               </button>
             )}
           </div>
