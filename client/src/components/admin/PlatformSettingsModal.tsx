@@ -1359,11 +1359,15 @@ Keep it simple and objective - just describe what's in the video.`,
                           onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {(["owner", "admin", "editor", "viewer", ...(currentUser?.isSuperAdmin ? ["super-admin"] : [])] as const).map((role) => (
+                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
                             <option key={role} value={role}>
                               {t(`platformSettings.roles.${role}`)}
                             </option>
                           ))}
+                          {/* Note: super-admin role is not available for client users.
+                              Super admins are platform-level users and should be created
+                              through a separate platform-level user management interface,
+                              not through client user management. */}
                         </select>
                       </div>
                       {!editingUser && (
@@ -1516,11 +1520,15 @@ Keep it simple and objective - just describe what's in the video.`,
                           onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {(["owner", "admin", "editor", "viewer", ...(currentUser?.isSuperAdmin ? ["super-admin"] : [])] as const).map((role) => (
+                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
                             <option key={role} value={role}>
                               {t(`platformSettings.roles.${role}`)}
                             </option>
                           ))}
+                          {/* Note: super-admin role is not available for client users.
+                              Super admins are platform-level users and should be created
+                              through a separate platform-level user management interface,
+                              not through client user management. */}
                         </select>
                       </div>
                     </div>

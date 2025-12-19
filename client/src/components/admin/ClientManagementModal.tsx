@@ -1347,9 +1347,9 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                           <option value="admin">Admin</option>
                           <option value="editor">Editor</option>
                           <option value="viewer">Viewer</option>
-                          {currentUser?.isSuperAdmin && (
-                            <option value="super-admin">Super Admin</option>
-                          )}
+                          {/* Note: super-admin role is not available when adding users to clients.
+                              Super admins are platform-level users and should be created through
+                              the Platform Settings > User Management interface, not by adding them to specific clients. */}
                         </select>
                       </div>
                     </div>
