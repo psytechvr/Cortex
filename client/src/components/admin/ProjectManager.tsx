@@ -23,7 +23,7 @@ interface DeleteConfirmState {
 }
 
 interface ProjectManagerProps {
-  onSelectAssessment?: (assessment: Assessment, options?: { openInReview?: boolean }) => void;
+  onSelectAssessment?: (assessment: Assessment | null, options?: { openInReview?: boolean }) => void;
 }
 
 export default function ProjectManager({ onSelectAssessment }: ProjectManagerProps) {
