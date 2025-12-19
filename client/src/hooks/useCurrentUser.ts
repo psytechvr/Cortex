@@ -4,7 +4,7 @@ export interface CurrentUser {
   id: string;
   email: string;
   clientId: string;
-  role: "owner" | "admin" | "editor" | "viewer";
+  role: "owner" | "admin" | "editor" | "viewer" | "super-admin";
   clientRole?: string;
   firstName?: string;
   lastName?: string;

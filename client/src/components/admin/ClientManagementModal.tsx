@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Building2, Users, CreditCard, Settings, Plus, Edit2, Trash2, Key, DollarSign, Save } from "lucide-react";
 import ConfirmModal from "../common/ConfirmModal";
 import AlertModal from "../common/AlertModal";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 interface Client {
   id: string;
@@ -78,6 +79,7 @@ interface ClientManagementModalProps {
 }
 
 export default function ClientManagementModal({ onClose, initialSection = "clients" }: ClientManagementModalProps) {
+  const { data: currentUser } = useCurrentUser();
   const [activeSection, setActiveSection] = useState<"clients" | "plans" | "credit-config">(initialSection);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [clientTab, setClientTab] = useState<"overview" | "users" | "credits" | "subscription">("overview");
@@ -1345,6 +1347,9 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                           <option value="admin">Admin</option>
                           <option value="editor">Editor</option>
                           <option value="viewer">Viewer</option>
+                          {currentUser?.isSuperAdmin && (
+                            <option value="super-admin">Super Admin</option>
+                          )}
                         </select>
                       </div>
                     </div>

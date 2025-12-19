@@ -511,9 +511,16 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       const userClientUsers = await storage.getClientUsersForUser(pendingUser.id);
       
+      // Security: Filter out dev-client for non-super-admin users
+      const isSuperAdmin = await storage.isSuperAdmin(pendingUser.id);
+      const devClientId = process.env.DEV_CLIENT_ID || "dev-client-id";
+      const filteredClientUsers = isSuperAdmin 
+        ? userClientUsers 
+        : userClientUsers.filter(cu => cu.clientId !== devClientId);
+      
       // Fetch client details for each client
       const clientsWithDetails = await Promise.all(
-        userClientUsers.map(async (cu) => {
+        filteredClientUsers.map(async (cu) => {
           const client = await storage.getClient(cu.clientId);
           return {
             id: cu.clientId,
@@ -3702,19 +3709,32 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(400).json({ error: "Email is required" });
       }
 
+      // Security: Only super admins can create users with "super-admin" role
+      if (role === "super-admin") {
+        const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+        if (!currentUserIsSuperAdmin) {
+          return res.status(403).json({ error: "Only super admins can create super admin users" });
+        }
+      }
+
       // Hash password if provided
       const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
+
+      // If role is "super-admin", set isSuperAdmin flag
+      const isSuperAdmin = role === "super-admin";
+      const userRole = isSuperAdmin ? "owner" : (role || "viewer"); // Use "owner" as base role for super admins
 
       const user = await storage.createUser({
         email,
         password: hashedPassword || undefined,
-        role: role || "viewer",
+        role: userRole,
         firstName,
         lastName,
         active: true,
+        isSuperAdmin,
       });
 
-      // Add user to client
+      // Add user to client (use "super-admin" as the client role if it was selected)
       await storage.addUserToClient(clientId, user.id, role || "viewer");
 
       // Don't return password
@@ -3735,12 +3755,43 @@ export async function registerRoutes(app: Express): Promise<void> {
       const userId = req.params.id;
       const { role, firstName, lastName, active, password } = req.body;
 
+      // Security: Only super admins can set "super-admin" role
+      if (role === "super-admin") {
+        const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+        if (!currentUserIsSuperAdmin) {
+          return res.status(403).json({ error: "Only super admins can assign super admin role" });
+        }
+      }
+
+      // Security: Only super admins can remove super admin status
+      if (role && role !== "super-admin") {
+        const existingUser = await storage.getUser(userId);
+        if (existingUser?.isSuperAdmin) {
+          const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+          if (!currentUserIsSuperAdmin) {
+            return res.status(403).json({ error: "Only super admins can remove super admin status" });
+          }
+        }
+      }
+
       const updateData: any = {};
       if (firstName !== undefined) updateData.firstName = firstName;
       if (lastName !== undefined) updateData.lastName = lastName;
       if (active !== undefined) updateData.active = active;
       if (password) {
         updateData.password = await bcrypt.hash(password, 10);
+      }
+
+      // If role is "super-admin", set isSuperAdmin flag
+      if (role === "super-admin") {
+        updateData.isSuperAdmin = true;
+        updateData.role = "owner"; // Use "owner" as base role for super admins
+      } else if (role) {
+        // If changing from super-admin to another role, unset the flag
+        const existingUser = await storage.getUser(userId);
+        if (existingUser?.isSuperAdmin) {
+          updateData.isSuperAdmin = false;
+        }
       }
 
       const user = await storage.updateUser(userId, updateData);
@@ -3805,6 +3856,14 @@ export async function registerRoutes(app: Express): Promise<void> {
 
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
+      }
+
+      // Security: Only super admins can create invites with "super-admin" role
+      if (role === "super-admin") {
+        const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+        if (!currentUserIsSuperAdmin) {
+          return res.status(403).json({ error: "Only super admins can create super admin invites" });
+        }
       }
 
       // Generate unique token
@@ -4314,17 +4373,56 @@ export async function registerRoutes(app: Express): Promise<void> {
     try {
       const { userId, role } = req.body;
       
+      // Security: Only super admins can assign "super-admin" role
+      // Note: This endpoint is already protected by superAdminRouter, but we add explicit check for clarity
+      if (role === "super-admin") {
+        const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+        if (!currentUserIsSuperAdmin) {
+          return res.status(403).json({ error: "Only super admins can assign super admin role" });
+        }
+      }
+      
       // Check if user is already in the client
       const existingClientUsers = await storage.getClientUsers(req.params.id);
       const existingUser = existingClientUsers.find((cu: any) => cu.userId === userId);
       
       if (existingUser) {
         // User already exists, just update the role if different
+        // Security: Prevent non-super-admins from setting super-admin role
         if (existingUser.role !== role) {
+          if (role === "super-admin") {
+            const currentUserIsSuperAdmin = await storage.isSuperAdmin(req.user.id);
+            if (!currentUserIsSuperAdmin) {
+              return res.status(403).json({ error: "Only super admins can assign super admin role" });
+            }
+          }
           await storage.updateClientUserRole(req.params.id, userId, role || "viewer");
         }
         const clientUsers = await storage.getClientUsers(req.params.id);
         return res.json(clientUsers);
+      }
+      
+      // If role is "super-admin", set isSuperAdmin flag on the user
+      if (role === "super-admin") {
+        const existingUser = await storage.getUser(userId);
+        if (existingUser && !existingUser.isSuperAdmin) {
+          await storage.updateUser(userId, { isSuperAdmin: true, role: "owner" });
+        }
+      }
+      
+      // Security fix: If user is not a super admin and only has dev-client access,
+      // remove dev-client access before adding them to the specific client.
+      // This ensures regular users only have access to clients they were explicitly added to.
+      const isSuperAdmin = await storage.isSuperAdmin(userId);
+      if (!isSuperAdmin) {
+        const userClientAssociations = await storage.getClientUsersForUser(userId);
+        const devClientId = process.env.DEV_CLIENT_ID || "dev-client-id";
+        
+        // If user only has dev-client access, remove it
+        if (userClientAssociations.length === 1 && userClientAssociations[0].clientId === devClientId) {
+          console.log(`[SuperAdmin] Removing dev-client access for user ${userId} before adding to client ${req.params.id}`);
+          await storage.removeUserFromClient(devClientId, userId);
+        }
       }
       
       // Add new user to client

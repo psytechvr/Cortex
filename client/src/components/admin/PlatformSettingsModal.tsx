@@ -1359,7 +1359,7 @@ Keep it simple and objective - just describe what's in the video.`,
                           onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
+                          {(["owner", "admin", "editor", "viewer", ...(currentUser?.isSuperAdmin ? ["super-admin"] : [])] as const).map((role) => (
                             <option key={role} value={role}>
                               {t(`platformSettings.roles.${role}`)}
                             </option>
@@ -1516,7 +1516,7 @@ Keep it simple and objective - just describe what's in the video.`,
                           onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                         >
-                          {(["owner", "admin", "editor", "viewer"] as const).map((role) => (
+                          {(["owner", "admin", "editor", "viewer", ...(currentUser?.isSuperAdmin ? ["super-admin"] : [])] as const).map((role) => (
                             <option key={role} value={role}>
                               {t(`platformSettings.roles.${role}`)}
                             </option>
