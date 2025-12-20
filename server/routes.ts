@@ -4303,6 +4303,40 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Diagnostic endpoint to check user status
+  superAdminRouter.get("/users/diagnose", async (req: any, res) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      const userClients = user ? await storage.getClientUsersForUser(user.id) : [];
+      
+      res.json({
+        email,
+        userExists: !!user,
+        user: user ? {
+          id: user.id,
+          email: user.email,
+          active: user.active,
+          isSuperAdmin: user.isSuperAdmin,
+        } : null,
+        clientAssociations: userClients,
+        canLogin: user && userClients.length > 0,
+        issues: [
+          !user && "User record does not exist in users table",
+          user && userClients.length === 0 && "User exists but has no client associations",
+          user && !user.active && "User account is inactive",
+        ].filter(Boolean),
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error diagnosing user:", error);
+      res.status(500).json({ error: "Failed to diagnose user", details: error.message });
+    }
+  });
+
   // Find user by email (for super admin to check if user exists globally)
   superAdminRouter.get("/users/by-email", async (req: any, res) => {
     try {
