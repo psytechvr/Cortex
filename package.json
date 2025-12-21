@@ -21,7 +21,8 @@
     "db:reset": "docker-compose down -v && docker-compose up -d",
     "db:clear": "docker-compose exec -T postgres psql -U assessment_user -d assessment_builder -c \"TRUNCATE TABLE block_responses, assessment_submissions, blocks, assessments, projects, campaigns CASCADE;\" || echo 'Database cleared'",
     "db:migrate:analytics": "tsx server/scripts/runAnalyticsMigrations.ts",
-    "db:compare-users": "tsx server/scripts/compareUsers.ts"
+    "db:compare-users": "tsx server/scripts/compareUsers.ts",
+    "db:backfill-googleids": "tsx server/scripts/backfillGoogleIds.ts"
   },
   "keywords": [
     "assessment",

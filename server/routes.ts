@@ -323,13 +323,20 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       // Update user's Google info if needed
-      await storage.updateUser(user.id, {
-        googleId,
-        email,
-        firstName: firstName || user.firstName,
-        lastName: lastName || user.lastName,
-        avatarUrl: avatarUrl || user.avatarUrl,
-      });
+      // This is critical for users who were created before googleId was set
+      try {
+        await storage.updateUser(user.id, {
+          googleId,
+          email,
+          firstName: firstName || user.firstName,
+          lastName: lastName || user.lastName,
+          avatarUrl: avatarUrl || user.avatarUrl,
+        });
+        console.log(`[Google OAuth] Updated user ${user.id} (${email}) with googleId: ${googleId}`);
+      } catch (updateError: any) {
+        console.error(`[Google OAuth] Error updating user ${user.id} with googleId:`, updateError);
+        // Continue with login even if update fails (user might still be able to log in)
+      }
 
       // Get user's client associations
       const userClientUsers = await storage.getClientUsersForUser(user.id);
@@ -4386,6 +4393,77 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error: any) {
       console.error("[SuperAdmin] Error comparing users:", error);
       res.status(500).json({ error: "Failed to compare users", details: error.message });
+    }
+  });
+
+  // Set googleId for a user (manual backfill)
+  superAdminRouter.post("/users/:userId/google-id", async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const { googleId } = req.body;
+
+      if (!googleId) {
+        return res.status(400).json({ error: "googleId is required" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Update user with googleId
+      await storage.updateUser(userId, { googleId });
+
+      const updatedUser = await storage.getUser(userId);
+      res.json({
+        success: true,
+        message: "Google ID updated successfully",
+        user: {
+          id: updatedUser!.id,
+          email: updatedUser!.email,
+          googleId: updatedUser!.googleId,
+        },
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error setting googleId:", error);
+      res.status(500).json({ error: "Failed to set googleId", details: error.message });
+    }
+  });
+
+  // Get users without googleId
+  superAdminRouter.get("/users/without-google-id", async (req: any, res) => {
+    try {
+      const { db } = await import("./db.js");
+      const { sql } = await import("drizzle-orm");
+      
+      const result = await db.execute(sql`
+        SELECT 
+          u.id,
+          u.email,
+          u.role,
+          u.active,
+          u.created_at,
+          COUNT(cu.id) as client_associations
+        FROM users u
+        LEFT JOIN client_users cu ON u.id = cu.user_id
+        WHERE u.google_id IS NULL
+        GROUP BY u.id, u.email, u.role, u.active, u.created_at
+        ORDER BY u.created_at DESC
+      `);
+
+      const users = result.rows.map((row: any) => ({
+        id: row.id,
+        email: row.email,
+        role: row.role,
+        active: row.active,
+        createdAt: row.created_at,
+        clientAssociations: parseInt(row.client_associations) || 0,
+      }));
+
+      res.json({ users, count: users.length });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error fetching users without googleId:", error);
+      res.status(500).json({ error: "Failed to fetch users", details: error.message });
     }
   });
 
