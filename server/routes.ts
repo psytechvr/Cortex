@@ -4314,15 +4314,27 @@ export async function registerRoutes(app: Express): Promise<void> {
       const user = await storage.getUserByEmail(email);
       const userClients = user ? await storage.getClientUsersForUser(user.id) : [];
       
+      // Get detailed user info including all fields
+      let detailedUser = null;
+      if (user) {
+        detailedUser = {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          active: user.active,
+          isSuperAdmin: user.isSuperAdmin,
+          googleId: user.googleId,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        };
+      }
+      
       res.json({
         email,
         userExists: !!user,
-        user: user ? {
-          id: user.id,
-          email: user.email,
-          active: user.active,
-          isSuperAdmin: user.isSuperAdmin,
-        } : null,
+        user: detailedUser,
         clientAssociations: userClients,
         canLogin: user && userClients.length > 0,
         issues: [
@@ -4334,6 +4346,46 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error: any) {
       console.error("[SuperAdmin] Error diagnosing user:", error);
       res.status(500).json({ error: "Failed to diagnose user", details: error.message });
+    }
+  });
+
+  // Compare multiple users endpoint
+  superAdminRouter.get("/users/compare", async (req: any, res) => {
+    try {
+      const emailsParam = req.query.emails as string;
+      if (!emailsParam) {
+        return res.status(400).json({ error: "emails parameter required (comma-separated)" });
+      }
+
+      const emails = emailsParam.split(",").map((e: string) => e.trim());
+      const results = [];
+
+      for (const email of emails) {
+        const user = await storage.getUserByEmail(email);
+        const userClients = user ? await storage.getClientUsersForUser(user.id) : [];
+        
+        results.push({
+          email,
+          userExists: !!user,
+          user: user ? {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            active: user.active,
+            isSuperAdmin: user.isSuperAdmin,
+            googleId: user.googleId,
+            createdAt: user.createdAt,
+            updatedAt: user.updatedAt,
+          } : null,
+          clientAssociations: userClients,
+          canLogin: user && userClients.length > 0,
+        });
+      }
+
+      res.json({ users: results });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error comparing users:", error);
+      res.status(500).json({ error: "Failed to compare users", details: error.message });
     }
   });
 
