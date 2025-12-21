@@ -4467,6 +4467,52 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Delete user completely (removes from all clients and deletes user record)
+  superAdminRouter.delete("/users/by-email", async (req: any, res) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) {
+        return res.status(400).json({ error: "Email parameter is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Get all client associations before deleting
+      const clientAssociations = await storage.getClientUsersForUser(user.id);
+      const associationsInfo = clientAssociations.map(cu => ({
+        clientId: cu.clientId,
+        role: cu.role,
+      }));
+
+      // Remove from all clients
+      for (const association of clientAssociations) {
+        await storage.removeUserFromClient(association.clientId, user.id);
+      }
+
+      // Delete the user record
+      await storage.deleteUser(user.id);
+
+      console.log(`[SuperAdmin] Deleted user ${user.id} (${email}) and removed from ${clientAssociations.length} client(s)`);
+
+      res.json({
+        success: true,
+        message: `User ${email} has been completely deleted`,
+        deletedUser: {
+          id: user.id,
+          email: user.email,
+        },
+        removedFromClients: associationsInfo,
+        note: "User can now be re-added to clients through the normal flow",
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user", details: error.message });
+    }
+  });
+
   // Find user by email (for super admin to check if user exists globally)
   superAdminRouter.get("/users/by-email", async (req: any, res) => {
     try {
@@ -4486,6 +4532,52 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error: any) {
       console.error("[SuperAdmin] Error finding user by email:", error);
       res.status(500).json({ error: "Failed to find user", details: error.message });
+    }
+  });
+
+  // Delete user completely (removes from all clients and deletes user record)
+  superAdminRouter.delete("/users/by-email", async (req: any, res) => {
+    try {
+      const email = req.query.email as string;
+      if (!email) {
+        return res.status(400).json({ error: "Email parameter is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Get all client associations before deleting
+      const clientAssociations = await storage.getClientUsersForUser(user.id);
+      const associationsInfo = clientAssociations.map(cu => ({
+        clientId: cu.clientId,
+        role: cu.role,
+      }));
+
+      // Remove from all clients
+      for (const association of clientAssociations) {
+        await storage.removeUserFromClient(association.clientId, user.id);
+      }
+
+      // Delete the user record
+      await storage.deleteUser(user.id);
+
+      console.log(`[SuperAdmin] Deleted user ${user.id} (${email}) and removed from ${clientAssociations.length} client(s)`);
+
+      res.json({
+        success: true,
+        message: `User ${email} has been completely deleted`,
+        deletedUser: {
+          id: user.id,
+          email: user.email,
+        },
+        removedFromClients: associationsInfo,
+        note: "User can now be re-added to clients through the normal flow",
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user", details: error.message });
     }
   });
 
