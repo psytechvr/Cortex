@@ -1041,10 +1041,10 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                 </div>
                               )}
                               {canCreateDelete && (
-                                <div className="space-y-1">
+                                <div className="space-y-2 mt-2">
                                   <button
                                     onClick={() => setShowCreateAssessment(true)}
-                                    className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                                    className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
                                   >
                                     <Plus className="w-4 h-4" />
                                     <span>{t("projectManager.newManualAssessment")}</span>
@@ -1054,7 +1054,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                       setSelectedProjectForAI(selectedProject);
                                       setShowAIAssessmentModal(true);
                                     }}
-                                    className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                                    className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
                                   >
                                     <Plus className="w-4 h-4" />
                                     <span>{t("projectManager.newAIAssessment")}</span>
@@ -1065,22 +1065,24 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                               {assessments.map((assessment) => (
                                 <div
                                   key={assessment.id}
-                                  className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                                  className="p-2 hover:bg-gray-50 rounded cursor-pointer group"
                                   onClick={(e) => {
-                                    if ((e.target as HTMLElement).closest('.delete-btn')) return;
+                                    if ((e.target as HTMLElement).closest('.delete-btn') || (e.target as HTMLElement).closest('.action-buttons')) return;
                                     handleSelectAssessment(assessment);
                                   }}
                                 >
-                                  <FileText className="w-4 h-4 text-gray-500" />
-                                  <span className="flex-1 text-sm text-gray-700">{assessment.name}</span>
-                                  <span className={`text-xs px-1.5 py-0.5 rounded ${
-                                    assessment.status === "published" ? "bg-green-100 text-green-700" :
-                                    assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
-                                    "bg-yellow-100 text-yellow-700"
-                                  }`}>
-                                    {assessment.status}
-                                  </span>
-                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <FileText className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                                    <span className="flex-1 text-sm text-gray-700 min-w-0 truncate">{assessment.name}</span>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded flex-shrink-0 ${
+                                      assessment.status === "published" ? "bg-green-100 text-green-700" :
+                                      assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
+                                      "bg-yellow-100 text-yellow-700"
+                                    }`}>
+                                      {assessment.status}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 ml-6 opacity-0 group-hover:opacity-100 transition-opacity action-buttons">
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
