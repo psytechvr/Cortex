@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import i18n from "../lib/i18n";
+import i18n from "../../lib/i18n";
 import { FileText, Clock } from "lucide-react";
 import type { Assessment } from "@shared/schema";
 
