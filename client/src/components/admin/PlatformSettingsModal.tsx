@@ -184,12 +184,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   });
 
   // Fetch available LLM models for AI Builder
-  const { data: allLLMModels } = useQuery<{
+  // Refetch when OpenAI/Google/OpenRouter is enabled to ensure we get all models
+  const { data: allLLMModels, refetch: refetchLLMModels } = useQuery<{
     openai: Array<{ id: string; name: string; provider: string }>;
     googleGemini: Array<{ id: string; name: string; provider: string }>;
     openRouter: Array<{ id: string; name: string; provider: string }>;
   }>({
-    queryKey: ["llm-models"],
+    queryKey: ["llm-models", llmConfig.openai.enabled, llmConfig.googleGemini.enabled, llmConfig.openRouter.enabled],
     queryFn: async () => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/llm-models", {
@@ -205,6 +206,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         openRouter: (data.openRouter || []).map((m: any) => ({ ...m, provider: "openRouter" })),
       };
     },
+    staleTime: 0, // Always refetch to ensure we get latest models
   });
 
   // Track which API keys exist (for showing "Key saved" indicator)
@@ -287,15 +289,28 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     if (!allLLMModels) return;
     
     if (aiBuilderProvider === "openai") {
-      setAvailableAIBuilderModels(allLLMModels.openai);
+      setAvailableAIBuilderModels(allLLMModels.openai || []);
+      // If OpenAI is selected but no models are available, refetch to ensure we get them
+      if ((allLLMModels.openai || []).length === 0 && llmConfig.openai.enabled && hasApiKeys.openai) {
+        console.log("[PlatformSettings] OpenAI selected but no models, refetching...");
+        refetchLLMModels();
+      }
     } else if (aiBuilderProvider === "googleGemini") {
-      setAvailableAIBuilderModels(allLLMModels.googleGemini);
+      setAvailableAIBuilderModels(allLLMModels.googleGemini || []);
     } else if (aiBuilderProvider === "openRouter") {
-      setAvailableAIBuilderModels(allLLMModels.openRouter);
+      setAvailableAIBuilderModels(allLLMModels.openRouter || []);
     } else {
       setAvailableAIBuilderModels([]);
     }
-  }, [aiBuilderProvider, allLLMModels]);
+  }, [aiBuilderProvider, allLLMModels, llmConfig.openai.enabled, hasApiKeys.openai, refetchLLMModels]);
+  
+  // Refetch models when OpenAI is enabled (to ensure we get all models)
+  useEffect(() => {
+    if (llmConfig.openai.enabled && hasApiKeys.openai) {
+      console.log("[PlatformSettings] OpenAI enabled with API key, refetching models...");
+      refetchLLMModels();
+    }
+  }, [llmConfig.openai.enabled, hasApiKeys.openai, refetchLLMModels]);
 
   // User Management queries
   const { data: users = [], isLoading: usersLoading } = useQuery<UserWithRole[]>({
@@ -911,6 +926,11 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                         ...llmConfig,
                         aiBuilderModel: "",
                       });
+                      // Refetch models when provider changes to ensure we have the latest list
+                      if (provider) {
+                        console.log(`[PlatformSettings] Provider changed to ${provider}, refetching models...`);
+                        refetchLLMModels();
+                      }
                     }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                   >
