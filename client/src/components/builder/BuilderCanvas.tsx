@@ -23,7 +23,7 @@ import ShareLinkModal from "./ShareLinkModal";
 import ReviewPage from "../review/ReviewPage";
 import ConfirmModal from "../common/ConfirmModal";
 import AlertModal from "../common/AlertModal";
-import { Block, Assessment } from "@shared/schema";
+import { Block, Assessment, PlatformSettings } from "@shared/schema";
 
 interface BuilderCanvasProps {
   blocks: Block[];
@@ -67,6 +67,20 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
     },
   });
 
+  // Fetch platform settings to get default video recording resolution
+  const { data: platformSettings } = useQuery<PlatformSettings>({
+    queryKey: ["platform-settings"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/platform-settings", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
   // Calculate assessment cost
   const assessmentCost = useMemo(() => {
     if (!creditCosts || !assessment) return { credits: 0, dollarValue: null };
@@ -78,6 +92,27 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
     for (const block of blocks) {
       const blockCost = blockCostMap.get(block.type) || 1;
       totalCredits += blockCost;
+
+      // Add video resolution costs for video_response blocks
+      if (block.type === "video_response") {
+        // Get resolution from block config (override) or platform settings (global default)
+        const resolution = (block.config?.videoResolution as "480p" | "720p" | "1080p" | undefined) 
+          || (platformSettings?.videoRecordingResolution as "480p" | "720p" | "1080p" | undefined)
+          || "480p";
+        
+        // Add credits based on resolution
+        if (resolution === "720p") {
+          totalCredits += 1; // +1 credit for 720p
+        } else if (resolution === "1080p") {
+          totalCredits += 2; // +2 credits for 1080p
+        }
+        // 480p adds 0 credits (no extra cost)
+      }
+
+      // Add video analysis cost if enabled
+      if (block.config?.useVideoAnalysis) {
+        totalCredits += 1; // +1 credit for video analysis
+      }
     }
 
     // Add proctoring costs
@@ -94,7 +129,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
     const dollarValue = totalCredits * 0.10; // $0.10 per credit as default estimate
 
     return { credits: totalCredits, dollarValue };
-  }, [blocks, assessment, creditCosts]);
+  }, [blocks, assessment, creditCosts, platformSettings]);
   
   const sensors = useSensors(
     useSensor(PointerSensor),
