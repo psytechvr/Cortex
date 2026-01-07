@@ -3506,6 +3506,16 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
       }
       
+      // Backend validation: Only super admins can modify videoRecordingResolution
+      if (videoRecordingResolution !== undefined) {
+        const isSuperAdmin = await storage.isSuperAdmin(userId);
+        if (!isSuperAdmin) {
+          return res.status(403).json({ 
+            error: "Only super admins can configure video recording resolution" 
+          });
+        }
+      }
+      
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
       const currentLlmConfig = currentSettings?.llmConfig || {};
@@ -3555,9 +3565,17 @@ export async function registerRoutes(app: Express): Promise<void> {
       const settingsToSave: any = {
         ...otherSettings,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
-        videoRecordingResolution: videoRecordingResolution || "480p",
         systemPrompts: systemPrompts !== undefined ? systemPrompts : currentSettings?.systemPrompts || {},
       };
+      
+      // Only include videoRecordingResolution if provided and user is super admin
+      // (already validated above, but we only save it if it was provided)
+      if (videoRecordingResolution !== undefined) {
+        settingsToSave.videoRecordingResolution = videoRecordingResolution;
+      } else {
+        // Preserve existing value if not provided
+        settingsToSave.videoRecordingResolution = currentSettings?.videoRecordingResolution || "480p";
+      }
       
       // Only include language if it's explicitly provided in the request
       // This prevents errors if the language column doesn't exist in the database yet

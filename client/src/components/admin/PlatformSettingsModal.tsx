@@ -52,7 +52,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   // Redirect to access section if user tries to access hidden sections
   useEffect(() => {
     if (currentUser && !currentUser.isSuperAdmin) {
-      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts") {
+      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts" || activeSection === "media") {
         setActiveSection("access");
       }
     }
@@ -592,13 +592,20 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     const currentLanguage = settings?.language || "en";
     const languageToSend = language !== currentLanguage ? language : undefined;
     
-    updateSettings.mutate({
+    // Only include videoRecordingResolution if user is super admin
+    const settingsToSave: any = {
       llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
-      videoRecordingResolution: videoRecordingResolution,
       language: languageToSend,
       systemPrompts: systemPrompts,
-    });
+    };
+    
+    // Only include videoRecordingResolution for super admins
+    if (currentUser?.isSuperAdmin) {
+      settingsToSave.videoRecordingResolution = videoRecordingResolution;
+    }
+    
+    updateSettings.mutate(settingsToSave);
   };
 
   const addDomain = () => {
@@ -639,7 +646,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   const renderSectionContent = () => {
     // Redirect hidden sections for non-super admins
     if (!currentUser?.isSuperAdmin) {
-      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts") {
+      if (activeSection === "api-keys" || activeSection === "models" || activeSection === "system-prompts" || activeSection === "media") {
         return (
           <div className="p-6 text-center text-gray-500">
             <p>{t("platformSettings.superAdminOnly")}</p>
@@ -1748,17 +1755,20 @@ Keep it simple and objective - just describe what's in the video.`,
                 <Shield className="w-4 h-4" />
                 {t("platformSettings.access")}
               </button>
-              <button
-                onClick={() => setActiveSection("media")}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === "media"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <Video className="w-4 h-4" />
-                {t("platformSettings.media")}
-              </button>
+              {/* Only show Media section for super admins */}
+              {currentUser?.isSuperAdmin && (
+                <button
+                  onClick={() => setActiveSection("media")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    activeSection === "media"
+                      ? "bg-blue-100 text-blue-700"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  <Video className="w-4 h-4" />
+                  {t("platformSettings.media")}
+                </button>
+              )}
               <button
                 onClick={() => setActiveSection("localization")}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
