@@ -207,6 +207,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     },
   });
 
+  // Track which API keys exist (for showing "Key saved" indicator)
+  const [hasApiKeys, setHasApiKeys] = useState({
+    openai: false,
+    googleGemini: false,
+    openRouter: false,
+  });
+
   // Update settings when loaded
   useEffect(() => {
     if (settings?.llmConfig) {
@@ -225,6 +232,13 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         },
         visionModel: settings.llmConfig.visionModel || "",
         aiBuilderModel: settings.llmConfig.aiBuilderModel || "",
+      });
+      
+      // Track which keys exist (from hasApiKey flag)
+      setHasApiKeys({
+        openai: !!(settings.llmConfig.openai as any)?.hasApiKey || false,
+        googleGemini: !!(settings.llmConfig.googleGemini as any)?.hasApiKey || false,
+        openRouter: !!(settings.llmConfig.openRouter as any)?.hasApiKey || false,
       });
       
       // Determine provider from aiBuilderModel
@@ -533,18 +547,26 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   const handleSave = () => {
     // Only send API keys if they were changed (not empty)
+    // If a key already exists and user didn't enter a new one, don't send apiKey field at all
     const configToSave: LLMConfig = {
       openai: {
         ...llmConfig.openai,
-        apiKey: llmConfig.openai.apiKey || undefined,
+        // Only send apiKey if user entered a new one, or if no key exists yet
+        apiKey: llmConfig.openai.apiKey && llmConfig.openai.apiKey.trim() !== "" 
+          ? llmConfig.openai.apiKey 
+          : undefined,
       },
       googleGemini: {
         ...llmConfig.googleGemini,
-        apiKey: llmConfig.googleGemini.apiKey || undefined,
+        apiKey: llmConfig.googleGemini.apiKey && llmConfig.googleGemini.apiKey.trim() !== "" 
+          ? llmConfig.googleGemini.apiKey 
+          : undefined,
       },
       openRouter: {
         ...llmConfig.openRouter,
-        apiKey: llmConfig.openRouter.apiKey || undefined,
+        apiKey: llmConfig.openRouter.apiKey && llmConfig.openRouter.apiKey.trim() !== "" 
+          ? llmConfig.openRouter.apiKey 
+          : undefined,
       },
       visionModel: llmConfig.visionModel || undefined,
       aiBuilderModel: llmConfig.aiBuilderModel || undefined,
@@ -640,20 +662,32 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                 {llmConfig.openai.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t("platformSettings.sections.apiKeys.apiKey")}
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-sm font-medium text-gray-700">
+                          {t("platformSettings.sections.apiKeys.apiKey")}
+                        </label>
+                        {hasApiKeys.openai && !llmConfig.openai.apiKey && (
+                          <span className="text-xs text-green-600 font-medium flex items-center gap-1">
+                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                            Key saved
+                          </span>
+                        )}
+                      </div>
                       <div className="relative">
                         <input
                           type={showKeys.openai ? "text" : "password"}
                           value={llmConfig.openai.apiKey}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setLlmConfig({
                               ...llmConfig,
                               openai: { ...llmConfig.openai, apiKey: e.target.value },
-                            })
-                          }
-                          placeholder={t("platformSettings.sections.apiKeys.apiKeyPlaceholder")}
+                            });
+                            // Clear hasApiKey flag if user starts typing (they're changing the key)
+                            if (e.target.value && hasApiKeys.openai) {
+                              setHasApiKeys({ ...hasApiKeys, openai: false });
+                            }
+                          }}
+                          placeholder={hasApiKeys.openai ? "Enter new key to replace existing..." : t("platformSettings.sections.apiKeys.apiKeyPlaceholder")}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
                         />
                         <button
@@ -697,20 +731,31 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                 {llmConfig.googleGemini.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t("platformSettings.sections.apiKeys.apiKey")}
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-sm font-medium text-gray-700">
+                          {t("platformSettings.sections.apiKeys.apiKey")}
+                        </label>
+                        {hasApiKeys.googleGemini && !llmConfig.googleGemini.apiKey && (
+                          <span className="text-xs text-green-600 font-medium flex items-center gap-1">
+                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                            Key saved
+                          </span>
+                        )}
+                      </div>
                       <div className="relative">
                         <input
                           type={showKeys.googleGemini ? "text" : "password"}
                           value={llmConfig.googleGemini.apiKey}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setLlmConfig({
                               ...llmConfig,
                               googleGemini: { ...llmConfig.googleGemini, apiKey: e.target.value },
-                            })
-                          }
-                          placeholder="AIza..."
+                            });
+                            if (e.target.value && hasApiKeys.googleGemini) {
+                              setHasApiKeys({ ...hasApiKeys, googleGemini: false });
+                            }
+                          }}
+                          placeholder={hasApiKeys.googleGemini ? "Enter new key to replace existing..." : "AIza..."}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
                         />
                         <button
@@ -754,20 +799,31 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                 {llmConfig.openRouter.enabled && (
                   <div className="space-y-3 mt-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        {t("platformSettings.sections.apiKeys.apiKey")}
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-sm font-medium text-gray-700">
+                          {t("platformSettings.sections.apiKeys.apiKey")}
+                        </label>
+                        {hasApiKeys.openRouter && !llmConfig.openRouter.apiKey && (
+                          <span className="text-xs text-green-600 font-medium flex items-center gap-1">
+                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                            Key saved
+                          </span>
+                        )}
+                      </div>
                       <div className="relative">
                         <input
                           type={showKeys.openRouter ? "text" : "password"}
                           value={llmConfig.openRouter.apiKey}
-                          onChange={(e) =>
+                          onChange={(e) => {
                             setLlmConfig({
                               ...llmConfig,
                               openRouter: { ...llmConfig.openRouter, apiKey: e.target.value },
-                            })
-                          }
-                          placeholder="sk-or-..."
+                            });
+                            if (e.target.value && hasApiKeys.openRouter) {
+                              setHasApiKeys({ ...hasApiKeys, openRouter: false });
+                            }
+                          }}
+                          placeholder={hasApiKeys.openRouter ? "Enter new key to replace existing..." : "sk-or-..."}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg pr-10"
                         />
                         <button

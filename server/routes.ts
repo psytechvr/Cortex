@@ -3379,21 +3379,24 @@ export async function registerRoutes(app: Express): Promise<void> {
           openai: {
             enabled: globalSettings.llmConfig.openai?.enabled || false,
             model: globalSettings.llmConfig.openai?.model || "gpt-4",
+            hasApiKey: !!(globalSettings.llmConfig.openai?.apiKey && globalSettings.llmConfig.openai.apiKey.length > 0),
           },
           googleGemini: {
             enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
             model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
+            hasApiKey: !!(globalSettings.llmConfig.googleGemini?.apiKey && globalSettings.llmConfig.googleGemini.apiKey.length > 0),
           },
           openRouter: {
             enabled: globalSettings.llmConfig.openRouter?.enabled || false,
             defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
+            hasApiKey: !!(globalSettings.llmConfig.openRouter?.apiKey && globalSettings.llmConfig.openRouter.apiKey.length > 0),
           },
           visionModel: globalSettings.llmConfig.visionModel || "",
           aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
         } : {
-          openai: { enabled: false, model: "gpt-4" },
-          googleGemini: { enabled: false, model: "gemini-pro" },
-          openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+          openai: { enabled: false, model: "gpt-4", hasApiKey: false },
+          googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
+          openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
           visionModel: "",
           aiBuilderModel: "",
         };
@@ -3430,21 +3433,24 @@ export async function registerRoutes(app: Express): Promise<void> {
         openai: {
           enabled: globalSettings.llmConfig.openai?.enabled || false,
           model: globalSettings.llmConfig.openai?.model || "gpt-4",
+          hasApiKey: !!(globalSettings.llmConfig.openai?.apiKey && globalSettings.llmConfig.openai.apiKey.length > 0),
         },
         googleGemini: {
           enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
           model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
+          hasApiKey: !!(globalSettings.llmConfig.googleGemini?.apiKey && globalSettings.llmConfig.googleGemini.apiKey.length > 0),
         },
         openRouter: {
           enabled: globalSettings.llmConfig.openRouter?.enabled || false,
           defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
+          hasApiKey: !!(globalSettings.llmConfig.openRouter?.apiKey && globalSettings.llmConfig.openRouter.apiKey.length > 0),
         },
         visionModel: globalSettings.llmConfig.visionModel || "",
         aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
       } : {
-        openai: { enabled: false, model: "gpt-4" },
-        googleGemini: { enabled: false, model: "gemini-pro" },
-        openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        openai: { enabled: false, model: "gpt-4", hasApiKey: false },
+        googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
+        openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
         visionModel: "",
         aiBuilderModel: "",
       };
@@ -3579,21 +3585,24 @@ export async function registerRoutes(app: Express): Promise<void> {
         openai: {
           enabled: returnedLlmConfig.openai?.enabled || false,
           model: returnedLlmConfig.openai?.model || "gpt-4",
+          hasApiKey: !!(returnedLlmConfig.openai?.apiKey && returnedLlmConfig.openai.apiKey.length > 0),
         },
         googleGemini: {
           enabled: returnedLlmConfig.googleGemini?.enabled || false,
           model: returnedLlmConfig.googleGemini?.model || "gemini-pro",
+          hasApiKey: !!(returnedLlmConfig.googleGemini?.apiKey && returnedLlmConfig.googleGemini.apiKey.length > 0),
         },
         openRouter: {
           enabled: returnedLlmConfig.openRouter?.enabled || false,
           defaultModel: returnedLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
+          hasApiKey: !!(returnedLlmConfig.openRouter?.apiKey && returnedLlmConfig.openRouter.apiKey.length > 0),
         },
         visionModel: returnedLlmConfig.visionModel || "",
         aiBuilderModel: returnedLlmConfig.aiBuilderModel || "",
       } : {
-        openai: { enabled: false, model: "gpt-4" },
-        googleGemini: { enabled: false, model: "gemini-pro" },
-        openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        openai: { enabled: false, model: "gpt-4", hasApiKey: false },
+        googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
+        openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
         visionModel: "",
         aiBuilderModel: "",
       };
