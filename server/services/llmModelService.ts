@@ -11,8 +11,12 @@ export interface LLMModel {
  * Fetch available models from OpenAI
  */
 async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
+  // Clean the API key: remove any whitespace, line breaks, or control characters
+  // This prevents character encoding errors when using the key in HTTP headers
+  apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+  
   // Validate API key before making the call
-  if (!apiKey || apiKey.trim() === "") {
+  if (!apiKey || apiKey === "") {
     console.error("[LLMService] OpenAI API key is empty or invalid");
     return [
       { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
@@ -347,9 +351,13 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
       console.log(`[LLMService] API key is encrypted: ${isEncrypted(llmConfig.openai.apiKey)}`);
       console.log(`[LLMService] API key length (encrypted): ${llmConfig.openai.apiKey.length}`);
       
-      const apiKey = isEncrypted(llmConfig.openai.apiKey)
+      let apiKey = isEncrypted(llmConfig.openai.apiKey)
         ? (console.log("[LLMService] Decrypting OpenAI API key..."), decryptApiKey(llmConfig.openai.apiKey))
         : llmConfig.openai.apiKey;
+      
+      // Clean the API key: remove any whitespace, line breaks, or control characters
+      // This fixes issues where decrypted keys might have unexpected characters
+      apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
       
       console.log(`[LLMService] Decrypted API key length: ${apiKey ? apiKey.length : 0}`);
       console.log(`[LLMService] API key format check: starts with 'sk-' = ${apiKey.startsWith('sk-')}`);
