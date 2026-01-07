@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import i18n from "../lib/i18n";
 import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock, Globe } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";
@@ -561,10 +562,9 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   });
 
   const handleSave = () => {
-    // Only send language if it's different from the current saved value
-    // This prevents triggering unnecessary I18n updates
-    const currentLanguage = settings?.language || "en";
-    const languageToSend = language !== currentLanguage ? language : undefined;
+    // Always send language to ensure it's persisted
+    // This ensures language selection is saved even if it matches the current value
+    const languageToSend = language || "en";
     
     // Build settings to save
     const settingsToSave: any = {
@@ -1109,7 +1109,18 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
                 </label>
                 <select
                   value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
+                  onChange={(e) => {
+                    const newLanguage = e.target.value;
+                    setLanguage(newLanguage);
+                    // Save to localStorage immediately for persistence
+                    try {
+                      localStorage.setItem('i18n_language', newLanguage);
+                      // Also update i18n immediately for instant feedback
+                      i18n.changeLanguage(newLanguage);
+                    } catch (err) {
+                      // Ignore localStorage errors
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
                 >
                   <option value="en">English</option>

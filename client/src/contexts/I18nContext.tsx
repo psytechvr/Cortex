@@ -48,19 +48,44 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
           willChange: true 
         });
         i18n.changeLanguage(newLanguage).then(() => {
+          // Save to localStorage as backup
+          try {
+            localStorage.setItem('i18n_language', newLanguage);
+          } catch (e) {
+            // Ignore localStorage errors
+          }
           console.log('[I18n] Language changed successfully to:', i18n.language);
         }).catch((err) => {
           console.error('[I18n] Failed to change language:', err);
         });
+      } else {
+        // Even if language hasn't changed, ensure it's saved to localStorage
+        try {
+          localStorage.setItem('i18n_language', newLanguage);
+        } catch (e) {
+          // Ignore localStorage errors
+        }
       }
     } else {
-      // Default to English if no language is set
-      console.log('[I18n] No language in platform settings, defaulting to English');
-      if (i18n.language !== 'en') {
-        i18n.changeLanguage('en').then(() => {
-          console.log('[I18n] Language changed to English (default)');
+      // Default to English if no language is set, but try to restore from localStorage first
+      const savedLanguage = (() => {
+        try {
+          const lang = localStorage.getItem('i18n_language');
+          if (lang && ['en', 'es', 'fr', 'de', 'pt', 'zh-CN', 'ja'].includes(lang)) {
+            return lang;
+          }
+        } catch (e) {
+          // Ignore localStorage errors
+        }
+        return 'en';
+      })();
+      
+      if (i18n.language !== savedLanguage) {
+        console.log('[I18n] No language in platform settings, using saved language:', savedLanguage);
+        i18n.changeLanguage(savedLanguage).then(() => {
+          console.log('[I18n] Language changed to saved language:', savedLanguage);
         }).catch((err) => {
-          console.error('[I18n] Failed to change language to en:', err);
+          console.error('[I18n] Failed to change language:', err);
         });
       }
     }
