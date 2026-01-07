@@ -32,40 +32,50 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
     });
 
     // Use the SDK's models.list() method
+    // Note: models.list() returns a ModelsPage object with a data array, not an async iterator
     const modelList = await openai.models.list();
     const models: LLMModel[] = [];
 
-    // Iterate through all models
-    for await (const model of modelList) {
-      const id = model.id.toLowerCase();
+    // Check if we have data
+    if (modelList.data && Array.isArray(modelList.data)) {
+      console.log(`[LLMService] OpenAI API returned ${modelList.data.length} total models`);
       
-      // Filter for chat-compatible models: GPT models, O1/O3/O4 models, and other chat models
-      if (
-        id.startsWith("gpt-") ||
-        id.startsWith("o1-") ||
-        id.startsWith("o3-") ||
-        id.startsWith("o4-") ||
-        id.includes("chat") ||
-        (model.owned_by && model.owned_by.includes("openai"))
-      ) {
-        models.push({
-          id: model.id,
-          name: model.id.replace(/-/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase()),
-          provider: "openai" as const,
-        });
+      // Iterate through all models
+      for (const model of modelList.data) {
+        const id = model.id.toLowerCase();
+        
+        // Filter for chat-compatible models: GPT models, O1/O3/O4 models, and other chat models
+        if (
+          id.startsWith("gpt-") ||
+          id.startsWith("o1-") ||
+          id.startsWith("o3-") ||
+          id.startsWith("o4-") ||
+          id.startsWith("o5-") ||
+          id.includes("chat") ||
+          (model.owned_by && model.owned_by.includes("openai"))
+        ) {
+          models.push({
+            id: model.id,
+            name: model.id.replace(/-/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase()),
+            provider: "openai" as const,
+          });
+        }
       }
+    } else {
+      console.warn("[LLMService] OpenAI API response missing 'data' array:", modelList);
     }
 
-    // Sort models by preference
+    // Sort models by preference (newer models first)
     models.sort((a: LLMModel, b: LLMModel) => {
       const order: Record<string, number> = {
-        "o4": 1,
-        "o3": 2,
-        "o1": 3,
-        "gpt-4o": 4,
-        "gpt-4-turbo": 5,
-        "gpt-4": 6,
-        "gpt-3.5-turbo": 7,
+        "o5": 1,
+        "o4": 2,
+        "o3": 3,
+        "o1": 4,
+        "gpt-4o": 5,
+        "gpt-4-turbo": 6,
+        "gpt-4": 7,
+        "gpt-3.5-turbo": 8,
       };
       const aPriority = Object.keys(order).find(key => a.id.toLowerCase().startsWith(key.toLowerCase()));
       const bPriority = Object.keys(order).find(key => b.id.toLowerCase().startsWith(key.toLowerCase()));
@@ -96,9 +106,16 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
       if (error.stack) {
         console.error("[LLMService] Stack trace:", error.stack);
       }
+      // Check for specific OpenAI SDK errors
+      if ('status' in error) {
+        console.error("[LLMService] OpenAI API status:", (error as any).status);
+      }
+      if ('code' in error) {
+        console.error("[LLMService] OpenAI API error code:", (error as any).code);
+      }
     }
     // Return default models on error
-    console.warn("[LLMService] Using default OpenAI models due to exception");
+    console.warn("[LLMService] Using default OpenAI models due to exception - check logs above for details");
     return [
       { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
       { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },
@@ -286,9 +303,15 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
       const apiKey = isEncrypted(llmConfig.openai.apiKey)
         ? decryptApiKey(llmConfig.openai.apiKey)
         : llmConfig.openai.apiKey;
+      console.log(`[LLMService] Fetching OpenAI models for client ${clientId}, API key length: ${apiKey ? apiKey.length : 0}`);
       result.openai = await fetchOpenAIModels(apiKey);
+      console.log(`[LLMService] Successfully fetched ${result.openai.length} OpenAI models for client ${clientId}`);
     } catch (error) {
       console.error("[LLMService] Failed to fetch OpenAI models:", error);
+      if (error instanceof Error) {
+        console.error("[LLMService] Error message:", error.message);
+        console.error("[LLMService] Error stack:", error.stack);
+      }
       // Return defaults
       result.openai = [
         { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
@@ -297,6 +320,8 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
         { id: "gpt-3.5-turbo", name: "GPT-3.5 Turbo", provider: "openai" },
       ];
     }
+  } else {
+    console.log(`[LLMService] OpenAI not enabled or no API key for client ${clientId}`);
   }
 
   // Fetch Gemini models if configured

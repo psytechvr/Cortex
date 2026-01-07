@@ -391,11 +391,17 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
   if (provider === "openai") {
     const openaiConfig = platformSettings.llmConfig.openai;
     if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
+      console.error("[AIAssessmentService] OpenAI config check:", {
+        enabled: openaiConfig?.enabled,
+        hasApiKey: !!openaiConfig?.apiKey,
+        clientId: clientId,
+      });
       throw new Error("OpenAI is not configured or API key is missing");
     }
     apiKey = isEncrypted(openaiConfig.apiKey) 
       ? decryptApiKey(openaiConfig.apiKey) 
       : openaiConfig.apiKey;
+    console.log(`[AIAssessmentService] Using OpenAI with model: ${actualModel}, API key length: ${apiKey ? apiKey.length : 0}`);
     // If model is "openai/gpt-4", extract just "gpt-4"
     if (actualModel.startsWith("openai/")) {
       actualModel = actualModel.replace("openai/", "");
@@ -465,7 +471,16 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     }
   } catch (error: any) {
     console.error("[AIAssessmentService] Error calling AI API:", error);
-    throw new Error(`Failed to generate assessment: ${error.message}`);
+    console.error("[AIAssessmentService] Error details:", {
+      message: error?.message,
+      code: error?.code,
+      status: error?.status,
+      provider: provider,
+      model: actualModel,
+      hasApiKey: !!apiKey,
+      apiKeyLength: apiKey ? apiKey.length : 0,
+    });
+    throw new Error(`Failed to generate assessment: ${error.message || error.toString()}`);
   }
 
   // Validate response
