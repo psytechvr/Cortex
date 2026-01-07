@@ -67,7 +67,6 @@ export default function BuilderSidebar({ onAddBlock, collapsed = false }: Builde
             </div>
           </>
         )}
-      </div>
     </div>
   );
 }

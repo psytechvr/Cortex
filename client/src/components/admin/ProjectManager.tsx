@@ -725,10 +725,9 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
               </div>
             </div>
           )}
-            </div>
 
-            {!projectsSectionCollapsed && (
-          <div className="flex-1 overflow-y-auto p-2">
+          {!projectsSectionCollapsed && (
+            <div className="flex-1 overflow-y-auto p-2">
           {/* Super Admin Hierarchical View */}
           {isSuperAdmin ? (
             allClients.length === 0 ? (
@@ -1140,8 +1139,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
               ))}
             </div>
           )}
-          </div>
-        )}
+            </div>
+          )}
 
         {/* Credit Balance */}
         {!sidebarCollapsed && (
@@ -1318,7 +1317,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
             </button>
           </div>
         )}
-        </div>
+          </div>
         )}
 
         {/* AssessmentList - Only show when no assessment is selected */}
