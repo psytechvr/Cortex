@@ -404,6 +404,11 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     apiKey = isEncrypted(openaiConfig.apiKey) 
       ? (console.log("[AIAssessmentService] Decrypting OpenAI API key..."), decryptApiKey(openaiConfig.apiKey))
       : openaiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     console.log(`[AIAssessmentService] Using OpenAI with model: ${actualModel}, API key length: ${apiKey ? apiKey.length : 0}, starts with 'sk-': ${apiKey.startsWith('sk-')}`);
     // If model is "openai/gpt-4", extract just "gpt-4"
     if (actualModel.startsWith("openai/")) {
@@ -417,6 +422,9 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     apiKey = isEncrypted(geminiConfig.apiKey) 
       ? decryptApiKey(geminiConfig.apiKey) 
       : geminiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
   } else if (provider === "openRouter") {
     const openRouterConfig = globalSettings.llmConfig.openRouter;
     if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
@@ -425,6 +433,9 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     apiKey = isEncrypted(openRouterConfig.apiKey) 
       ? decryptApiKey(openRouterConfig.apiKey) 
       : openRouterConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
   } else {
     throw new Error(`Unsupported AI provider: ${provider}`);
   }
