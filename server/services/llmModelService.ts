@@ -62,25 +62,44 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
       }
       
       // Iterate through all models
+      // Include ALL models owned by OpenAI that are not deprecated
+      // This ensures we get all available models (GPT-4, GPT-4o, O1, O3, O4, O5, etc.)
       for (const model of data.data) {
-        const id = model.id.toLowerCase();
+        // Skip deprecated models
+        if (model.deprecated === true) {
+          continue;
+        }
         
-        // Filter for chat-compatible models: GPT models, O1/O3/O4/O5 models, and other chat models
-        if (
-          id.startsWith("gpt-") ||
-          id.startsWith("o1-") ||
-          id.startsWith("o3-") ||
-          id.startsWith("o4-") ||
-          id.startsWith("o5-") ||
-          id.includes("chat") ||
-          (model.owned_by && model.owned_by.includes("openai"))
-        ) {
+        // Include all models owned by OpenAI
+        // The owned_by field can be "openai", "openai-internal", "system", etc.
+        // We want to include all OpenAI models, not third-party ones
+        const ownedBy = (model.owned_by || "").toLowerCase();
+        const isOpenAIModel = ownedBy.includes("openai") || 
+                             ownedBy === "system" ||
+                             model.id.toLowerCase().startsWith("gpt-") ||
+                             model.id.toLowerCase().startsWith("o1-") ||
+                             model.id.toLowerCase().startsWith("o3-") ||
+                             model.id.toLowerCase().startsWith("o4-") ||
+                             model.id.toLowerCase().startsWith("o5-");
+        
+        if (isOpenAIModel) {
+          // Create a readable name from the model ID
+          // e.g., "gpt-4o" -> "GPT 4o", "gpt-4-turbo" -> "GPT 4 Turbo"
+          let name = model.id
+            .replace(/-/g, " ")
+            .replace(/\b\w/g, (l: string) => l.toUpperCase());
+          
           models.push({
             id: model.id,
-            name: model.id.replace(/-/g, " ").replace(/\b\w/g, (l: string) => l.toUpperCase()),
+            name: name,
             provider: "openai" as const,
           });
         }
+      }
+      
+      // Log all included model IDs for debugging
+      if (models.length > 0) {
+        console.log(`[LLMService] Included ${models.length} OpenAI models:`, models.map(m => m.id).slice(0, 20));
       }
       
       console.log(`[LLMService] Filtered ${models.length} chat-compatible models from ${data.data.length} total models`);
