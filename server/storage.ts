@@ -1228,6 +1228,65 @@ export class Storage {
     }
   }
 
+  /**
+   * Copy LLM config (API keys and models) to all client accounts
+   * Preserves each client's other settings (branding, domain, etc.)
+   */
+  async copyLlmConfigToAllClients(llmConfig: PlatformSettings['llmConfig']): Promise<void> {
+    try {
+      if (!llmConfig) {
+        console.warn("[Storage] copyLlmConfigToAllClients: No LLM config provided");
+        return;
+      }
+
+      // Get all clients
+      const allClients = await this.getAllClients();
+      
+      if (allClients.length === 0) {
+        console.log("[Storage] copyLlmConfigToAllClients: No clients found, skipping");
+        return;
+      }
+
+      console.log(`[Storage] copyLlmConfigToAllClients: Copying LLM config to ${allClients.length} clients`);
+
+      // For each client, merge LLM config into their existing settings
+      for (const client of allClients) {
+        try {
+          // Get current platform settings for this client
+          const currentSettings = await this.getPlatformSettings(client.id);
+          
+          // Merge LLM config into existing settings
+          // Preserve all other settings (branding, domain, etc.)
+          const mergedSettings: Partial<Omit<InsertPlatformSettings, "clientId">> = {
+            ...(currentSettings ? {
+              branding: currentSettings.branding,
+              domain: currentSettings.domain,
+              emailTemplates: currentSettings.emailTemplates,
+              storageProvider: currentSettings.storageProvider,
+              storageConfig: currentSettings.storageConfig,
+              domainWhitelist: currentSettings.domainWhitelist,
+              videoRecordingResolution: currentSettings.videoRecordingResolution,
+              systemPrompts: currentSettings.systemPrompts,
+            } : {}),
+            // Overwrite LLM config with the new one
+            llmConfig: llmConfig,
+          };
+
+          // Upsert the merged settings
+          await this.upsertPlatformSettings(client.id, mergedSettings);
+        } catch (clientError: any) {
+          // Log error but continue with other clients
+          console.error(`[Storage] copyLlmConfigToAllClients: Error copying to client ${client.id} (${client.name}):`, clientError);
+        }
+      }
+
+      console.log(`[Storage] copyLlmConfigToAllClients: Successfully copied LLM config to all clients`);
+    } catch (error: any) {
+      console.error("[Storage] copyLlmConfigToAllClients: Error:", error);
+      throw error;
+    }
+  }
+
   // User Management methods
   async getUsersForClient(clientId: string): Promise<(User & { clientRole: string })[]> {
     const result = await db

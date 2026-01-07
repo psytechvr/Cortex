@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { Router } from "express";
 // Don't import storage at top level - it triggers db initialization
 // import { storage } from "./storage";
-import type { InsertClient } from "@shared/schema";
+import type { InsertClient, PlatformSettings } from "@shared/schema";
 import { getStorageService } from "./services/storage";
 import { authenticateToken } from "./middleware/auth";
 import { authenticateApiKey, requirePermission } from "./middleware/apiKeyAuth";
@@ -2350,7 +2350,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       
       if (!aiBuilderModel) {
         return res.status(400).json({ 
-          error: "AI Builder model not configured. Please configure it in Platform Settings." 
+          error: "AI Builder model not configured. Please contact your administrator to configure it in Platform Settings." 
         });
       }
 
@@ -3480,7 +3480,18 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      const userId = req.user.id;
       const { llmConfig, domainWhitelist, videoRecordingResolution, language, systemPrompts, ...otherSettings } = req.body;
+      
+      // Backend validation: Only super admins can modify llmConfig
+      if (llmConfig) {
+        const isSuperAdmin = await storage.isSuperAdmin(userId);
+        if (!isSuperAdmin) {
+          return res.status(403).json({ 
+            error: "Only super admins can configure API keys and AI models" 
+          });
+        }
+      }
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
@@ -3543,6 +3554,21 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
       
       const settings = await storage.upsertPlatformSettings(clientId, settingsToSave);
+      
+      // If super admin is saving LLM config, copy it to all clients
+      if (llmConfig) {
+        const isSuperAdmin = await storage.isSuperAdmin(userId);
+        if (isSuperAdmin) {
+          console.log("[Routes] Super admin saving LLM config, copying to all clients");
+          try {
+            await storage.copyLlmConfigToAllClients(encryptedLlmConfig);
+            console.log("[Routes] Successfully copied LLM config to all clients");
+          } catch (copyError: any) {
+            // Log error but don't fail the request - the super admin's own settings were saved
+            console.error("[Routes] Error copying LLM config to all clients:", copyError);
+          }
+        }
+      }
       
       // Return safe version (without API keys)
       const { llmConfig: returnedLlmConfig, ...rest } = settings;
@@ -4273,6 +4299,49 @@ export async function registerRoutes(app: Express): Promise<void> {
         description: description || null,
         active: true,
       });
+      
+      // Copy LLM config from a super admin's client to the new client
+      try {
+        // Find a super admin user and get their client's LLM config
+        const allClients = await storage.getAllClients();
+        let llmConfigToCopy: PlatformSettings['llmConfig'] | null = null;
+        
+        // Look for a client that has LLM config configured
+        for (const existingClient of allClients) {
+          if (existingClient.id === client.id) continue; // Skip the newly created client
+          
+          const settings = await storage.getPlatformSettings(existingClient.id);
+          if (settings?.llmConfig) {
+            // Check if this client has any API keys or models configured
+            const hasConfig = 
+              settings.llmConfig.openai?.apiKey ||
+              settings.llmConfig.googleGemini?.apiKey ||
+              settings.llmConfig.openRouter?.apiKey ||
+              settings.llmConfig.visionModel ||
+              settings.llmConfig.aiBuilderModel;
+            
+            if (hasConfig) {
+              llmConfigToCopy = settings.llmConfig;
+              console.log(`[SuperAdmin] Found LLM config in client ${existingClient.id}, copying to new client ${client.id}`);
+              break;
+            }
+          }
+        }
+        
+        // If we found LLM config, copy it to the new client
+        if (llmConfigToCopy) {
+          await storage.upsertPlatformSettings(client.id, {
+            llmConfig: llmConfigToCopy,
+          });
+          console.log(`[SuperAdmin] Successfully copied LLM config to new client ${client.id}`);
+        } else {
+          console.log(`[SuperAdmin] No LLM config found to copy to new client ${client.id}`);
+        }
+      } catch (copyError: any) {
+        // Log error but don't fail the client creation
+        console.error("[SuperAdmin] Error copying LLM config to new client:", copyError);
+      }
+      
       res.json(client);
     } catch (error: any) {
       console.error("[SuperAdmin] Error creating client:", error);
