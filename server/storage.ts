@@ -1254,6 +1254,38 @@ export class Storage {
         try {
           // Get current platform settings for this client
           const currentSettings = await this.getPlatformSettings(client.id);
+          const currentLlmConfig = currentSettings?.llmConfig || {};
+          
+          // Intelligently merge LLM config: preserve existing API keys if source doesn't have them
+          const mergedLlmConfig: PlatformSettings['llmConfig'] = {
+            // OpenAI: merge config, preserve existing apiKey if source doesn't have one
+            openai: llmConfig.openai ? {
+              enabled: llmConfig.openai.enabled ?? currentLlmConfig.openai?.enabled ?? false,
+              model: llmConfig.openai.model || currentLlmConfig.openai?.model || "gpt-4",
+              // Only overwrite apiKey if source has one, otherwise preserve client's existing key
+              apiKey: llmConfig.openai.apiKey || currentLlmConfig.openai?.apiKey,
+            } : currentLlmConfig.openai,
+            
+            // Google Gemini: merge config, preserve existing apiKey if source doesn't have one
+            googleGemini: llmConfig.googleGemini ? {
+              enabled: llmConfig.googleGemini.enabled ?? currentLlmConfig.googleGemini?.enabled ?? false,
+              model: llmConfig.googleGemini.model || currentLlmConfig.googleGemini?.model || "gemini-pro",
+              // Only overwrite apiKey if source has one, otherwise preserve client's existing key
+              apiKey: llmConfig.googleGemini.apiKey || currentLlmConfig.googleGemini?.apiKey,
+            } : currentLlmConfig.googleGemini,
+            
+            // OpenRouter: merge config, preserve existing apiKey if source doesn't have one
+            openRouter: llmConfig.openRouter ? {
+              enabled: llmConfig.openRouter.enabled ?? currentLlmConfig.openRouter?.enabled ?? false,
+              defaultModel: llmConfig.openRouter.defaultModel || currentLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
+              // Only overwrite apiKey if source has one, otherwise preserve client's existing key
+              apiKey: llmConfig.openRouter.apiKey || currentLlmConfig.openRouter?.apiKey,
+            } : currentLlmConfig.openRouter,
+            
+            // Copy vision model and AI builder model from source (these are not API keys)
+            visionModel: llmConfig.visionModel !== undefined ? llmConfig.visionModel : currentLlmConfig.visionModel,
+            aiBuilderModel: llmConfig.aiBuilderModel !== undefined ? llmConfig.aiBuilderModel : currentLlmConfig.aiBuilderModel,
+          };
           
           // Merge LLM config into existing settings
           // Preserve all other settings (branding, domain, etc.)
@@ -1268,8 +1300,8 @@ export class Storage {
               videoRecordingResolution: currentSettings.videoRecordingResolution,
               systemPrompts: currentSettings.systemPrompts,
             } : {}),
-            // Overwrite LLM config with the new one
-            llmConfig: llmConfig,
+            // Use the intelligently merged LLM config
+            llmConfig: mergedLlmConfig,
           };
 
           // Upsert the merged settings

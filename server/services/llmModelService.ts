@@ -11,7 +11,19 @@ export interface LLMModel {
  * Fetch available models from OpenAI
  */
 async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
+  // Validate API key before making the call
+  if (!apiKey || apiKey.trim() === "") {
+    console.error("[LLMService] OpenAI API key is empty or invalid");
+    return [
+      { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
+      { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },
+      { id: "gpt-4", name: "GPT-4", provider: "openai" },
+      { id: "gpt-3.5-turbo", name: "GPT-3.5 Turbo", provider: "openai" },
+    ];
+  }
+
   try {
+    console.log("[LLMService] Fetching OpenAI models from API...");
     const response = await fetch("https://api.openai.com/v1/models", {
       method: "GET",
       headers: {
@@ -21,8 +33,11 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => response.statusText);
-      console.error("[LLMService] OpenAI models fetch failed:", response.status, errorText);
+      console.error(`[LLMService] OpenAI models fetch failed with status ${response.status}:`, errorText);
+      console.error(`[LLMService] Response headers:`, Object.fromEntries(response.headers.entries()));
+      
       // Return default models if API call fails - only use models that actually exist
+      console.warn("[LLMService] Using default OpenAI models due to API error");
       return [
         { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
         { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },
@@ -31,11 +46,26 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
       ];
     }
 
-    const data = await response.json();
+    let data: any;
+    try {
+      data = await response.json();
+    } catch (parseError) {
+      console.error("[LLMService] Failed to parse OpenAI API response as JSON:", parseError);
+      console.warn("[LLMService] Using default OpenAI models due to parse error");
+      return [
+        { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
+        { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },
+        { id: "gpt-4", name: "GPT-4", provider: "openai" },
+        { id: "gpt-3.5-turbo", name: "GPT-3.5 Turbo", provider: "openai" },
+      ];
+    }
+
     const models: LLMModel[] = [];
 
     // Filter for chat models from the actual API response
     if (data.data && Array.isArray(data.data)) {
+      console.log(`[LLMService] OpenAI API returned ${data.data.length} total models`);
+      
       const chatModels = data.data
         .filter((model: any) => {
           const id = model.id.toLowerCase();
@@ -78,12 +108,14 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
         });
 
       models.push(...chatModels);
-      console.log(`[LLMService] Fetched ${models.length} OpenAI models from API`);
+      console.log(`[LLMService] Filtered to ${models.length} chat-compatible OpenAI models from API`);
+    } else {
+      console.warn("[LLMService] OpenAI API response missing 'data' array:", data);
     }
 
     // Ensure we have at least the default models (only real models)
     if (models.length === 0) {
-      console.warn("[LLMService] No models found in API response, using defaults");
+      console.warn("[LLMService] No chat models found in API response, using defaults");
       return [
         { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
         { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },
@@ -92,10 +124,15 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
       ];
     }
 
+    console.log(`[LLMService] Successfully fetched ${models.length} OpenAI models (vs ${models.length === 4 ? "default" : "API"} models)`);
     return models;
   } catch (error) {
     console.error("[LLMService] Error fetching OpenAI models:", error);
+    if (error instanceof Error) {
+      console.error("[LLMService] Error details:", error.message, error.stack);
+    }
     // Return default models on error - only use models that actually exist
+    console.warn("[LLMService] Using default OpenAI models due to exception");
     return [
       { id: "gpt-4o", name: "GPT-4o", provider: "openai" },
       { id: "gpt-4-turbo", name: "GPT-4 Turbo", provider: "openai" },

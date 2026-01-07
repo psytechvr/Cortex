@@ -3559,13 +3559,31 @@ export async function registerRoutes(app: Express): Promise<void> {
       if (llmConfig) {
         const isSuperAdmin = await storage.isSuperAdmin(userId);
         if (isSuperAdmin) {
-          console.log("[Routes] Super admin saving LLM config, copying to all clients");
-          try {
-            await storage.copyLlmConfigToAllClients(encryptedLlmConfig);
-            console.log("[Routes] Successfully copied LLM config to all clients");
-          } catch (copyError: any) {
-            // Log error but don't fail the request - the super admin's own settings were saved
-            console.error("[Routes] Error copying LLM config to all clients:", copyError);
+          // Validate that at least one API key is configured before copying
+          const hasApiKey = 
+            encryptedLlmConfig.openai?.apiKey ||
+            encryptedLlmConfig.googleGemini?.apiKey ||
+            encryptedLlmConfig.openRouter?.apiKey;
+          
+          // Only copy if we have at least one API key, or if we're updating models/visionModel/aiBuilderModel
+          const hasModelConfig = 
+            encryptedLlmConfig.visionModel ||
+            encryptedLlmConfig.aiBuilderModel ||
+            encryptedLlmConfig.openai?.model ||
+            encryptedLlmConfig.googleGemini?.model ||
+            encryptedLlmConfig.openRouter?.defaultModel;
+          
+          if (hasApiKey || hasModelConfig) {
+            console.log("[Routes] Super admin saving LLM config, copying to all clients");
+            try {
+              await storage.copyLlmConfigToAllClients(encryptedLlmConfig);
+              console.log("[Routes] Successfully copied LLM config to all clients");
+            } catch (copyError: any) {
+              // Log error but don't fail the request - the super admin's own settings were saved
+              console.error("[Routes] Error copying LLM config to all clients:", copyError);
+            }
+          } else {
+            console.log("[Routes] Skipping copy to all clients: No API keys or model config provided");
           }
         }
       }
