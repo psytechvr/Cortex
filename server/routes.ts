@@ -3490,14 +3490,24 @@ export async function registerRoutes(app: Express): Promise<void> {
     }
   });
 
+  // Helper function to check if llmConfig contains meaningful changes
+  function hasLlmConfigChanges(llmConfig: any): boolean {
+    if (!llmConfig) return false;
+    // Check if any provider has actual changes (API keys, enabled flags, or model selections)
+    return !!(llmConfig.openai?.apiKey || llmConfig.openai?.enabled !== undefined ||
+             llmConfig.googleGemini?.apiKey || llmConfig.googleGemini?.enabled !== undefined ||
+             llmConfig.openRouter?.apiKey || llmConfig.openRouter?.enabled !== undefined ||
+             llmConfig.visionModel || llmConfig.aiBuilderModel);
+  }
+
   adminRouter.put("/platform-settings", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
       const userId = req.user.id;
       const { llmConfig, domainWhitelist, videoRecordingResolution, language, systemPrompts, ...otherSettings } = req.body;
       
-      // Backend validation: Only super admins can modify llmConfig
-      if (llmConfig) {
+      // Backend validation: Only super admins can modify llmConfig (if it contains meaningful changes)
+      if (hasLlmConfigChanges(llmConfig)) {
         const isSuperAdmin = await storage.isSuperAdmin(userId);
         if (!isSuperAdmin) {
           return res.status(403).json({ 

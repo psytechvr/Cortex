@@ -84,6 +84,21 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
       return null;
     }
     
+    // Comparison questions always use AI Builder Model (no video analysis)
+    const modelToUse = platformSettings?.llmConfig?.aiBuilderModel;
+    
+    // Format model name for display
+    const getModelDisplayName = (model: string | undefined): string => {
+      if (!model) return "Not configured";
+      // Extract readable name from model ID
+      if (model.includes("/")) {
+        return model.split("/").pop() || model;
+      }
+      return model;
+    };
+    
+    const modelDisplayName = getModelDisplayName(modelToUse);
+    
     return (
       <div className="mt-3 pt-3 border-t border-gray-200">
         <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -93,92 +108,19 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           Configure AI to automatically review this free text response.
         </p>
         
-        {availableProviders.length === 0 ? (
+        {!modelToUse ? (
           <div className="p-2 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-            No AI providers available. Please configure API keys in Platform Settings.
+            No AI model configured. Please configure AI Model for Assessment Builder in Platform Settings.
           </div>
         ) : (
           <div className="space-y-2">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                AI Provider
-              </label>
-              <select
-                value={question.aiReviewProvider || ""}
-                onChange={(e) => {
-                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
-                  const updatedItems = [...(block.config?.comparisonItems || [])];
-                  updatedItems[itemIndex] = {
-                    ...item,
-                    questions: item.questions.map((q, idx) => 
-                      idx === questionIndex ? { ...q, aiReviewProvider: provider || undefined, aiReviewModel: undefined } : q
-                    )
-                  };
-                  updateConfig({ comparisonItems: updatedItems });
-                }}
-                className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
-              >
-                <option value="">None (Manual Review Only)</option>
-                {availableProviders.map(provider => (
-                  <option key={provider.value} value={provider.value}>
-                    {provider.label}
-                  </option>
-                ))}
-              </select>
+            <div className="p-2 bg-blue-50 border border-blue-200 rounded text-xs">
+              <p className="text-blue-800">
+                <strong>Model to use:</strong> {modelDisplayName}
+                <br />
+                <span className="text-blue-600">Source: AI Model for Assessment Builder from Platform Settings</span>
+              </p>
             </div>
-            
-            {question.aiReviewProvider && (() => {
-              const selectedProvider = availableProviders.find(p => p.value === question.aiReviewProvider);
-              const availableModels = selectedProvider?.models || [];
-              
-              return (
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    AI Model
-                  </label>
-                  {availableModels.length > 0 ? (
-                    <select
-                      value={question.aiReviewModel || ""}
-                      onChange={(e) => {
-                        const updatedItems = [...(block.config?.comparisonItems || [])];
-                        updatedItems[itemIndex] = {
-                          ...item,
-                          questions: item.questions.map((q, idx) => 
-                            idx === questionIndex ? { ...q, aiReviewModel: e.target.value || undefined } : q
-                          )
-                        };
-                        updateConfig({ comparisonItems: updatedItems });
-                      }}
-                      className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
-                    >
-                      <option value="">Select a model...</option>
-                      {availableModels.map(model => (
-                        <option key={model.id} value={model.id}>
-                          {model.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      value={question.aiReviewModel || ""}
-                      onChange={(e) => {
-                        const updatedItems = [...(block.config?.comparisonItems || [])];
-                        updatedItems[itemIndex] = {
-                          ...item,
-                          questions: item.questions.map((q, idx) => 
-                            idx === questionIndex ? { ...q, aiReviewModel: e.target.value || undefined } : q
-                          )
-                        };
-                        updateConfig({ comparisonItems: updatedItems });
-                      }}
-                      placeholder="Enter model name"
-                      className="w-full px-2 py-1 border border-gray-300 rounded text-xs bg-white"
-                    />
-                  )}
-                </div>
-              );
-            })()}
             
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -211,6 +153,25 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
     // Check if this block type supports custom prompts
     const supportsCustomPrompt = block.type === "free_text" || block.type === "audio_response" || block.type === "video_response";
     
+    // Determine which model will be used based on block configuration
+    const useVideoAnalysis = block.config?.useVideoAnalysis;
+    const modelToUse = useVideoAnalysis 
+      ? platformSettings?.llmConfig?.visionModel 
+      : platformSettings?.llmConfig?.aiBuilderModel;
+    
+    // Format model name for display
+    const getModelDisplayName = (model: string | undefined): string => {
+      if (!model) return "Not configured";
+      // Extract readable name from model ID
+      if (model.includes("/")) {
+        return model.split("/").pop() || model;
+      }
+      return model;
+    };
+    
+    const modelDisplayName = getModelDisplayName(modelToUse);
+    const modelSource = useVideoAnalysis ? "Vision Model" : "AI Model for Assessment Builder";
+    
     return (
       <div className="mt-6 pt-6 border-t border-gray-200">
         <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -220,99 +181,42 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           Configure AI to automatically review responses. Requires valid API keys in Platform Settings.
         </p>
         
-        {availableProviders.length === 0 ? (
+        {!modelToUse ? (
           <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
             <p className="text-xs text-yellow-800">
-              No AI providers available. Please configure API keys in Platform Settings.
+              No AI model configured. Please configure {modelSource} in Platform Settings.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">
-                AI Provider
-              </label>
-              <select
-                value={block.config?.aiReviewProvider || ""}
-                onChange={(e) => {
-                  const provider = e.target.value as "openai" | "googleGemini" | "openRouter" | "";
-                  const selectedProvider = availableProviders.find(p => p.value === provider);
-                  // Clear model when provider changes, user will select from dropdown
-                  updateConfig({ 
-                    aiReviewProvider: provider || undefined,
-                    aiReviewModel: undefined
-                  });
-                }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="">None (Manual Review Only)</option>
-                {availableProviders.map(provider => (
-                  <option key={provider.value} value={provider.value}>
-                    {provider.label}
-                  </option>
-                ))}
-              </select>
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-xs text-blue-800">
+                <strong>Model to use:</strong> {modelDisplayName}
+                <br />
+                <span className="text-blue-600">Source: {modelSource} from Platform Settings</span>
+                {useVideoAnalysis && (
+                  <span className="text-blue-600"> (Video Analysis enabled)</span>
+                )}
+              </p>
             </div>
             
-            {block.config?.aiReviewProvider && (() => {
-              const selectedProvider = availableProviders.find(p => p.value === block.config?.aiReviewProvider);
-              const availableModels = selectedProvider?.models || [];
-              
-              return (
-                <>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                      AI Model
-                    </label>
-                    {availableModels.length > 0 ? (
-                      <select
-                        value={block.config?.aiReviewModel || ""}
-                        onChange={(e) => updateConfig({ aiReviewModel: e.target.value || undefined })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      >
-                        <option value="">Select a model...</option>
-                        {availableModels.map(model => (
-                          <option key={model.id} value={model.id}>
-                            {model.name}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={block.config?.aiReviewModel || ""}
-                        onChange={(e) => updateConfig({ aiReviewModel: e.target.value || undefined })}
-                        placeholder="Enter model name (e.g., gpt-4, gemini-pro)"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      />
-                    )}
-                    {availableModels.length === 0 && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        Enter the model ID manually (e.g., gpt-4, gemini-pro)
-                      </p>
-                    )}
-                  </div>
-                  
-                  {supportsCustomPrompt && (
-                    <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Custom Review Instructions (Optional)
-                      </label>
-                      <textarea
-                        value={block.config?.aiReviewPrompt || ""}
-                        onChange={(e) => updateConfig({ aiReviewPrompt: e.target.value || undefined })}
-                        placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance. Identify weaknesses and areas for improvement. Provide fair but honest feedback."
-                        rows={4}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        Provide specific grading criteria or instructions for this block. Default behavior: critical, fair, and factual assessment without sycophantic language. These will be combined with the general review prompt.
-                      </p>
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+            {supportsCustomPrompt && (
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">
+                  Custom Review Instructions (Optional)
+                </label>
+                <textarea
+                  value={block.config?.aiReviewPrompt || ""}
+                  onChange={(e) => updateConfig({ aiReviewPrompt: e.target.value || undefined })}
+                  placeholder="Default: Avoid sycophantic language. Your role is to assess candidates critically, fairly, and factually. Do not default to agreement or praise. Focus on accuracy, clarity, and objective performance. Identify weaknesses and areas for improvement. Provide fair but honest feedback."
+                  rows={4}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Provide specific grading criteria or instructions for this block. Default behavior: critical, fair, and factual assessment without sycophantic language. These will be combined with the general review prompt.
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>

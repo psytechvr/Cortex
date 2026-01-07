@@ -222,6 +222,34 @@ async function analyzeVideoWithOpenAI(
  * @param mimeType - MIME type of the video file
  * @returns Video analysis text
  */
+/**
+ * Extract provider from model string
+ * Examples: "openai/gpt-4" -> "openRouter", "gpt-4" -> "openai", "gemini-pro" -> "googleGemini"
+ */
+function getProviderFromModel(model: string): "openai" | "googleGemini" | "openRouter" {
+  if (!model) {
+    throw new Error("Model string is required");
+  }
+  
+  // OpenRouter models contain "/" but not "openai/" prefix (e.g., "anthropic/claude-3")
+  if (model.includes("/") && !model.startsWith("openai/")) {
+    return "openRouter";
+  }
+  
+  // OpenAI models start with "openai/" or contain "gpt"
+  if (model.startsWith("openai/") || model.toLowerCase().includes("gpt")) {
+    return "openai";
+  }
+  
+  // Gemini models contain "gemini"
+  if (model.toLowerCase().includes("gemini")) {
+    return "googleGemini";
+  }
+  
+  // Default to OpenAI for unknown models
+  return "openai";
+}
+
 export async function analyzeBlockResponseVideo(
   clientId: string,
   block: Block,
@@ -233,35 +261,24 @@ export async function analyzeBlockResponseVideo(
     throw new Error("Video analysis is not enabled for this block");
   }
 
-  // Get AI provider and model from block config
-  let provider = block.config?.aiReviewProvider;
-  let model = block.config?.aiReviewModel;
-
-  // Default to Gemini 2.5 Pro if no model selected
-  if (!model && provider === "googleGemini") {
-    model = "gemini-2.5-pro";
-  } else if (!model && provider === "openai") {
-    // OpenAI doesn't support direct video analysis yet
-    throw new Error(
-      "OpenAI video analysis requires frame extraction. Please use Gemini for video analysis or disable video analysis."
-    );
-  }
-
-  // If no provider is set but useVideoAnalysis is enabled, default to Gemini
-  if (!provider) {
-    provider = "googleGemini";
-    model = "gemini-2.5-pro";
-  }
-
-  // Get platform settings to retrieve API keys
+  // Get platform settings to retrieve API keys and Vision Model
   const platformSettings = await storage.getGlobalPlatformSettings();
   if (!platformSettings?.llmConfig) {
     throw new Error("Platform settings not found");
   }
 
+  // Use Vision Model from platform settings
+  const visionModel = platformSettings.llmConfig.visionModel;
+  if (!visionModel) {
+    throw new Error("Vision Model is not configured in Platform Settings");
+  }
+
+  // Extract provider from vision model
+  const provider = getProviderFromModel(visionModel);
+  const actualModel = visionModel;
+
   // Get and decrypt API key
   let apiKey: string;
-  let actualModel = model;
 
   if (provider === "openai") {
     const openaiConfig = platformSettings.llmConfig.openai;
@@ -275,8 +292,6 @@ export async function analyzeBlockResponseVideo(
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-    
-    actualModel = model || openaiConfig.model || "gpt-4-vision-preview";
   } else if (provider === "googleGemini") {
     const geminiConfig = platformSettings.llmConfig.googleGemini;
     if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
@@ -289,9 +304,6 @@ export async function analyzeBlockResponseVideo(
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-    
-    // Default to gemini-2.5-pro or gemini-1.5-pro if model not specified
-    actualModel = model || geminiConfig.model || "gemini-2.5-pro";
   } else {
     throw new Error(
       `Video analysis is not supported for provider: ${provider}. Please use Google Gemini or OpenAI.`

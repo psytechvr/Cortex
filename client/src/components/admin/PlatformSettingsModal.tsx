@@ -561,47 +561,46 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   });
 
   const handleSave = () => {
-    // Only send API keys if they were changed (not empty)
-    // If a key already exists and user didn't enter a new one, don't send apiKey field at all
-    const configToSave: LLMConfig = {
-      openai: {
-        ...llmConfig.openai,
-        // Only send apiKey if user entered a new one, or if no key exists yet
-        apiKey: llmConfig.openai.apiKey && llmConfig.openai.apiKey.trim() !== "" 
-          ? llmConfig.openai.apiKey 
-          : undefined,
-      },
-      googleGemini: {
-        ...llmConfig.googleGemini,
-        apiKey: llmConfig.googleGemini.apiKey && llmConfig.googleGemini.apiKey.trim() !== "" 
-          ? llmConfig.googleGemini.apiKey 
-          : undefined,
-      },
-      openRouter: {
-        ...llmConfig.openRouter,
-        apiKey: llmConfig.openRouter.apiKey && llmConfig.openRouter.apiKey.trim() !== "" 
-          ? llmConfig.openRouter.apiKey 
-          : undefined,
-      },
-      visionModel: llmConfig.visionModel || undefined,
-      aiBuilderModel: llmConfig.aiBuilderModel || undefined,
-    };
-    
     // Only send language if it's different from the current saved value
     // This prevents triggering unnecessary I18n updates
     const currentLanguage = settings?.language || "en";
     const languageToSend = language !== currentLanguage ? language : undefined;
     
-    // Only include videoRecordingResolution if user is super admin
+    // Build settings to save
     const settingsToSave: any = {
-      llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
       language: languageToSend,
       systemPrompts: systemPrompts,
     };
     
-    // Only include videoRecordingResolution for super admins
+    // Only include llmConfig and videoRecordingResolution for super admins
     if (currentUser?.isSuperAdmin) {
+      // Only send API keys if they were changed (not empty)
+      // If a key already exists and user didn't enter a new one, don't send apiKey field at all
+      const configToSave: LLMConfig = {
+        openai: {
+          ...llmConfig.openai,
+          // Only send apiKey if user entered a new one, or if no key exists yet
+          apiKey: llmConfig.openai.apiKey && llmConfig.openai.apiKey.trim() !== "" 
+            ? llmConfig.openai.apiKey 
+            : undefined,
+        },
+        googleGemini: {
+          ...llmConfig.googleGemini,
+          apiKey: llmConfig.googleGemini.apiKey && llmConfig.googleGemini.apiKey.trim() !== "" 
+            ? llmConfig.googleGemini.apiKey 
+            : undefined,
+        },
+        openRouter: {
+          ...llmConfig.openRouter,
+          apiKey: llmConfig.openRouter.apiKey && llmConfig.openRouter.apiKey.trim() !== "" 
+            ? llmConfig.openRouter.apiKey 
+            : undefined,
+        },
+        visionModel: llmConfig.visionModel || undefined,
+        aiBuilderModel: llmConfig.aiBuilderModel || undefined,
+      };
+      settingsToSave.llmConfig = configToSave;
       settingsToSave.videoRecordingResolution = videoRecordingResolution;
     }
     

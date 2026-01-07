@@ -388,6 +388,34 @@ async function reviewWithOpenRouter(
 }
 
 /**
+ * Extract provider from model string
+ * Examples: "openai/gpt-4" -> "openRouter", "gpt-4" -> "openai", "gemini-pro" -> "googleGemini"
+ */
+function getProviderFromModel(model: string): "openai" | "googleGemini" | "openRouter" {
+  if (!model) {
+    throw new Error("Model string is required");
+  }
+  
+  // OpenRouter models contain "/" but not "openai/" prefix (e.g., "anthropic/claude-3")
+  if (model.includes("/") && !model.startsWith("openai/")) {
+    return "openRouter";
+  }
+  
+  // OpenAI models start with "openai/" or contain "gpt"
+  if (model.startsWith("openai/") || model.toLowerCase().includes("gpt")) {
+    return "openai";
+  }
+  
+  // Gemini models contain "gemini"
+  if (model.toLowerCase().includes("gemini")) {
+    return "googleGemini";
+  }
+  
+  // Default to OpenAI for unknown models
+  return "openai";
+}
+
+/**
  * Review a block response using AI
  */
 export async function reviewBlockResponse(
@@ -395,14 +423,6 @@ export async function reviewBlockResponse(
   request: AIReviewRequest
 ): Promise<AIReviewResult> {
   const { block } = request;
-  
-  // Get AI provider and model from block config
-  const provider = block.config?.aiReviewProvider;
-  const model = block.config?.aiReviewModel;
-  
-  if (!provider) {
-    throw new Error("No AI provider configured for this block");
-  }
   
   // Global platform settings to retrieve API keys/models
   const platformSettings = await storage.getGlobalPlatformSettings();
@@ -412,9 +432,25 @@ export async function reviewBlockResponse(
   // Client platform settings for client-scoped system prompts (non-secret)
   const clientSettings = await storage.getPlatformSettings(clientId);
   
+  // Determine which model to use:
+  // - If useVideoAnalysis is enabled, use Vision Model
+  // - Otherwise, use AI Builder Model
+  const useVideoAnalysis = block.config?.useVideoAnalysis;
+  const modelToUse = useVideoAnalysis 
+    ? platformSettings.llmConfig.visionModel
+    : platformSettings.llmConfig.aiBuilderModel;
+  
+  if (!modelToUse) {
+    const modelSource = useVideoAnalysis ? "Vision Model" : "AI Model for Assessment Builder";
+    throw new Error(`${modelSource} is not configured in Platform Settings`);
+  }
+  
+  // Extract provider from model string
+  const provider = getProviderFromModel(modelToUse);
+  const actualModel = modelToUse;
+  
   // Get and decrypt API key
   let apiKey: string;
-  let actualModel = model;
   
   if (provider === "openai") {
     const openaiConfig = platformSettings.llmConfig.openai;
@@ -428,8 +464,6 @@ export async function reviewBlockResponse(
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-    
-    actualModel = model || openaiConfig.model || "gpt-4";
   } else if (provider === "googleGemini") {
     const geminiConfig = platformSettings.llmConfig.googleGemini;
     if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
@@ -442,8 +476,6 @@ export async function reviewBlockResponse(
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-    
-    actualModel = model || geminiConfig.model || "gemini-pro";
   } else if (provider === "openRouter") {
     const openRouterConfig = platformSettings.llmConfig.openRouter;
     if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
@@ -456,8 +488,6 @@ export async function reviewBlockResponse(
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-    
-    actualModel = model || openRouterConfig.defaultModel || "openai/gpt-4";
   } else {
     throw new Error(`Unsupported AI provider: ${provider}`);
   }
