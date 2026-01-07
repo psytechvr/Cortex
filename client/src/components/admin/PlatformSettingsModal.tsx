@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import i18n from "../lib/i18n";
+import i18n from "../../lib/i18n";
 import { X, CheckCircle, Eye, EyeOff, Key, Shield, Plus, Trash2, Video, Settings, Users, Edit2, Mail, FileText, Save, Lock, Globe } from "lucide-react";
 import type { PlatformSettings } from "@shared/schema";
 import ConfirmModal from "../common/ConfirmModal";

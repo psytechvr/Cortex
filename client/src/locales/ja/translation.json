@@ -388,6 +388,27 @@
       "failedToRefresh": "分析の更新に失敗しました"
     }
   },
+  "assessmentList": {
+    "title": "評価",
+    "testName": "テスト名",
+    "dateCreated": "作成日",
+    "lastActivity": "最終アクティビティ",
+    "submissions": "提出物",
+    "status": "ステータス",
+    "loading": "評価を読み込み中...",
+    "errorLoading": "評価の読み込みエラー",
+    "errorUnknown": "不明なエラーが発生しました",
+    "noAssessments": "まだ評価がありません",
+    "noAssessmentsHint": "評価を作成して開始してください",
+    "never": "なし",
+    "justNow": "たった今",
+    "minutesAgo": "{{count}}分前",
+    "minutesAgo_plural": "{{count}}分前",
+    "hoursAgo": "{{count}}時間前",
+    "hoursAgo_plural": "{{count}}時間前",
+    "daysAgo": "{{count}}日前",
+    "daysAgo_plural": "{{count}}日前"
+  },
   "submissionsTable": {
     "submissions": "提出物",
     "showingForAssessment": "この評価の提出物のみを表示",

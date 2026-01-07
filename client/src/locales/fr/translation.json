@@ -388,6 +388,27 @@
       "failedToRefresh": "Échec de l'actualisation des analytiques"
     }
   },
+  "assessmentList": {
+    "title": "Évaluations",
+    "testName": "Nom du Test",
+    "dateCreated": "Date de Création",
+    "lastActivity": "Dernière Activité",
+    "submissions": "Soumissions",
+    "status": "Statut",
+    "loading": "Chargement des évaluations...",
+    "errorLoading": "Erreur lors du chargement des évaluations",
+    "errorUnknown": "Une erreur inconnue s'est produite",
+    "noAssessments": "Aucune évaluation pour le moment",
+    "noAssessmentsHint": "Créez une évaluation pour commencer",
+    "never": "Jamais",
+    "justNow": "À l'instant",
+    "minutesAgo": "il y a {{count}} min",
+    "minutesAgo_plural": "il y a {{count}} mins",
+    "hoursAgo": "il y a {{count}} heure",
+    "hoursAgo_plural": "il y a {{count}} heures",
+    "daysAgo": "il y a {{count}} jour",
+    "daysAgo_plural": "il y a {{count}} jours"
+  },
   "submissionsTable": {
     "submissions": "Soumissions",
     "showingForAssessment": "Affichage des soumissions pour cette évaluation uniquement",

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import i18n from "../lib/i18n";
 import { FileText, Clock } from "lucide-react";
 import type { Assessment } from "@shared/schema";
 
@@ -37,7 +38,19 @@ export default function AssessmentList({ onSelectAssessment }: AssessmentListPro
   const formatDate = (date: Date | string | null | undefined): string => {
     if (!date) return "";
     const d = typeof date === "string" ? new Date(date) : date;
-    return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    const currentLanguage = i18n.language || 'en';
+    // Map i18n language codes to locale codes
+    const localeMap: Record<string, string> = {
+      'en': 'en-US',
+      'es': 'es-ES',
+      'fr': 'fr-FR',
+      'de': 'de-DE',
+      'pt': 'pt-PT',
+      'ja': 'ja-JP',
+      'zh-CN': 'zh-CN'
+    };
+    const locale = localeMap[currentLanguage] || 'en-US';
+    return d.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
   };
 
   const formatLastActivity = (date: Date | string | null | undefined): string => {
@@ -91,7 +104,7 @@ export default function AssessmentList({ onSelectAssessment }: AssessmentListPro
   }
 
   return (
-    <div className="flex-1 bg-gray-50 overflow-y-auto flex">
+    <div className="flex-1 overflow-y-auto">
       <div className="w-full max-w-7xl p-6 m-auto">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">

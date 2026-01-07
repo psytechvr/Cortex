@@ -388,6 +388,27 @@
       "failedToRefresh": "Fehler beim Aktualisieren der Analysen"
     }
   },
+  "assessmentList": {
+    "title": "Bewertungen",
+    "testName": "Testname",
+    "dateCreated": "Erstellungsdatum",
+    "lastActivity": "Letzte Aktivität",
+    "submissions": "Einreichungen",
+    "status": "Status",
+    "loading": "Bewertungen werden geladen...",
+    "errorLoading": "Fehler beim Laden der Bewertungen",
+    "errorUnknown": "Ein unbekannter Fehler ist aufgetreten",
+    "noAssessments": "Noch keine Bewertungen",
+    "noAssessmentsHint": "Erstellen Sie eine Bewertung, um zu beginnen",
+    "never": "Nie",
+    "justNow": "Gerade eben",
+    "minutesAgo": "vor {{count}} Min",
+    "minutesAgo_plural": "vor {{count}} Min",
+    "hoursAgo": "vor {{count}} Stunde",
+    "hoursAgo_plural": "vor {{count}} Stunden",
+    "daysAgo": "vor {{count}} Tag",
+    "daysAgo_plural": "vor {{count}} Tagen"
+  },
   "submissionsTable": {
     "submissions": "Einreichungen",
     "showingForAssessment": "Nur Einreichungen für diese Bewertung anzeigen",

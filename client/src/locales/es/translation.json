@@ -388,6 +388,27 @@
       "failedToRefresh": "Error al actualizar las analíticas"
     }
   },
+  "assessmentList": {
+    "title": "Evaluaciones",
+    "testName": "Nombre de la Prueba",
+    "dateCreated": "Fecha de Creación",
+    "lastActivity": "Última Actividad",
+    "submissions": "Envíos",
+    "status": "Estado",
+    "loading": "Cargando evaluaciones...",
+    "errorLoading": "Error al cargar evaluaciones",
+    "errorUnknown": "Ocurrió un error desconocido",
+    "noAssessments": "Aún no hay evaluaciones",
+    "noAssessmentsHint": "Crea una evaluación para comenzar",
+    "never": "Nunca",
+    "justNow": "Ahora mismo",
+    "minutesAgo": "hace {{count}} min",
+    "minutesAgo_plural": "hace {{count}} mins",
+    "hoursAgo": "hace {{count}} hora",
+    "hoursAgo_plural": "hace {{count}} horas",
+    "daysAgo": "hace {{count}} día",
+    "daysAgo_plural": "hace {{count}} días"
+  },
   "submissionsTable": {
     "submissions": "Envíos",
     "showingForAssessment": "Mostrando envíos solo para esta evaluación",

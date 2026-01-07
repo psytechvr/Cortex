@@ -388,6 +388,27 @@
       "failedToRefresh": "刷新分析失败"
     }
   },
+  "assessmentList": {
+    "title": "评估",
+    "testName": "测试名称",
+    "dateCreated": "创建日期",
+    "lastActivity": "最后活动",
+    "submissions": "提交",
+    "status": "状态",
+    "loading": "加载评估中...",
+    "errorLoading": "加载评估时出错",
+    "errorUnknown": "发生未知错误",
+    "noAssessments": "还没有评估",
+    "noAssessmentsHint": "创建评估以开始",
+    "never": "从未",
+    "justNow": "刚刚",
+    "minutesAgo": "{{count}}分钟前",
+    "minutesAgo_plural": "{{count}}分钟前",
+    "hoursAgo": "{{count}}小时前",
+    "hoursAgo_plural": "{{count}}小时前",
+    "daysAgo": "{{count}}天前",
+    "daysAgo_plural": "{{count}}天前"
+  },
   "submissionsTable": {
     "submissions": "提交",
     "showingForAssessment": "仅显示此评估的提交",

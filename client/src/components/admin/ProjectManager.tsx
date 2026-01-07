@@ -46,6 +46,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsAssessment, setSettingsAssessment] = useState<Assessment | null>(null);
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false);
+  const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
@@ -1044,9 +1045,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                 <div className="space-y-2 mt-2">
                                   <button
                                     onClick={() => setShowCreateAssessment(true)}
-                                    className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
                                   >
-                                    <Plus className="w-4 h-4" />
                                     <span>{t("projectManager.newManualAssessment")}</span>
                                   </button>
                                   <button
@@ -1054,9 +1054,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                                       setSelectedProjectForAI(selectedProject);
                                       setShowAIAssessmentModal(true);
                                     }}
-                                    className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
                                   >
-                                    <Plus className="w-4 h-4" />
                                     <span>{t("projectManager.newAIAssessment")}</span>
                                   </button>
                                 </div>
@@ -1323,13 +1322,45 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
 
       {/* Main Content Area - Only show when no assessment is selected */}
       {!selectedAssessment && (
-        <AssessmentList 
-          onSelectAssessment={(assessment) => {
-            if (onSelectAssessment) {
-              onSelectAssessment(assessment, { openInReview: true });
-            }
-          }}
-        />
+        <div className="relative flex">
+          {/* Collapsed State - Show button to reopen */}
+          {assessmentsListCollapsed && (
+            <button
+              onClick={() => setAssessmentsListCollapsed(false)}
+              className="absolute left-0 top-4 z-20 p-2 bg-white border border-gray-200 rounded-r-lg shadow-md hover:bg-gray-50 transition-all duration-300"
+              title="Show Assessments"
+            >
+              <Menu className="w-5 h-5 text-gray-600" />
+            </button>
+          )}
+
+          {/* Content Area */}
+          <div className={`${assessmentsListCollapsed ? 'w-0 overflow-hidden' : 'flex-1'} bg-gray-50 transition-all duration-300`}>
+            {!assessmentsListCollapsed && (
+              <>
+                {/* Header with title and X button */}
+                <div className="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-gray-900">{t("assessmentList.title")}</h2>
+                  <button
+                    onClick={() => setAssessmentsListCollapsed(true)}
+                    className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                    title="Hide assessments"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {/* AssessmentList component */}
+                <AssessmentList 
+                  onSelectAssessment={(assessment) => {
+                    if (onSelectAssessment) {
+                      onSelectAssessment(assessment, { openInReview: true });
+                    }
+                  }}
+                />
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Assessment Settings Modal */}

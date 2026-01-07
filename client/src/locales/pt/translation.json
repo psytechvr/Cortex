@@ -388,6 +388,27 @@
       "failedToRefresh": "Falha ao atualizar análises"
     }
   },
+  "assessmentList": {
+    "title": "Avaliações",
+    "testName": "Nome do Teste",
+    "dateCreated": "Data de Criação",
+    "lastActivity": "Última Atividade",
+    "submissions": "Submissões",
+    "status": "Status",
+    "loading": "Carregando avaliações...",
+    "errorLoading": "Erro ao carregar avaliações",
+    "errorUnknown": "Ocorreu um erro desconhecido",
+    "noAssessments": "Ainda não há avaliações",
+    "noAssessmentsHint": "Crie uma avaliação para começar",
+    "never": "Nunca",
+    "justNow": "Agora mesmo",
+    "minutesAgo": "há {{count}} min",
+    "minutesAgo_plural": "há {{count}} mins",
+    "hoursAgo": "há {{count}} hora",
+    "hoursAgo_plural": "há {{count}} horas",
+    "daysAgo": "há {{count}} dia",
+    "daysAgo_plural": "há {{count}} dias"
+  },
   "submissionsTable": {
     "submissions": "Submissões",
     "showingForAssessment": "Mostrando submissões apenas para esta avaliação",

@@ -171,6 +171,7 @@
     }
   },
   "assessmentList": {
+    "title": "Assessments",
     "testName": "Test Name",
     "dateCreated": "Date Created",
     "lastActivity": "Last Activity",
