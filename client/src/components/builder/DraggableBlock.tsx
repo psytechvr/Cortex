@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Settings, Trash2 } from "lucide-react";
@@ -25,6 +26,7 @@ const blockTypeLabels: Record<Block["type"], string> = {
 };
 
 export default function DraggableBlock({ block, onClick, onDelete, canEdit = true }: DraggableBlockProps) {
+  const { t } = useTranslation();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   
   const {
@@ -69,17 +71,17 @@ export default function DraggableBlock({ block, onClick, onDelete, canEdit = tru
               </span>
               {block.required && (
                 <span className="text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded">
-                  Required
+                  {t("block.required")}
                 </span>
               )}
               {block.config?.points && block.config.points > 0 && (
                 <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
-                  {block.config.points} {block.config.points === 1 ? 'point' : 'points'}
+                  {block.config.points} {t("block.points")}
                 </span>
               )}
               {block.timeLimitSeconds && (
                 <span className="text-xs text-gray-500">
-                  ⏱️ {block.timeLimitSeconds}s limit
+                  ⏱️ {block.timeLimitSeconds}s {t("block.limit")}
                 </span>
               )}
             </div>
@@ -126,16 +128,16 @@ export default function DraggableBlock({ block, onClick, onDelete, canEdit = tru
                   <div key={idx} className="flex items-center gap-2">
                     <span>• {opt.label}</span>
                     {opt.correct && (
-                      <span className="text-green-600 font-medium">✓ Correct</span>
+                      <span className="text-green-600 font-medium">✓ {t("block.correct")}</span>
                     )}
                   </div>
                 ))}
                 {block.config.options.length > 3 && (
-                  <div>+ {block.config.options.length - 3} more options</div>
+                  <div>{t("block.moreOptions", { count: block.config.options.length - 3 })}</div>
                 )}
                 {block.config.options.some(opt => opt.correct) && (
                   <div className="mt-1 text-green-600 font-medium">
-                    ✓ Correct answer marked
+                    {t("block.correctAnswerMarked")}
                   </div>
                 )}
               </div>
@@ -151,20 +153,20 @@ export default function DraggableBlock({ block, onClick, onDelete, canEdit = tru
                   </div>
                 ))}
                 {block.config.options.length > 3 && (
-                  <div>+ {block.config.options.length - 3} more options</div>
+                  <div>{t("block.moreOptions", { count: block.config.options.length - 3 })}</div>
                 )}
                 {block.config.options.filter(opt => opt.correct).length > 0 && (
                   <div className="mt-1 text-green-600 font-medium">
-                    ✓ {block.config.options.filter(opt => opt.correct).length} correct answer(s) marked
+                    {t("block.correctAnswersMarked", { count: block.config.options.filter(opt => opt.correct).length })}
                   </div>
                 )}
               </div>
             )}
             {block.type === "free_text" && (
               <div className="text-gray-400 italic">
-                {block.config?.placeholder ? `Suggested Response: "${block.config.placeholder.substring(0, 50)}${block.config.placeholder.length > 50 ? '...' : ''}"` : "Text response field"}
-                {block.config?.minLength && ` | Min: ${block.config.minLength} chars`}
-                {block.config?.maxLength && ` | Max: ${block.config.maxLength} chars`}
+                {block.config?.placeholder ? t("block.suggestedResponse", { text: `"${block.config.placeholder.substring(0, 50)}${block.config.placeholder.length > 50 ? '...' : ''}"` }) : t("block.textResponseField")}
+                {block.config?.minLength && ` | ${t("block.minChars", { count: block.config.minLength })}`}
+                {block.config?.maxLength && ` | ${t("block.maxChars", { count: block.config.maxLength })}`}
               </div>
             )}
             {block.type === "coding_block" && (

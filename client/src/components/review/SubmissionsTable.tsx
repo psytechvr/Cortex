@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { AssessmentSubmission } from "@shared/schema";
 import { Eye, Filter, Download, Trash2 } from "lucide-react";
 import ConfirmModal from "../common/ConfirmModal";
@@ -26,6 +27,7 @@ interface SubmissionsTableProps {
 }
 
 export default function SubmissionsTable({ assessmentId, onSelectSubmission }: SubmissionsTableProps) {
+  const { t } = useTranslation();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [campaignFilter, setCampaignFilter] = useState<string>("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
@@ -248,13 +250,13 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
       <div className="bg-white rounded-lg shadow p-6">
         <div className="text-center py-8">
           <p className="text-red-600 mb-4">
-            Error loading submissions: {submissionsError instanceof Error ? submissionsError.message : "Unknown error"}
+            {t("submissionsTable.errorLoading")}: {submissionsError instanceof Error ? submissionsError.message : "Unknown error"}
           </p>
           <button
             onClick={() => refetch()}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
-            Retry
+            {t("submissionsTable.retry")}
           </button>
         </div>
       </div>
@@ -268,11 +270,11 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">
-              Submissions ({filteredSubmissions.length})
+              {t("submissionsTable.submissions")} ({filteredSubmissions.length})
             </h2>
             {assessmentId && (
               <p className="text-xs text-gray-500 mt-1">
-                Showing submissions for this assessment only
+                {t("submissionsTable.showingForAssessment")}
               </p>
             )}
           </div>
@@ -289,7 +291,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
                 }}
                 className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
               >
-                <option value="all">All Campaigns</option>
+                <option value="all">{t("submissionsTable.allCampaigns")}</option>
                 {campaigns.map(campaign => (
                   <option key={campaign.id} value={campaign.id}>{campaign.name}</option>
                 ))}
@@ -305,7 +307,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
               disabled={campaignFilter === "all"}
               className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <option value="all">All Projects</option>
+              <option value="all">{t("submissionsTable.allProjects")}</option>
               {projects
                 .filter(p => campaignFilter === "all" || p.campaignId === campaignFilter)
                 .map(project => (
@@ -321,7 +323,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
               disabled={projectFilter === "all"}
               className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <option value="all">All Assessments</option>
+              <option value="all">{t("submissionsTable.allAssessments")}</option>
               {assessments
                 .filter(a => projectFilter === "all" || a.projectId === projectFilter)
                 .map(assessment => (
@@ -336,20 +338,20 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
               }}
               className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
             >
-              <option value="all">All Status</option>
-              <option value="to_review">To Review</option>
-              <option value="ai_graded">AI Graded</option>
-              <option value="auto_graded">Auto-Graded</option>
-              <option value="reviewed">Reviewed</option>
-              <option value="in_progress">In Progress</option>
-              <option value="abandoned">Abandoned</option>
+              <option value="all">{t("submissionsTable.allStatus")}</option>
+              <option value="to_review">{t("submissionsTable.toReview")}</option>
+              <option value="ai_graded">{t("submissionsTable.aiGraded")}</option>
+              <option value="auto_graded">{t("submissionsTable.autoGraded")}</option>
+              <option value="reviewed">{t("submissionsTable.reviewed")}</option>
+              <option value="in_progress">{t("submissionsTable.inProgress")}</option>
+              <option value="abandoned">{t("submissionsTable.abandoned")}</option>
             </select>
             <button
               onClick={handleExport}
               className="flex items-center gap-2 px-4 py-1.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm"
             >
               <Download className="w-4 h-4" />
-              Export CSV
+              {t("submissionsTable.exportCsv")}
             </button>
           </div>
         </div>
@@ -361,34 +363,34 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Campaign
+                {t("submissionsTable.campaign")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Project
+                {t("submissionsTable.project")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Assessment
+                {t("submissionsTable.assessment")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Name / Email
+                {t("submissionsTable.nameEmail")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Status
+                {t("submissionsTable.status")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Score
+                {t("submissionsTable.score")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Result
+                {t("submissionsTable.result")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Violations
+                {t("submissionsTable.violations")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Submitted
+                {t("submissionsTable.submitted")}
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
+                {t("submissionsTable.actions")}
               </th>
             </tr>
           </thead>
@@ -396,7 +398,7 @@ export default function SubmissionsTable({ assessmentId, onSelectSubmission }: S
             {paginatedSubmissions.length === 0 ? (
               <tr>
                 <td colSpan={10} className="px-6 py-8 text-center text-gray-500">
-                  No submissions found
+                  {t("submissionsTable.noSubmissionsFound")}
                 </td>
               </tr>
             ) : (

@@ -116,9 +116,9 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           <div className="space-y-2">
             <div className="p-2 bg-blue-50 border border-blue-200 rounded text-xs">
               <p className="text-blue-800">
-                <strong>Model to use:</strong> {modelDisplayName}
+                <strong>{t("blockConfig.modelToUse")}</strong> {modelDisplayName}
                 <br />
-                <span className="text-blue-600">Source: AI Model for Assessment Builder from Platform Settings</span>
+                <span className="text-blue-600">{t("blockConfig.source")} {t("blockConfig.sourceAiBuilder")}</span>
               </p>
             </div>
             
@@ -188,9 +188,9 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           <div className="space-y-3">
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <p className="text-xs text-blue-800">
-                <strong>Model to use:</strong> {modelDisplayName}
+                <strong>{t("blockConfig.modelToUse")}</strong> {modelDisplayName}
                 <br />
-                <span className="text-blue-600">Source: {modelSource} from Platform Settings</span>
+                <span className="text-blue-600">{t("blockConfig.source")} {modelSource === "Vision Model" ? t("blockConfig.sourceVision") : t("blockConfig.sourceAiBuilder")}</span>
                 {useVideoAnalysis && (
                   <span className="text-blue-600"> (Video Analysis enabled)</span>
                 )}
@@ -200,7 +200,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
             {supportsCustomPrompt && (
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Custom Review Instructions (Optional)
+                  {t("blockConfig.customReviewInstructions")}
                 </label>
                 <textarea
                   value={block.config?.aiReviewPrompt || ""}
@@ -320,7 +320,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
         />
         <label htmlFor="required" className="text-sm font-medium text-gray-700">
-          Required - User must complete this block
+          {t("blockConfig.required")}
         </label>
       </div>
 
@@ -335,7 +335,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
             className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
           />
           <label htmlFor="preventCopyPaste" className="text-sm font-medium text-gray-700">
-            Prevent Copy/Paste - Block copying from and pasting into this block
+            {t("blockConfig.preventCopyPaste")}
           </label>
         </div>
       )}
@@ -343,7 +343,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
       {/* Time Limit */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Time Limit (seconds) - Optional
+          {t("blockConfig.timeLimit")}
         </label>
         <input
           type="number"
@@ -355,10 +355,10 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           }
           min={1}
           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-          placeholder="No time limit"
+          placeholder={t("blockConfig.noTimeLimit")}
         />
         <p className="mt-1 text-xs text-gray-500">
-          Set a time limit for users to complete this block
+          {t("blockConfig.timeLimitDescription")}
         </p>
       </div>
 
@@ -374,16 +374,16 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                 className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
               />
               <span className="text-sm font-medium text-gray-700">
-                Randomize option order
+                {t("blockConfig.randomizeOptions")}
               </span>
             </label>
             <p className="text-xs text-gray-500 ml-6 mb-2">
-              When enabled, options will be displayed in random order to test takers (default: enabled)
+              {t("blockConfig.randomizeOptionsDescription")}
             </p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Options {block.type === "multiple_choice" && "(select one correct)"} {block.type === "multi_select" && "(select one or more correct)"}
+              {block.type === "multiple_choice" ? t("blockConfig.optionsSelectOne") : t("blockConfig.optionsSelectMultiple")}
             </label>
             <div className="space-y-2">
             {(block.config?.options || []).map((option, index) => (
@@ -405,7 +405,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                     updateConfig({ options });
                   }}
                   className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  title={block.type === "multiple_choice" ? "Mark as correct answer" : "Mark as correct"}
+                  title={block.type === "multiple_choice" ? t("blockConfig.markAsCorrect") : t("blockConfig.markAsCorrectMulti")}
                 />
                 <input
                   type="text"
@@ -441,7 +441,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               }}
               className="w-full px-4 py-2 text-sm text-blue-600 border border-blue-300 rounded-lg hover:bg-blue-50"
             >
-              + Add Option
+              {t("blockConfig.addOption")}
             </button>
           </div>
           </div>
@@ -453,17 +453,17 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Suggested Response
+              {t("blockConfig.suggestedResponse")}
             </label>
             <p className="text-xs text-gray-500 mb-2">
-              Enter a correct or example response. This will be used for LLM-based review and grading.
+              {t("blockConfig.suggestedResponseDescription")}
             </p>
             <textarea
               value={block.config?.placeholder || ""}
               onChange={(e) => updateConfig({ placeholder: e.target.value })}
               rows={4}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Enter suggested response text..."
+              placeholder={t("blockConfig.enterSuggestedResponse")}
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -1015,7 +1015,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                             };
                             updateConfig({ comparisonItems: updatedItems });
                           }}
-                          placeholder="Points (optional)"
+                          placeholder={t("blockConfig.pointsOptional")}
                           min="0"
                           className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
                         />
@@ -1171,7 +1171,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                                 };
                                 updateConfig({ comparisonItems: updatedItems });
                               }}
-                              placeholder="Suggested response (for AI grading)"
+                              placeholder={t("blockConfig.enterSuggestedResponsePlaceholder")}
                               className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white"
                             />
                             {/* AI Review Configuration for free text */}
@@ -1359,7 +1359,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Suggested Response
             </label>
             <p className="text-xs text-gray-500 mb-3">
-              Enter a correct or example response. This will be used for LLM-based review and grading. If both tabs are completed, both will be stored.
+              {t("blockConfig.suggestedResponseDescriptionBoth")}
             </p>
             
             {/* Tabs */}
@@ -1415,7 +1415,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                   onChange={(e) => updateConfig({ suggestedResponseText: e.target.value })}
                   rows={6}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter suggested response in plain text..."
+                  placeholder={t("blockConfig.enterSuggestedResponsePlain")}
                 />
               </div>
             )}
@@ -1454,7 +1454,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               Suggested Response
             </label>
             <p className="text-xs text-gray-500 mb-3">
-              Enter a correct or example response. This will be used for LLM-based review and grading. If both tabs are completed, both will be stored.
+              {t("blockConfig.suggestedResponseDescriptionBoth")}
             </p>
             
             {/* Tabs */}
@@ -1507,7 +1507,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
                   onChange={(e) => updateConfig({ suggestedResponseText: e.target.value })}
                   rows={6}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter suggested response in plain text..."
+                  placeholder={t("blockConfig.enterSuggestedResponsePlain")}
                 />
               </div>
             )}
@@ -1521,7 +1521,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
               className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
             />
             <label className="text-sm text-gray-700">
-              Display Mode - Render LaTeX in centered, larger format (for equations)
+              {t("blockConfig.displayMode")}
             </label>
           </div>
           
@@ -1532,7 +1532,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
       {/* Scoring */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Points
+          {t("blockConfig.points")}
         </label>
         <input
           type="number"
@@ -1547,7 +1547,7 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
           placeholder="0"
         />
         <p className="mt-1 text-xs text-gray-500">
-          Points awarded for this block (if scoring is enabled)
+          {t("blockConfig.pointsDescription")}
         </p>
       </div>
     </div>

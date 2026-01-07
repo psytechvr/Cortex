@@ -393,12 +393,12 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
         <div className="fixed inset-0 bg-white z-50 overflow-y-auto">
           <div className="p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">Review Submissions</h2>
+              <h2 className="text-xl font-semibold text-gray-900">{t("review.title")}</h2>
               <button
                 onClick={() => setShowReview(false)}
                 className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
               >
-                Back to Builder
+                {t("builder.backToBuilder")}
               </button>
             </div>
             <ReviewPage assessmentId={assessment?.id} />
