@@ -1,6 +1,5 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
-import OpenAI from "openai";
 
 export interface LLMModel {
   id: string;
@@ -24,41 +23,46 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
   }
 
   try {
-    console.log("[LLMService] Fetching OpenAI models using OpenAI SDK...");
+    console.log("[LLMService] Fetching OpenAI models using REST API...");
     console.log(`[LLMService] API key format check: starts with 'sk-' = ${apiKey.startsWith('sk-')}, length = ${apiKey.length}`);
     
-    // Initialize OpenAI client
-    const openai = new OpenAI({
-      apiKey: apiKey,
+    // Use direct REST API call as per OpenAI documentation
+    // GET https://api.openai.com/v1/models
+    const response = await fetch("https://api.openai.com/v1/models", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+      },
     });
 
-    console.log("[LLMService] OpenAI client initialized, calling models.list()...");
-    
-    // Use the SDK's models.list() method
-    // Note: models.list() returns a ModelsPage object with a data array, not an async iterator
-    const modelList = await openai.models.list();
-    
-    console.log("[LLMService] OpenAI SDK response received:", {
-      hasData: !!modelList.data,
-      dataType: Array.isArray(modelList.data) ? 'array' : typeof modelList.data,
-      dataLength: Array.isArray(modelList.data) ? modelList.data.length : 'N/A',
-      objectKeys: Object.keys(modelList),
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => response.statusText);
+      console.error(`[LLMService] OpenAI API error: ${response.status} ${errorText}`);
+      throw new Error(`OpenAI API error: ${response.status} ${errorText}`);
+    }
+
+    const data = await response.json();
+    console.log("[LLMService] OpenAI API response received:", {
+      object: data.object,
+      hasData: !!data.data,
+      dataType: Array.isArray(data.data) ? 'array' : typeof data.data,
+      dataLength: Array.isArray(data.data) ? data.data.length : 'N/A',
     });
     
     const models: LLMModel[] = [];
 
-    // Check if we have data
-    if (modelList.data && Array.isArray(modelList.data)) {
-      console.log(`[LLMService] OpenAI API returned ${modelList.data.length} total models`);
+    // Check if we have data array as per API documentation: { object: "list", data: [...] }
+    if (data.data && Array.isArray(data.data)) {
+      console.log(`[LLMService] OpenAI API returned ${data.data.length} total models`);
       
       // Log first few model IDs for debugging
-      if (modelList.data.length > 0) {
-        const sampleIds = modelList.data.slice(0, 5).map((m: any) => m.id);
+      if (data.data.length > 0) {
+        const sampleIds = data.data.slice(0, 10).map((m: any) => m.id);
         console.log(`[LLMService] Sample model IDs from API:`, sampleIds);
       }
       
       // Iterate through all models
-      for (const model of modelList.data) {
+      for (const model of data.data) {
         const id = model.id.toLowerCase();
         
         // Filter for chat-compatible models: GPT models, O1/O3/O4/O5 models, and other chat models
@@ -79,10 +83,10 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
         }
       }
       
-      console.log(`[LLMService] Filtered ${models.length} chat-compatible models from ${modelList.data.length} total models`);
+      console.log(`[LLMService] Filtered ${models.length} chat-compatible models from ${data.data.length} total models`);
     } else {
       console.warn("[LLMService] OpenAI API response missing 'data' array or data is not an array");
-      console.warn("[LLMService] Full response structure:", JSON.stringify(modelList, null, 2));
+      console.warn("[LLMService] Full response structure:", JSON.stringify(data, null, 2));
     }
 
     // Sort models by preference (newer models first)
@@ -105,7 +109,7 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
       return a.id.localeCompare(b.id);
     });
 
-    console.log(`[LLMService] Successfully fetched ${models.length} OpenAI models from API using SDK`);
+    console.log(`[LLMService] Successfully fetched ${models.length} OpenAI models from REST API`);
 
     // Ensure we have at least the default models
     if (models.length === 0) {

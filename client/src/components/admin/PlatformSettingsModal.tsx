@@ -549,11 +549,17 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       visionModel: llmConfig.visionModel || undefined,
       aiBuilderModel: llmConfig.aiBuilderModel || undefined,
     };
+    
+    // Only send language if it's different from the current saved value
+    // This prevents triggering unnecessary I18n updates
+    const currentLanguage = settings?.language || "en";
+    const languageToSend = language !== currentLanguage ? language : undefined;
+    
     updateSettings.mutate({
       llmConfig: configToSave,
       domainWhitelist: domainWhitelist,
       videoRecordingResolution: videoRecordingResolution,
-      language: language,
+      language: languageToSend,
       systemPrompts: systemPrompts,
     });
   };
