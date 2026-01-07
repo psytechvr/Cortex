@@ -424,6 +424,11 @@ export async function reviewBlockResponse(
     apiKey = isEncrypted(openaiConfig.apiKey) 
       ? decryptApiKey(openaiConfig.apiKey) 
       : openaiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     actualModel = model || openaiConfig.model || "gpt-4";
   } else if (provider === "googleGemini") {
     const geminiConfig = platformSettings.llmConfig.googleGemini;
@@ -433,6 +438,11 @@ export async function reviewBlockResponse(
     apiKey = isEncrypted(geminiConfig.apiKey) 
       ? decryptApiKey(geminiConfig.apiKey) 
       : geminiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     actualModel = model || geminiConfig.model || "gemini-pro";
   } else if (provider === "openRouter") {
     const openRouterConfig = platformSettings.llmConfig.openRouter;
@@ -442,6 +452,11 @@ export async function reviewBlockResponse(
     apiKey = isEncrypted(openRouterConfig.apiKey) 
       ? decryptApiKey(openRouterConfig.apiKey) 
       : openRouterConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     actualModel = model || openRouterConfig.defaultModel || "openai/gpt-4";
   } else {
     throw new Error(`Unsupported AI provider: ${provider}`);

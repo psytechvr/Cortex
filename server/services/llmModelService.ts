@@ -385,9 +385,14 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   // Fetch Gemini models if configured
   if (llmConfig.googleGemini?.enabled && llmConfig.googleGemini.apiKey) {
     try {
-      const apiKey = isEncrypted(llmConfig.googleGemini.apiKey)
+      let apiKey = isEncrypted(llmConfig.googleGemini.apiKey)
         ? decryptApiKey(llmConfig.googleGemini.apiKey)
         : llmConfig.googleGemini.apiKey;
+      
+      // Clean the API key: remove any whitespace, line breaks, or control characters
+      // This fixes issues where decrypted keys might have unexpected characters
+      apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+      
       result.googleGemini = await fetchGeminiModels(apiKey);
     } catch (error) {
       console.error("[LLMService] Failed to fetch Gemini models:", error);
@@ -403,9 +408,14 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   // Fetch OpenRouter models if configured
   if (llmConfig.openRouter?.enabled && llmConfig.openRouter.apiKey) {
     try {
-      const apiKey = isEncrypted(llmConfig.openRouter.apiKey)
+      let apiKey = isEncrypted(llmConfig.openRouter.apiKey)
         ? decryptApiKey(llmConfig.openRouter.apiKey)
         : llmConfig.openRouter.apiKey;
+      
+      // Clean the API key: remove any whitespace, line breaks, or control characters
+      // This fixes issues where decrypted keys might have unexpected characters
+      apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+      
       result.openRouter = await fetchOpenRouterModels(apiKey);
     } catch (error) {
       console.error("[LLMService] Failed to fetch OpenRouter models:", error);

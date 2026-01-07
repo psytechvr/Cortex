@@ -271,6 +271,11 @@ export async function analyzeBlockResponseVideo(
     apiKey = isEncrypted(openaiConfig.apiKey)
       ? decryptApiKey(openaiConfig.apiKey)
       : openaiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     actualModel = model || openaiConfig.model || "gpt-4-vision-preview";
   } else if (provider === "googleGemini") {
     const geminiConfig = platformSettings.llmConfig.googleGemini;
@@ -280,6 +285,11 @@ export async function analyzeBlockResponseVideo(
     apiKey = isEncrypted(geminiConfig.apiKey)
       ? decryptApiKey(geminiConfig.apiKey)
       : geminiConfig.apiKey;
+    
+    // Clean the API key: remove any whitespace, line breaks, or control characters
+    // This fixes issues where decrypted keys might have unexpected characters
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+    
     // Default to gemini-2.5-pro or gemini-1.5-pro if model not specified
     actualModel = model || geminiConfig.model || "gemini-2.5-pro";
   } else {

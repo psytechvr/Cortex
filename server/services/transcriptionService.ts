@@ -136,9 +136,13 @@ export async function transcribeBlockResponse(
     throw new Error("OpenAI is not configured or API key is missing. Whisper API requires OpenAI API key.");
   }
 
-  const apiKey = isEncrypted(platformSettings.llmConfig.openai.apiKey)
+  let apiKey = isEncrypted(platformSettings.llmConfig.openai.apiKey)
     ? decryptApiKey(platformSettings.llmConfig.openai.apiKey)
     : platformSettings.llmConfig.openai.apiKey;
+
+  // Clean the API key: remove any whitespace, line breaks, or control characters
+  // This fixes issues where decrypted keys might have unexpected characters
+  apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
 
   // Determine if it's video or audio
   const isVideo = mimeType.includes("video");

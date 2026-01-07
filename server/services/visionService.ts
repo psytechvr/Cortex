@@ -42,6 +42,10 @@ export async function compareFaceImages(
     throw new Error(`No API key configured for ${provider}`);
   }
 
+  // Clean the API key: remove any whitespace, line breaks, or control characters
+  // This fixes issues where decrypted keys might have unexpected characters
+  apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
+
   // Remove data URL prefix if present
   const cleanImage1 = image1Base64.replace(/^data:image\/[a-z]+;base64,/, "");
   const cleanImage2 = image2Base64.replace(/^data:image\/[a-z]+;base64,/, "");
@@ -213,6 +217,10 @@ export async function extractNameFromPhotoId(
   if (!apiKey) {
     throw new Error(`No API key configured for ${provider}`);
   }
+
+  // Clean the API key: remove any whitespace, line breaks, or control characters
+  // This fixes issues where decrypted keys might have unexpected characters
+  apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
 
   // Remove data URL prefix if present
   const cleanImage = photoIdBase64.replace(/^data:image\/[a-z]+;base64,/, "");
