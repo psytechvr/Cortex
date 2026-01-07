@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
 import AlertModal from "../common/AlertModal";
+import BookmarkTab from "../common/BookmarkTab";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Folder, FolderPlus, FileText, Plus, ChevronRight, ChevronDown, Trash2, Edit2, Menu, X, Settings, LogOut, Copy, Move, Building2, ChevronDown as ChevronDownIcon, BarChart3, Home } from "lucide-react";
 import type { Campaign, Project, Assessment } from "@shared/schema";
@@ -608,49 +609,56 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   };
 
   return (
-    <div className="h-screen flex relative">
-      {/* Collapsed State - Show button to reopen */}
-      {sidebarCollapsed && (
-        <button
-          onClick={() => setSidebarCollapsed(false)}
-          className="absolute left-0 top-4 z-20 p-2 bg-white border border-gray-200 rounded-r-lg shadow-md hover:bg-gray-50 transition-all duration-300"
-          title="Show Projects sidebar"
-        >
-          <Menu className="w-5 h-5 text-gray-600" />
-        </button>
-      )}
-
-      {/* Sidebar */}
-      <div className={`${sidebarCollapsed ? 'w-0' : 'w-80'} bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative`}>
-        {/* Logo at top of sidebar */}
-        {!sidebarCollapsed && (
-          <div className="px-4 py-2 border-b border-gray-200 flex-shrink-0 flex items-center justify-center gap-3">
-            <img 
-              src="/faro-logo.png" 
-              alt="Faro" 
-              className="h-auto"
-              style={{ width: '174px' }}
+    <div className="h-screen flex flex-col relative">
+      {/* Header with Logo, Home, and Bookmark Tabs */}
+      <div className="bg-white border-b border-gray-200 px-4 py-2 flex-shrink-0 relative">
+        <div className="flex items-center justify-between">
+          <img 
+            src="/faro-logo.png" 
+            alt="Faro" 
+            className="h-auto"
+            style={{ width: '174px' }}
+          />
+          <button
+            onClick={() => {
+              // Clear any selected assessment to return to home (assessment list)
+              setSelectedAssessment(null);
+              if (onSelectAssessment) {
+                onSelectAssessment(null, { openInReview: false });
+              }
+            }}
+            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+            title="Return to home"
+          >
+            <Home className="w-5 h-5 text-gray-600" />
+          </button>
+        </div>
+        {/* Bookmark tabs at bottom edge */}
+        <div className="absolute bottom-0 left-0 right-0 flex gap-2" style={{ transform: 'translateY(100%)' }}>
+          <BookmarkTab 
+            label="Sidebar" 
+            isExpanded={!sidebarCollapsed} 
+            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
+            position="left" 
+          />
+          {!selectedAssessment && (
+            <BookmarkTab 
+              label="Assessments" 
+              isExpanded={!assessmentsListCollapsed} 
+              onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
+              position="center" 
             />
-            <button
-              onClick={() => {
-                // Clear any selected assessment to return to home (assessment list)
-                setSelectedAssessment(null);
-                if (onSelectAssessment) {
-                  onSelectAssessment(null, { openInReview: false });
-                }
-              }}
-              className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
-              title="Return to home"
-            >
-              <Home className="w-5 h-5 text-gray-600" />
-            </button>
-          </div>
-        )}
-        
-        <div className="p-4 border-b border-gray-200 flex-shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            {!sidebarCollapsed && (
-              <>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Sidebar */}
+        {!sidebarCollapsed && (
+          <div className="w-80 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
+            <div className="p-4 border-b border-gray-200 flex-shrink-0">
+              <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => setProjectsSectionCollapsed(!projectsSectionCollapsed)}
                   className="flex items-center gap-2 flex-1 text-left hover:bg-gray-50 rounded-lg p-2 -ml-2 -mr-2"
@@ -672,17 +680,9 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
                       <FolderPlus className="w-5 h-5" />
                     </button>
                   )}
-                  <button
-                    onClick={() => setSidebarCollapsed(true)}
-                    className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                    title="Hide sidebar"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
                 </div>
-              </>
-            )}
-          </div>
+              </div>
+            </div>
           
           {showCreateCampaign && (
             <div className="mb-3 p-2 bg-gray-50 rounded border border-gray-200">
@@ -725,9 +725,9 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
               </div>
             </div>
           )}
-        </div>
+            </div>
 
-        {!sidebarCollapsed && !projectsSectionCollapsed && (
+            {!projectsSectionCollapsed && (
           <div className="flex-1 overflow-y-auto p-2">
           {/* Super Admin Hierarchical View */}
           {isSuperAdmin ? (
@@ -1318,50 +1318,24 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
             </button>
           </div>
         )}
-      </div>
+        </div>
+        )}
 
-      {/* Main Content Area - Only show when no assessment is selected */}
-      {!selectedAssessment && (
-        <div className="relative flex">
-          {/* Collapsed State - Show button to reopen */}
-          {assessmentsListCollapsed && (
-            <button
-              onClick={() => setAssessmentsListCollapsed(false)}
-              className="absolute left-0 top-4 z-20 p-2 bg-white border border-gray-200 rounded-r-lg shadow-md hover:bg-gray-50 transition-all duration-300"
-              title="Show Assessments"
-            >
-              <Menu className="w-5 h-5 text-gray-600" />
-            </button>
-          )}
-
-          {/* Content Area */}
+        {/* AssessmentList - Only show when no assessment is selected */}
+        {!selectedAssessment && (
           <div className={`${assessmentsListCollapsed ? 'w-0 overflow-hidden' : 'flex-1'} bg-gray-50 transition-all duration-300`}>
             {!assessmentsListCollapsed && (
-              <>
-                {/* Header with title and X button */}
-                <div className="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-900">{t("assessmentList.title")}</h2>
-                  <button
-                    onClick={() => setAssessmentsListCollapsed(true)}
-                    className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                    title="Hide assessments"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                {/* AssessmentList component */}
-                <AssessmentList 
-                  onSelectAssessment={(assessment) => {
-                    if (onSelectAssessment) {
-                      onSelectAssessment(assessment, { openInReview: true });
-                    }
-                  }}
-                />
-              </>
+              <AssessmentList 
+                onSelectAssessment={(assessment) => {
+                  if (onSelectAssessment) {
+                    onSelectAssessment(assessment, { openInReview: true });
+                  }
+                }}
+              />
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Assessment Settings Modal */}
       {settingsAssessment && (

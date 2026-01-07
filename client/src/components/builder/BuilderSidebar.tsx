@@ -1,16 +1,13 @@
-import { useState } from "react";
-import { Plus, Menu, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { Block } from "@shared/schema";
 
 interface BuilderSidebarProps {
   onAddBlock: (type: Block["type"]) => void;
+  collapsed?: boolean;
 }
 
-export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {
+export default function BuilderSidebar({ onAddBlock, collapsed = false }: BuilderSidebarProps) {
   const { t } = useTranslation();
-  const [collapsed, setCollapsed] = useState(false);
 
   const blockTypes: Array<{ type: Block["type"]; label: string; icon: string; description: string }> = [
     { type: "multiple_choice", label: t("assessmentBuilder.blockTypes.multipleChoice"), icon: "○", description: t("assessmentBuilder.blockDescriptions.multipleChoice") },
@@ -25,35 +22,15 @@ export default function BuilderSidebar({ onAddBlock }: BuilderSidebarProps) {
   ];
 
   return (
-    <div className="relative flex">
-      {/* Collapsed State - Show button to reopen */}
-      {collapsed && (
-        <button
-          onClick={() => setCollapsed(false)}
-          className="absolute left-0 top-4 z-20 p-2 bg-white border border-gray-200 rounded-r-lg shadow-md hover:bg-gray-50 transition-all duration-300"
-          title="Show Add Block sidebar"
-        >
-          <Menu className="w-5 h-5 text-gray-600" />
-        </button>
-      )}
-
-      {/* Sidebar Content */}
-      <div className={`${collapsed ? 'w-0' : 'w-64'} bg-white border-r border-gray-200 p-4 overflow-y-auto transition-all duration-300 flex flex-col h-screen relative`}>
-        {!collapsed && (
-          <>
-            <div className="mb-6 flex-shrink-0 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("assessmentBuilder.addBlock")}</h2>
-                <p className="text-sm text-gray-600">{t("assessmentBuilder.addBlockDescription")}</p>
-              </div>
-              <button
-                onClick={() => setCollapsed(true)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                title="Hide sidebar"
-              >
-                <X className="w-4 h-4" />
-              </button>
+    <div className={`${collapsed ? 'w-0' : 'w-64'} bg-white border-r border-gray-200 p-4 overflow-y-auto transition-all duration-300 flex flex-col h-full relative`}>
+      {!collapsed && (
+        <>
+          <div className="mb-6 flex-shrink-0">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("assessmentBuilder.addBlock")}</h2>
+              <p className="text-sm text-gray-600">{t("assessmentBuilder.addBlockDescription")}</p>
             </div>
+          </div>
 
             <div className="flex-1 overflow-y-auto space-y-2">
               {blockTypes.map((blockType) => (
