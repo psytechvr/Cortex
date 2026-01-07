@@ -398,10 +398,11 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
       });
       throw new Error("OpenAI is not configured or API key is missing");
     }
+    console.log(`[AIAssessmentService] OpenAI config check: enabled=${openaiConfig.enabled}, hasApiKey=${!!openaiConfig.apiKey}, isEncrypted=${openaiConfig.apiKey ? isEncrypted(openaiConfig.apiKey) : false}`);
     apiKey = isEncrypted(openaiConfig.apiKey) 
-      ? decryptApiKey(openaiConfig.apiKey) 
+      ? (console.log("[AIAssessmentService] Decrypting OpenAI API key..."), decryptApiKey(openaiConfig.apiKey))
       : openaiConfig.apiKey;
-    console.log(`[AIAssessmentService] Using OpenAI with model: ${actualModel}, API key length: ${apiKey ? apiKey.length : 0}`);
+    console.log(`[AIAssessmentService] Using OpenAI with model: ${actualModel}, API key length: ${apiKey ? apiKey.length : 0}, starts with 'sk-': ${apiKey.startsWith('sk-')}`);
     // If model is "openai/gpt-4", extract just "gpt-4"
     if (actualModel.startsWith("openai/")) {
       actualModel = actualModel.replace("openai/", "");

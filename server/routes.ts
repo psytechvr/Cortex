@@ -3505,9 +3505,9 @@ export async function registerRoutes(app: Express): Promise<void> {
           // Only encrypt if a new key is provided and it's not already encrypted
           apiKey: llmConfig.openai.apiKey 
             ? (isEncrypted(llmConfig.openai.apiKey) 
-                ? llmConfig.openai.apiKey 
-                : encryptApiKey(llmConfig.openai.apiKey))
-            : currentLlmConfig.openai?.apiKey,
+                ? (console.log("[Routes] OpenAI API key already encrypted, preserving"), llmConfig.openai.apiKey)
+                : (console.log("[Routes] Encrypting new OpenAI API key, length:", llmConfig.openai.apiKey.length), encryptApiKey(llmConfig.openai.apiKey)))
+            : (console.log("[Routes] No new OpenAI API key provided, preserving existing:", currentLlmConfig.openai?.apiKey ? "exists" : "missing"), currentLlmConfig.openai?.apiKey),
         } : currentLlmConfig.openai,
         googleGemini: llmConfig.googleGemini ? {
           enabled: llmConfig.googleGemini.enabled ?? currentLlmConfig.googleGemini?.enabled ?? false,
@@ -3559,31 +3559,41 @@ export async function registerRoutes(app: Express): Promise<void> {
       if (llmConfig) {
         const isSuperAdmin = await storage.isSuperAdmin(userId);
         if (isSuperAdmin) {
-          // Validate that at least one API key is configured before copying
-          const hasApiKey = 
-            encryptedLlmConfig.openai?.apiKey ||
-            encryptedLlmConfig.googleGemini?.apiKey ||
-            encryptedLlmConfig.openRouter?.apiKey;
+          // Fetch the saved settings to get the actual saved config (with preserved encrypted keys)
+          // This is important because the request payload might have undefined for keys that weren't changed
+          const savedSettings = await storage.getPlatformSettings(clientId);
+          const savedLlmConfig = savedSettings?.llmConfig;
           
-          // Only copy if we have at least one API key, or if we're updating models/visionModel/aiBuilderModel
-          const hasModelConfig = 
-            encryptedLlmConfig.visionModel ||
-            encryptedLlmConfig.aiBuilderModel ||
-            encryptedLlmConfig.openai?.model ||
-            encryptedLlmConfig.googleGemini?.model ||
-            encryptedLlmConfig.openRouter?.defaultModel;
-          
-          if (hasApiKey || hasModelConfig) {
-            console.log("[Routes] Super admin saving LLM config, copying to all clients");
-            try {
-              await storage.copyLlmConfigToAllClients(encryptedLlmConfig);
-              console.log("[Routes] Successfully copied LLM config to all clients");
-            } catch (copyError: any) {
-              // Log error but don't fail the request - the super admin's own settings were saved
-              console.error("[Routes] Error copying LLM config to all clients:", copyError);
-            }
+          if (!savedLlmConfig) {
+            console.warn("[Routes] No LLM config found in saved settings, skipping copy");
           } else {
-            console.log("[Routes] Skipping copy to all clients: No API keys or model config provided");
+            // Validate that at least one API key is configured before copying
+            const hasApiKey = 
+              savedLlmConfig.openai?.apiKey ||
+              savedLlmConfig.googleGemini?.apiKey ||
+              savedLlmConfig.openRouter?.apiKey;
+            
+            // Only copy if we have at least one API key, or if we're updating models/visionModel/aiBuilderModel
+            const hasModelConfig = 
+              savedLlmConfig.visionModel ||
+              savedLlmConfig.aiBuilderModel ||
+              savedLlmConfig.openai?.model ||
+              savedLlmConfig.googleGemini?.model ||
+              savedLlmConfig.openRouter?.defaultModel;
+            
+            if (hasApiKey || hasModelConfig) {
+              console.log("[Routes] Super admin saving LLM config, copying to all clients using saved settings");
+              try {
+                // Use the saved LLM config (which has preserved encrypted keys) instead of request payload
+                await storage.copyLlmConfigToAllClients(savedLlmConfig);
+                console.log("[Routes] Successfully copied LLM config to all clients");
+              } catch (copyError: any) {
+                // Log error but don't fail the request - the super admin's own settings were saved
+                console.error("[Routes] Error copying LLM config to all clients:", copyError);
+              }
+            } else {
+              console.log("[Routes] Skipping copy to all clients: No API keys or model config in saved settings");
+            }
           }
         }
       }

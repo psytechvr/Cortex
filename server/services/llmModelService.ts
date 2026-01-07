@@ -25,26 +25,43 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
 
   try {
     console.log("[LLMService] Fetching OpenAI models using OpenAI SDK...");
+    console.log(`[LLMService] API key format check: starts with 'sk-' = ${apiKey.startsWith('sk-')}, length = ${apiKey.length}`);
     
     // Initialize OpenAI client
     const openai = new OpenAI({
       apiKey: apiKey,
     });
 
+    console.log("[LLMService] OpenAI client initialized, calling models.list()...");
+    
     // Use the SDK's models.list() method
     // Note: models.list() returns a ModelsPage object with a data array, not an async iterator
     const modelList = await openai.models.list();
+    
+    console.log("[LLMService] OpenAI SDK response received:", {
+      hasData: !!modelList.data,
+      dataType: Array.isArray(modelList.data) ? 'array' : typeof modelList.data,
+      dataLength: Array.isArray(modelList.data) ? modelList.data.length : 'N/A',
+      objectKeys: Object.keys(modelList),
+    });
+    
     const models: LLMModel[] = [];
 
     // Check if we have data
     if (modelList.data && Array.isArray(modelList.data)) {
       console.log(`[LLMService] OpenAI API returned ${modelList.data.length} total models`);
       
+      // Log first few model IDs for debugging
+      if (modelList.data.length > 0) {
+        const sampleIds = modelList.data.slice(0, 5).map((m: any) => m.id);
+        console.log(`[LLMService] Sample model IDs from API:`, sampleIds);
+      }
+      
       // Iterate through all models
       for (const model of modelList.data) {
         const id = model.id.toLowerCase();
         
-        // Filter for chat-compatible models: GPT models, O1/O3/O4 models, and other chat models
+        // Filter for chat-compatible models: GPT models, O1/O3/O4/O5 models, and other chat models
         if (
           id.startsWith("gpt-") ||
           id.startsWith("o1-") ||
@@ -61,8 +78,11 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
           });
         }
       }
+      
+      console.log(`[LLMService] Filtered ${models.length} chat-compatible models from ${modelList.data.length} total models`);
     } else {
-      console.warn("[LLMService] OpenAI API response missing 'data' array:", modelList);
+      console.warn("[LLMService] OpenAI API response missing 'data' array or data is not an array");
+      console.warn("[LLMService] Full response structure:", JSON.stringify(modelList, null, 2));
     }
 
     // Sort models by preference (newer models first)
@@ -102,17 +122,27 @@ async function fetchOpenAIModels(apiKey: string): Promise<LLMModel[]> {
   } catch (error) {
     console.error("[LLMService] Error fetching OpenAI models:", error);
     if (error instanceof Error) {
-      console.error("[LLMService] Error details:", error.message);
+      console.error("[LLMService] Error name:", error.name);
+      console.error("[LLMService] Error message:", error.message);
       if (error.stack) {
         console.error("[LLMService] Stack trace:", error.stack);
       }
       // Check for specific OpenAI SDK errors
-      if ('status' in error) {
-        console.error("[LLMService] OpenAI API status:", (error as any).status);
+      const errorAny = error as any;
+      if ('status' in errorAny) {
+        console.error("[LLMService] OpenAI API status:", errorAny.status);
       }
-      if ('code' in error) {
-        console.error("[LLMService] OpenAI API error code:", (error as any).code);
+      if ('code' in errorAny) {
+        console.error("[LLMService] OpenAI API error code:", errorAny.code);
       }
+      if ('response' in errorAny) {
+        console.error("[LLMService] OpenAI API response:", errorAny.response);
+      }
+      if ('error' in errorAny) {
+        console.error("[LLMService] OpenAI API error object:", JSON.stringify(errorAny.error, null, 2));
+      }
+    } else {
+      console.error("[LLMService] Unknown error type:", typeof error, error);
     }
     // Return default models on error
     console.warn("[LLMService] Using default OpenAI models due to exception - check logs above for details");
@@ -300,10 +330,17 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   // Fetch OpenAI models if configured
   if (llmConfig.openai?.enabled && llmConfig.openai.apiKey) {
     try {
+      console.log(`[LLMService] OpenAI enabled for client ${clientId}, checking API key...`);
+      console.log(`[LLMService] API key is encrypted: ${isEncrypted(llmConfig.openai.apiKey)}`);
+      console.log(`[LLMService] API key length (encrypted): ${llmConfig.openai.apiKey.length}`);
+      
       const apiKey = isEncrypted(llmConfig.openai.apiKey)
-        ? decryptApiKey(llmConfig.openai.apiKey)
+        ? (console.log("[LLMService] Decrypting OpenAI API key..."), decryptApiKey(llmConfig.openai.apiKey))
         : llmConfig.openai.apiKey;
-      console.log(`[LLMService] Fetching OpenAI models for client ${clientId}, API key length: ${apiKey ? apiKey.length : 0}`);
+      
+      console.log(`[LLMService] Decrypted API key length: ${apiKey ? apiKey.length : 0}`);
+      console.log(`[LLMService] API key format check: starts with 'sk-' = ${apiKey.startsWith('sk-')}`);
+      
       result.openai = await fetchOpenAIModels(apiKey);
       console.log(`[LLMService] Successfully fetched ${result.openai.length} OpenAI models for client ${clientId}`);
     } catch (error) {
@@ -321,7 +358,7 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
       ];
     }
   } else {
-    console.log(`[LLMService] OpenAI not enabled or no API key for client ${clientId}`);
+    console.log(`[LLMService] OpenAI not enabled (${llmConfig.openai?.enabled}) or no API key (${!!llmConfig.openai?.apiKey}) for client ${clientId}`);
   }
 
   // Fetch Gemini models if configured

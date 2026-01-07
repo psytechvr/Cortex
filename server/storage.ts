@@ -1178,11 +1178,73 @@ export class Storage {
     }
   }
 
+  /**
+   * Helper function to merge LLM config intelligently, preserving existing API keys
+   */
+  private mergeLlmConfig(
+    existing: PlatformSettings['llmConfig'] | null | undefined,
+    incoming: PlatformSettings['llmConfig'] | null | undefined
+  ): PlatformSettings['llmConfig'] {
+    if (!incoming) return existing || {};
+    if (!existing) return incoming;
+
+    return {
+      openai: incoming.openai
+        ? {
+            enabled: incoming.openai.enabled ?? existing.openai?.enabled ?? false,
+            model: incoming.openai.model || existing.openai?.model || "gpt-4",
+            // Only overwrite apiKey if provided, otherwise preserve existing
+            apiKey: incoming.openai.apiKey !== undefined ? incoming.openai.apiKey : existing.openai?.apiKey,
+          }
+        : existing.openai,
+      googleGemini: incoming.googleGemini
+        ? {
+            enabled: incoming.googleGemini.enabled ?? existing.googleGemini?.enabled ?? false,
+            model: incoming.googleGemini.model || existing.googleGemini?.model || "gemini-pro",
+            apiKey: incoming.googleGemini.apiKey !== undefined ? incoming.googleGemini.apiKey : existing.googleGemini?.apiKey,
+          }
+        : existing.googleGemini,
+      openRouter: incoming.openRouter
+        ? {
+            enabled: incoming.openRouter.enabled ?? existing.openRouter?.enabled ?? false,
+            defaultModel: incoming.openRouter.defaultModel || existing.openRouter?.defaultModel || "openai/gpt-4",
+            apiKey: incoming.openRouter.apiKey !== undefined ? incoming.openRouter.apiKey : existing.openRouter?.apiKey,
+          }
+        : existing.openRouter,
+      visionModel: incoming.visionModel !== undefined ? incoming.visionModel : existing.visionModel,
+      aiBuilderModel: incoming.aiBuilderModel !== undefined ? incoming.aiBuilderModel : existing.aiBuilderModel,
+    };
+  }
+
   async upsertPlatformSettings(
     clientId: string,
     settings: Partial<Omit<InsertPlatformSettings, "clientId">>
   ): Promise<PlatformSettings> {
     try {
+      // Get existing settings to merge with
+      const existing = await this.getPlatformSettings(clientId);
+
+      // Build update object, only including fields that are provided (not undefined)
+      const updateFields: any = {
+        updatedAt: new Date(),
+      };
+
+      // Only update fields that are explicitly provided
+      if (settings.branding !== undefined) updateFields.branding = settings.branding;
+      if (settings.domain !== undefined) updateFields.domain = settings.domain;
+      if (settings.emailTemplates !== undefined) updateFields.emailTemplates = settings.emailTemplates;
+      if (settings.storageProvider !== undefined) updateFields.storageProvider = settings.storageProvider;
+      if (settings.storageConfig !== undefined) updateFields.storageConfig = settings.storageConfig;
+      if (settings.domainWhitelist !== undefined) updateFields.domainWhitelist = settings.domainWhitelist;
+      if (settings.videoRecordingResolution !== undefined) updateFields.videoRecordingResolution = settings.videoRecordingResolution;
+      if (settings.systemPrompts !== undefined) updateFields.systemPrompts = settings.systemPrompts;
+      if (settings.language !== undefined) updateFields.language = settings.language;
+
+      // Merge LLM config intelligently to preserve existing API keys
+      if (settings.llmConfig !== undefined) {
+        updateFields.llmConfig = this.mergeLlmConfig(existing?.llmConfig, settings.llmConfig);
+      }
+
       const [result] = await db
         .insert(platformSettings)
         .values({
@@ -1192,10 +1254,7 @@ export class Storage {
         } as InsertPlatformSettings)
         .onConflictDoUpdate({
           target: platformSettings.clientId,
-          set: {
-            ...settings,
-            updatedAt: new Date(),
-          },
+          set: updateFields,
         })
         .returning();
       return result;
@@ -1206,6 +1265,21 @@ export class Storage {
         console.warn("[Storage] Language column doesn't exist yet, retrying without language field");
         // Retry without the language field
         const { language, ...settingsWithoutLanguage } = settings;
+        const existing = await this.getPlatformSettings(clientId);
+        const updateFieldsWithoutLanguage: any = {
+          updatedAt: new Date(),
+        };
+        if (settingsWithoutLanguage.branding !== undefined) updateFieldsWithoutLanguage.branding = settingsWithoutLanguage.branding;
+        if (settingsWithoutLanguage.domain !== undefined) updateFieldsWithoutLanguage.domain = settingsWithoutLanguage.domain;
+        if (settingsWithoutLanguage.emailTemplates !== undefined) updateFieldsWithoutLanguage.emailTemplates = settingsWithoutLanguage.emailTemplates;
+        if (settingsWithoutLanguage.storageProvider !== undefined) updateFieldsWithoutLanguage.storageProvider = settingsWithoutLanguage.storageProvider;
+        if (settingsWithoutLanguage.storageConfig !== undefined) updateFieldsWithoutLanguage.storageConfig = settingsWithoutLanguage.storageConfig;
+        if (settingsWithoutLanguage.domainWhitelist !== undefined) updateFieldsWithoutLanguage.domainWhitelist = settingsWithoutLanguage.domainWhitelist;
+        if (settingsWithoutLanguage.videoRecordingResolution !== undefined) updateFieldsWithoutLanguage.videoRecordingResolution = settingsWithoutLanguage.videoRecordingResolution;
+        if (settingsWithoutLanguage.systemPrompts !== undefined) updateFieldsWithoutLanguage.systemPrompts = settingsWithoutLanguage.systemPrompts;
+        if (settingsWithoutLanguage.llmConfig !== undefined) {
+          updateFieldsWithoutLanguage.llmConfig = this.mergeLlmConfig(existing?.llmConfig, settingsWithoutLanguage.llmConfig);
+        }
         const [result] = await db
           .insert(platformSettings)
           .values({
@@ -1215,10 +1289,7 @@ export class Storage {
           } as InsertPlatformSettings)
           .onConflictDoUpdate({
             target: platformSettings.clientId,
-            set: {
-              ...settingsWithoutLanguage,
-              updatedAt: new Date(),
-            },
+            set: updateFieldsWithoutLanguage,
           })
           .returning();
         return result;
