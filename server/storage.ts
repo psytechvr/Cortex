@@ -10,6 +10,7 @@ import {
   clients,
   users,
   platformSettings,
+  platformSettingsGlobal,
   clientUsers,
   userAccessPermissions,
   userInvites,
@@ -37,6 +38,8 @@ import {
   type InsertWebhookEvent,
   type Client,
   type InsertClient,
+  type PlatformSettingsGlobal,
+  type InsertPlatformSettingsGlobal,
   type PlatformSettings,
   type InsertPlatformSettings,
   type User,
@@ -1176,6 +1179,46 @@ export class Storage {
       // Re-throw other errors
       throw error;
     }
+  }
+
+  // Global Platform Settings (singleton) methods
+  async getGlobalPlatformSettings(): Promise<PlatformSettingsGlobal | null> {
+    const [settings] = await db
+      .select()
+      .from(platformSettingsGlobal)
+      .where(eq(platformSettingsGlobal.key, "global"))
+      .limit(1);
+    return settings || null;
+  }
+
+  async upsertGlobalPlatformSettings(
+    settings: Partial<Omit<InsertPlatformSettingsGlobal, "key">>
+  ): Promise<PlatformSettingsGlobal> {
+    // Get existing global settings to merge llmConfig safely
+    const existing = await this.getGlobalPlatformSettings();
+
+    const updateFields: any = {
+      updatedAt: new Date(),
+    };
+
+    if (settings.llmConfig !== undefined) {
+      updateFields.llmConfig = this.mergeLlmConfig(existing?.llmConfig, settings.llmConfig);
+    }
+
+    const [result] = await db
+      .insert(platformSettingsGlobal)
+      .values({
+        key: "global",
+        ...settings,
+        updatedAt: new Date(),
+      } as InsertPlatformSettingsGlobal)
+      .onConflictDoUpdate({
+        target: platformSettingsGlobal.key,
+        set: updateFields,
+      })
+      .returning();
+
+    return result;
   }
 
   /**

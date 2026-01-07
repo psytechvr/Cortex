@@ -377,11 +377,13 @@ async function generateWithOpenRouter(
 export async function generateAIAssessment(params: GenerateAssessmentParams): Promise<{ assessmentId: string; blocksCreated: number }> {
   const { clientId, projectId, name, aiBuilderModel } = params;
 
-  // Get platform settings to retrieve API keys
-  const platformSettings = await storage.getPlatformSettings(clientId);
-  if (!platformSettings?.llmConfig) {
-    throw new Error("Platform settings not found");
+  // Global platform settings to retrieve API keys/models
+  const globalSettings = await storage.getGlobalPlatformSettings();
+  if (!globalSettings?.llmConfig) {
+    throw new Error("Global platform settings not found");
   }
+  // Client platform settings for client-scoped system prompts (non-secret)
+  const clientSettings = await storage.getPlatformSettings(clientId);
 
   // Determine provider and get API key
   const provider = getProviderFromModel(aiBuilderModel);
@@ -389,7 +391,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
   let actualModel = aiBuilderModel;
 
   if (provider === "openai") {
-    const openaiConfig = platformSettings.llmConfig.openai;
+    const openaiConfig = globalSettings.llmConfig.openai;
     if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
       console.error("[AIAssessmentService] OpenAI config check:", {
         enabled: openaiConfig?.enabled,
@@ -408,7 +410,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
       actualModel = actualModel.replace("openai/", "");
     }
   } else if (provider === "googleGemini") {
-    const geminiConfig = platformSettings.llmConfig.googleGemini;
+    const geminiConfig = globalSettings.llmConfig.googleGemini;
     if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
       throw new Error("Google Gemini is not configured or API key is missing");
     }
@@ -416,7 +418,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
       ? decryptApiKey(geminiConfig.apiKey) 
       : geminiConfig.apiKey;
   } else if (provider === "openRouter") {
-    const openRouterConfig = platformSettings.llmConfig.openRouter;
+    const openRouterConfig = globalSettings.llmConfig.openRouter;
     if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
       throw new Error("OpenRouter is not configured or API key is missing");
     }
@@ -428,7 +430,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
   }
 
   // Generate prompt - use stored prompt or default
-  const storedPrompt = platformSettings.systemPrompts?.assessmentGeneration;
+  const storedPrompt = clientSettings?.systemPrompts?.assessmentGeneration;
   const basePrompt = storedPrompt || generateAssessmentPrompt(params);
   
   // Replace placeholders in stored prompt if it's a template
@@ -524,7 +526,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
 
       // For video_response and audio_response blocks, ensure aiReviewPrompt is set
       if ((blockData.type === "video_response" || blockData.type === "audio_response") && !config.aiReviewPrompt) {
-        const storedMediaPrompt = platformSettings.systemPrompts?.mediaResponseReview;
+        const storedMediaPrompt = clientSettings?.systemPrompts?.mediaResponseReview;
         const mediaPrompt = storedMediaPrompt 
           ? storedMediaPrompt.replace(/{level}/g, params.level)
           : generateReviewPromptForMediaResponse(params.level);

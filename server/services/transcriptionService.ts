@@ -131,7 +131,7 @@ export async function transcribeBlockResponse(
   mimeType: string
 ): Promise<string> {
   // Get OpenAI API key from platform settings
-  const platformSettings = await storage.getPlatformSettings(clientId);
+  const platformSettings = await storage.getGlobalPlatformSettings();
   if (!platformSettings?.llmConfig?.openai?.enabled || !platformSettings.llmConfig.openai.apiKey) {
     throw new Error("OpenAI is not configured or API key is missing. Whisper API requires OpenAI API key.");
   }

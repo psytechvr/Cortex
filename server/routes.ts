@@ -2345,8 +2345,8 @@ export async function registerRoutes(app: Express): Promise<void> {
       }
 
       // Get AI builder model from platform settings
-      const platformSettings = await storage.getPlatformSettings(clientId);
-      const aiBuilderModel = platformSettings?.llmConfig?.aiBuilderModel;
+      const globalSettings = await storage.getGlobalPlatformSettings();
+      const aiBuilderModel = globalSettings?.llmConfig?.aiBuilderModel;
       
       if (!aiBuilderModel) {
         return res.status(400).json({ 
@@ -3336,6 +3336,19 @@ export async function registerRoutes(app: Express): Promise<void> {
       const clientId = req.user.clientId;
       console.log("[Routes] GET /platform-settings: Fetching settings for clientId:", clientId);
       const settings = await storage.getPlatformSettings(clientId);
+      // Global LLM config (API keys + model selections) is stored in platform_settings_global
+      let globalSettings = await storage.getGlobalPlatformSettings();
+      if (!globalSettings) {
+        globalSettings = await storage.upsertGlobalPlatformSettings({
+          llmConfig: {
+            openai: { enabled: false, model: "gpt-4" },
+            googleGemini: { enabled: false, model: "gemini-pro" },
+            openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+            visionModel: "",
+            aiBuilderModel: "",
+          },
+        });
+      }
       console.log("[Routes] GET /platform-settings: Settings fetched:", {
         hasSettings: !!settings,
         hasLlmConfig: !!settings?.llmConfig,
@@ -3348,13 +3361,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         let defaultSettings;
         try {
           defaultSettings = await storage.upsertPlatformSettings(clientId, {
-            llmConfig: {
-              openai: { enabled: false, model: "gpt-4" },
-              googleGemini: { enabled: false, model: "gemini-pro" },
-              openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
-              visionModel: "",
-              aiBuilderModel: "",
-            },
+            // NOTE: llmConfig is global (platform_settings_global), not client-scoped.
             domainWhitelist: { enabled: false, domains: [] },
           });
           console.log("[Routes] GET /platform-settings: Default settings created:", {
@@ -3367,22 +3374,22 @@ export async function registerRoutes(app: Express): Promise<void> {
         }
         
         // Return safe version (without API keys)
-        const { llmConfig, ...rest } = defaultSettings;
-        const safeLlmConfig = (llmConfig && typeof llmConfig === 'object') ? {
+        const { llmConfig: _ignoredClientLlmConfig, ...rest } = defaultSettings;
+        const safeLlmConfig = (globalSettings?.llmConfig && typeof globalSettings.llmConfig === 'object') ? {
           openai: {
-            enabled: llmConfig.openai?.enabled || false,
-            model: llmConfig.openai?.model || "gpt-4",
+            enabled: globalSettings.llmConfig.openai?.enabled || false,
+            model: globalSettings.llmConfig.openai?.model || "gpt-4",
           },
           googleGemini: {
-            enabled: llmConfig.googleGemini?.enabled || false,
-            model: llmConfig.googleGemini?.model || "gemini-pro",
+            enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
+            model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
           },
           openRouter: {
-            enabled: llmConfig.openRouter?.enabled || false,
-            defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
+            enabled: globalSettings.llmConfig.openRouter?.enabled || false,
+            defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
           },
-          visionModel: llmConfig.visionModel || "",
-          aiBuilderModel: llmConfig.aiBuilderModel || "",
+          visionModel: globalSettings.llmConfig.visionModel || "",
+          aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
         } : {
           openai: { enabled: false, model: "gpt-4" },
           googleGemini: { enabled: false, model: "gemini-pro" },
@@ -3418,22 +3425,22 @@ export async function registerRoutes(app: Express): Promise<void> {
       
       // Don't return API keys in response (security)
       console.log("[Routes] GET /platform-settings: Processing existing settings");
-      const { llmConfig, ...rest } = settings;
-      const safeLlmConfig = (llmConfig && typeof llmConfig === 'object') ? {
+      const { llmConfig: _ignoredClientLlmConfig, ...rest } = settings;
+      const safeLlmConfig = (globalSettings?.llmConfig && typeof globalSettings.llmConfig === 'object') ? {
         openai: {
-          enabled: llmConfig.openai?.enabled || false,
-          model: llmConfig.openai?.model || "gpt-4",
+          enabled: globalSettings.llmConfig.openai?.enabled || false,
+          model: globalSettings.llmConfig.openai?.model || "gpt-4",
         },
         googleGemini: {
-          enabled: llmConfig.googleGemini?.enabled || false,
-          model: llmConfig.googleGemini?.model || "gemini-pro",
+          enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
+          model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
         },
         openRouter: {
-          enabled: llmConfig.openRouter?.enabled || false,
-          defaultModel: llmConfig.openRouter?.defaultModel || "openai/gpt-4",
+          enabled: globalSettings.llmConfig.openRouter?.enabled || false,
+          defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
         },
-        visionModel: llmConfig.visionModel || "",
-        aiBuilderModel: llmConfig.aiBuilderModel || "",
+        visionModel: globalSettings.llmConfig.visionModel || "",
+        aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
       } : {
         openai: { enabled: false, model: "gpt-4" },
         googleGemini: { enabled: false, model: "gemini-pro" },
@@ -3541,7 +3548,6 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Note: We don't include language by default to avoid errors if the column doesn't exist in production yet
       const settingsToSave: any = {
         ...otherSettings,
-        llmConfig: encryptedLlmConfig,
         domainWhitelist: domainWhitelist || { enabled: false, domains: [] },
         videoRecordingResolution: videoRecordingResolution || "480p",
         systemPrompts: systemPrompts !== undefined ? systemPrompts : currentSettings?.systemPrompts || {},
@@ -3553,53 +3559,22 @@ export async function registerRoutes(app: Express): Promise<void> {
         settingsToSave.language = language;
       }
       
+      // Save client-scoped settings (no llmConfig here; that's global)
       const settings = await storage.upsertPlatformSettings(clientId, settingsToSave);
       
-      // If super admin is saving LLM config, copy it to all clients
+      // Save global llmConfig if provided (super admin only)
       if (llmConfig) {
-        const isSuperAdmin = await storage.isSuperAdmin(userId);
-        if (isSuperAdmin) {
-          // Fetch the saved settings to get the actual saved config (with preserved encrypted keys)
-          // This is important because the request payload might have undefined for keys that weren't changed
-          const savedSettings = await storage.getPlatformSettings(clientId);
-          const savedLlmConfig = savedSettings?.llmConfig;
-          
-          if (!savedLlmConfig) {
-            console.warn("[Routes] No LLM config found in saved settings, skipping copy");
-          } else {
-            // Validate that at least one API key is configured before copying
-            const hasApiKey = 
-              savedLlmConfig.openai?.apiKey ||
-              savedLlmConfig.googleGemini?.apiKey ||
-              savedLlmConfig.openRouter?.apiKey;
-            
-            // Only copy if we have at least one API key, or if we're updating models/visionModel/aiBuilderModel
-            const hasModelConfig = 
-              savedLlmConfig.visionModel ||
-              savedLlmConfig.aiBuilderModel ||
-              savedLlmConfig.openai?.model ||
-              savedLlmConfig.googleGemini?.model ||
-              savedLlmConfig.openRouter?.defaultModel;
-            
-            if (hasApiKey || hasModelConfig) {
-              console.log("[Routes] Super admin saving LLM config, copying to all clients using saved settings");
-              try {
-                // Use the saved LLM config (which has preserved encrypted keys) instead of request payload
-                await storage.copyLlmConfigToAllClients(savedLlmConfig);
-                console.log("[Routes] Successfully copied LLM config to all clients");
-              } catch (copyError: any) {
-                // Log error but don't fail the request - the super admin's own settings were saved
-                console.error("[Routes] Error copying LLM config to all clients:", copyError);
-              }
-            } else {
-              console.log("[Routes] Skipping copy to all clients: No API keys or model config in saved settings");
-            }
-          }
-        }
+        await storage.upsertGlobalPlatformSettings({
+          llmConfig: encryptedLlmConfig,
+        });
       }
       
+      // Return safe version (without API keys) - llmConfig comes from global settings
+      const globalSettings = await storage.getGlobalPlatformSettings();
+      const returnedLlmConfig = globalSettings?.llmConfig || {};
+
       // Return safe version (without API keys)
-      const { llmConfig: returnedLlmConfig, ...rest } = settings;
+      const { llmConfig: _ignoredClientLlmConfig, ...rest } = settings;
       const safeLlmConfig = returnedLlmConfig ? {
         openai: {
           enabled: returnedLlmConfig.openai?.enabled || false,

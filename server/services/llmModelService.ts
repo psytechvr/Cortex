@@ -322,8 +322,8 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   googleGemini: LLMModel[];
   openRouter: LLMModel[];
 }> {
-  const platformSettings = await storage.getPlatformSettings(clientId);
-  const llmConfig = platformSettings?.llmConfig || {};
+  const globalSettings = await storage.getGlobalPlatformSettings();
+  const llmConfig = globalSettings?.llmConfig || {};
 
   const result = {
     openai: [] as LLMModel[],

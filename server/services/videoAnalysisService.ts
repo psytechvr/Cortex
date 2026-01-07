@@ -254,7 +254,7 @@ export async function analyzeBlockResponseVideo(
   }
 
   // Get platform settings to retrieve API keys
-  const platformSettings = await storage.getPlatformSettings(clientId);
+  const platformSettings = await storage.getGlobalPlatformSettings();
   if (!platformSettings?.llmConfig) {
     throw new Error("Platform settings not found");
   }

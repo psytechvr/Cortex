@@ -404,11 +404,13 @@ export async function reviewBlockResponse(
     throw new Error("No AI provider configured for this block");
   }
   
-  // Get platform settings to retrieve API keys
-  const platformSettings = await storage.getPlatformSettings(clientId);
+  // Global platform settings to retrieve API keys/models
+  const platformSettings = await storage.getGlobalPlatformSettings();
   if (!platformSettings?.llmConfig) {
-    throw new Error("Platform settings not found");
+    throw new Error("Global platform settings not found");
   }
+  // Client platform settings for client-scoped system prompts (non-secret)
+  const clientSettings = await storage.getPlatformSettings(clientId);
   
   // Get and decrypt API key
   let apiKey: string;
@@ -449,7 +451,7 @@ export async function reviewBlockResponse(
   const prompt = generateReviewPrompt(request);
   
   // Get stored system prompt
-  const systemPrompt = platformSettings.systemPrompts?.aiReviewSystem;
+  const systemPrompt = clientSettings?.systemPrompts?.aiReviewSystem;
   
   // Call appropriate API
   let result: AIReviewResult;

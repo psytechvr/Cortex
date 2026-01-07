@@ -10,7 +10,7 @@ export async function compareFaceImages(
   image2Base64: string,
   clientId: string
 ): Promise<{ certainty: number; model: string; timestamp: string }> {
-  const platformSettings = await storage.getPlatformSettings(clientId);
+  const platformSettings = await storage.getGlobalPlatformSettings();
   const llmConfig = platformSettings?.llmConfig || {};
   const visionModel = llmConfig.visionModel;
 
@@ -182,7 +182,7 @@ export async function extractNameFromPhotoId(
   photoIdBase64: string,
   clientId: string
 ): Promise<{ extractedName: string; model: string; timestamp: string }> {
-  const platformSettings = await storage.getPlatformSettings(clientId);
+  const platformSettings = await storage.getGlobalPlatformSettings();
   const llmConfig = platformSettings?.llmConfig || {};
   const visionModel = llmConfig.visionModel;
 

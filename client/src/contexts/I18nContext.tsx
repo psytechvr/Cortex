@@ -41,12 +41,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (platformSettings?.language) {
       const newLanguage = platformSettings.language;
-      console.log('[I18n] Language change detected:', { 
-        current: i18n.language, 
-        new: newLanguage,
-        willChange: i18n.language !== newLanguage 
-      });
       if (i18n.language !== newLanguage) {
+        console.log('[I18n] Language change detected:', { 
+          current: i18n.language, 
+          new: newLanguage,
+          willChange: true 
+        });
         i18n.changeLanguage(newLanguage).then(() => {
           console.log('[I18n] Language changed successfully to:', i18n.language);
         }).catch((err) => {

@@ -509,6 +509,32 @@ export const webhookEvents = pgTable("webhook_events", {
 // PLATFORM SETTINGS
 // =============================================================================
 
+// Global platform settings - single row for platform-wide LLM config (API keys + model selections)
+export const platformSettingsGlobal = pgTable("platform_settings_global", {
+  key: text("key").primaryKey().default("global"),
+  llmConfig: json("llm_config").$type<{
+    openai?: {
+      apiKey?: string; // Encrypted
+      enabled?: boolean;
+      model?: string;
+    };
+    googleGemini?: {
+      apiKey?: string; // Encrypted
+      enabled?: boolean;
+      model?: string;
+    };
+    openRouter?: {
+      apiKey?: string; // Encrypted
+      enabled?: boolean;
+      defaultModel?: string;
+    };
+    visionModel?: string;
+    aiBuilderModel?: string;
+  }>().notNull().default({}),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Platform settings - branding, domain, email templates, LLM config
 export const platformSettings = pgTable("platform_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -639,6 +665,11 @@ export const insertPlatformSettingsSchema = createInsertSchema(platformSettings)
   updatedAt: true,
 });
 
+export const insertPlatformSettingsGlobalSchema = createInsertSchema(platformSettingsGlobal).omit({
+  createdAt: true,
+  updatedAt: true,
+});
+
 // =============================================================================
 // EXPORT TYPES
 // =============================================================================
@@ -663,6 +694,8 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
 export type InsertWebhookEvent = typeof webhookEvents.$inferInsert;
+export type PlatformSettingsGlobal = typeof platformSettingsGlobal.$inferSelect;
+export type InsertPlatformSettingsGlobal = z.infer<typeof insertPlatformSettingsGlobalSchema>;
 export type PlatformSettings = typeof platformSettings.$inferSelect;
 export type InsertPlatformSettings = z.infer<typeof insertPlatformSettingsSchema>;
 export type UserAccessPermission = typeof userAccessPermissions.$inferSelect;
