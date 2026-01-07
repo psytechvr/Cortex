@@ -470,7 +470,11 @@
     "enterSuggestedResponse": "Enter suggested response text...",
     "enterSuggestedResponsePlain": "Enter suggested response in plain text...",
     "enterSuggestedResponsePlaceholder": "Suggested response (for AI grading)",
-    "displayMode": "Display Mode - Render LaTeX in centered, larger format (for equations)"
+    "displayMode": "Display Mode - Render LaTeX in centered, larger format (for equations)",
+    "groupWithOtherBlocks": "Group with Other Blocks",
+    "groupWithOtherBlocksDescription": "Grouped blocks will appear side-by-side in the preview. Select another block to group with this one.",
+    "configureBlock": "Configure Block",
+    "saveChanges": "Save Changes"
   },
   "block": {
     "correctAnswerMarked": "✓ Correct answer marked",

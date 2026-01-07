@@ -448,7 +448,11 @@
     "enterSuggestedResponse": "Digite o texto da resposta sugerida...",
     "enterSuggestedResponsePlain": "Digite a resposta sugerida em texto simples...",
     "enterSuggestedResponsePlaceholder": "Resposta sugerida (para avaliação por IA)",
-    "displayMode": "Modo de Exibição - Renderizar LaTeX em formato centralizado e maior (para equações)"
+    "displayMode": "Modo de Exibição - Renderizar LaTeX em formato centralizado e maior (para equações)",
+    "groupWithOtherBlocks": "Agrupar com Outros Blocos",
+    "groupWithOtherBlocksDescription": "Os blocos agrupados aparecerão lado a lado na visualização. Selecione outro bloco para agrupar com este.",
+    "configureBlock": "Configurar Bloco",
+    "saveChanges": "Salvar Alterações"
   },
   "block": {
     "correctAnswerMarked": "✓ Resposta correta marcada",

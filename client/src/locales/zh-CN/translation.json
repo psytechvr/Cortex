@@ -448,7 +448,11 @@
     "enterSuggestedResponse": "输入建议回答文本...",
     "enterSuggestedResponsePlain": "以纯文本输入建议回答...",
     "enterSuggestedResponsePlaceholder": "建议回答（用于AI评分）",
-    "displayMode": "显示模式 - 以居中、更大的格式渲染LaTeX（用于方程式）"
+    "displayMode": "显示模式 - 以居中、更大的格式渲染LaTeX（用于方程式）",
+    "groupWithOtherBlocks": "与其他区块分组",
+    "groupWithOtherBlocksDescription": "分组的区块将在预览中并排显示。选择另一个区块与此区块分组。",
+    "configureBlock": "配置区块",
+    "saveChanges": "保存更改"
   },
   "block": {
     "correctAnswerMarked": "✓ 已标记正确答案",

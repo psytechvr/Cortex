@@ -90,7 +90,7 @@ export default function DraggableBlock({ block, onClick, onDelete, canEdit = tru
                 <button
                   onClick={onClick}
                   className="text-gray-400 hover:text-gray-600 p-1"
-                  title="Configure block"
+                  title={t("blockConfig.configureBlock")}
                 >
                   <Settings className="w-4 h-4" />
                 </button>

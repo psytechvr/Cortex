@@ -244,10 +244,10 @@ export default function BlockConfigForm({ block, allBlocks, onChange }: BlockCon
       {/* Block Grouping */}
       <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
         <label className="block text-sm font-medium text-blue-900 mb-2">
-          Group with Other Blocks
+          {t("blockConfig.groupWithOtherBlocks")}
         </label>
         <p className="text-xs text-blue-700 mb-3">
-          Grouped blocks will appear side-by-side in the preview. Select another block to group with this one.
+          {t("blockConfig.groupWithOtherBlocksDescription")}
         </p>
         <select
           value={block.groupId || ""}

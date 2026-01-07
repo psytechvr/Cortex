@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { Block } from "@shared/schema";
 import BlockConfigForm from "./BlockConfigForm";
@@ -11,6 +12,7 @@ interface BlockConfigModalProps {
 }
 
 export default function BlockConfigModal({ block, allBlocks, onSave, onClose }: BlockConfigModalProps) {
+  const { t } = useTranslation();
   const [editedBlock, setEditedBlock] = useState<Block>(block);
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function BlockConfigModal({ block, allBlocks, onSave, onClose }: 
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            Configure Block
+            {t("blockConfig.configureBlock")}
           </h2>
           <button
             onClick={onClose}
@@ -52,13 +54,13 @@ export default function BlockConfigModal({ block, allBlocks, onSave, onClose }: 
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
           >
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             onClick={handleSave}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
           >
-            Save Changes
+            {t("blockConfig.saveChanges")}
           </button>
         </div>
       </div>

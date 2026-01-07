@@ -448,7 +448,11 @@
     "enterSuggestedResponse": "推奨回答テキストを入力...",
     "enterSuggestedResponsePlain": "プレーンテキストで推奨回答を入力...",
     "enterSuggestedResponsePlaceholder": "推奨回答（AI採点用）",
-    "displayMode": "表示モード - LaTeXを中央揃えで大きくレンダリング（数式用）"
+    "displayMode": "表示モード - LaTeXを中央揃えで大きくレンダリング（数式用）",
+    "groupWithOtherBlocks": "他のブロックとグループ化",
+    "groupWithOtherBlocksDescription": "グループ化されたブロックはプレビューで横並びに表示されます。このブロックとグループ化する別のブロックを選択してください。",
+    "configureBlock": "ブロックを設定",
+    "saveChanges": "変更を保存"
   },
   "block": {
     "correctAnswerMarked": "✓ 正しい答えがマークされました",

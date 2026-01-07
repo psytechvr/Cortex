@@ -448,7 +448,11 @@
     "enterSuggestedResponse": "Text der vorgeschlagenen Antwort eingeben...",
     "enterSuggestedResponsePlain": "Vorgeschlagene Antwort als Klartext eingeben...",
     "enterSuggestedResponsePlaceholder": "Vorgeschlagene Antwort (für KI-Bewertung)",
-    "displayMode": "Anzeigemodus - LaTeX zentriert und größer rendern (für Gleichungen)"
+    "displayMode": "Anzeigemodus - LaTeX zentriert und größer rendern (für Gleichungen)",
+    "groupWithOtherBlocks": "Mit Anderen Blöcken Gruppieren",
+    "groupWithOtherBlocksDescription": "Gruppierte Blöcke werden in der Vorschau nebeneinander angezeigt. Wählen Sie einen anderen Block aus, um ihn mit diesem zu gruppieren.",
+    "configureBlock": "Block Konfigurieren",
+    "saveChanges": "Änderungen Speichern"
   },
   "block": {
     "correctAnswerMarked": "✓ Richtige Antwort markiert",
