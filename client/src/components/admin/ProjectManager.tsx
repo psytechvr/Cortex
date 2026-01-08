@@ -1007,18 +1007,18 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                 <div className="space-y-1.5 mt-2 flex flex-col items-center">
                                   <button
                                     onClick={() => setShowCreateAssessment(true)}
-                                    className="w-full flex items-center justify-center px-2 py-1 text-[11px] font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
+                                    className="flex items-center justify-center px-3 py-1 text-[11px] font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
                                   >
-                                    <span>{t("projectManager.newManualAssessment")}</span>
+                                    <span className="text-center">{t("projectManager.newManualAssessment")}</span>
                                   </button>
                                   <button
                                     onClick={() => {
                                       setSelectedProjectForAI(selectedProject);
                                       setShowAIAssessmentModal(true);
                                     }}
-                                    className="w-full flex items-center justify-center px-2 py-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
+                                    className="flex items-center justify-center px-3 py-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
                                   >
-                                    <span>{t("projectManager.newAIAssessment")}</span>
+                                    <span className="text-center">{t("projectManager.newAIAssessment")}</span>
                                   </button>
                                 </div>
                               )}
@@ -1032,9 +1032,11 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                     handleSelectAssessment(assessment);
                                   }}
                                 >
-                                  <div className="flex items-center gap-1.5 mb-1">
-                                    <FileText className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
-                                    <span className="flex-1 text-[11px] text-gray-700 min-w-0 truncate">{assessment.name}</span>
+                                  <div className="flex items-start gap-1.5 mb-1">
+                                    <FileText className="w-3.5 h-3.5 text-gray-500 flex-shrink-0 mt-0.5" />
+                                    <div className="flex-1 min-w-0">
+                                      <span className="text-[11px] text-gray-700 line-clamp-2 break-words">{assessment.name}</span>
+                                    </div>
                                     <span className={`text-[10px] px-1 py-0.5 rounded flex-shrink-0 ${
                                       assessment.status === "published" ? "bg-green-100 text-green-700" :
                                       assessment.status === "draft" ? "bg-gray-100 text-gray-700" :

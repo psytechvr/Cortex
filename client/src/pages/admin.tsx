@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { X, Home } from "lucide-react";
 import ProjectManager from "@/components/admin/ProjectManager";
 import AssessmentBuilder from "@/components/builder/AssessmentBuilder";
-import BookmarkTab from "@/components/common/BookmarkTab";
 import type { Assessment } from "@shared/schema";
 
 export default function Admin() {
@@ -46,10 +45,10 @@ export default function Admin() {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Header with Logo, Home Button, and Bookmark Tabs - spans full width */}
-      <div className="bg-white border-b border-gray-200 px-6 py-3 pb-10 flex-shrink-0 relative w-full">
-        {/* Logo and Home button at upper left */}
-        <div className="absolute top-3 left-6 flex items-center gap-3">
+      {/* Header with Logo, Home Button, and Assessments Button - spans full width */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0 relative w-full min-h-[80px]">
+        {/* Logo and navigation buttons at upper left */}
+        <div className="flex items-center gap-2">
           <img 
             src="/faro-logo.png" 
             alt="Faro" 
@@ -61,22 +60,19 @@ export default function Admin() {
               setSelectedAssessment(null);
               setOpenInReviewMode(false);
             }}
-            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0 z-50 relative"
             title="Return to home"
           >
             <Home className="w-5 h-5 text-gray-600" />
           </button>
-        </div>
-        
-        {/* Bookmark tabs inside header at bottom edge - centered */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
           {!selectedAssessment && (
-            <BookmarkTab 
-              label="Assessments" 
-              isExpanded={!assessmentsListCollapsed} 
-              onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
-              position="relative"
-            />
+            <button
+              onClick={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)}
+              className="px-3 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex items-center gap-2 z-50 relative"
+              title={assessmentsListCollapsed ? "Show Assessments" : "Hide Assessments"}
+            >
+              <span className="text-sm font-medium text-gray-700">Assessments</span>
+            </button>
           )}
         </div>
       </div>
