@@ -44,13 +44,19 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
   const [showReview, setShowReview] = useState(initialView === "review");
   const [showUnpublishConfirm, setShowUnpublishConfirm] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
-  const [localAssessmentStatus, setLocalAssessmentStatus] = useState<"draft" | "published" | undefined>(assessment?.status);
+  const [localAssessmentStatus, setLocalAssessmentStatus] = useState<"draft" | "published" | undefined>(
+    assessment?.status === "draft" || assessment?.status === "published" ? assessment.status : undefined
+  );
   const queryClient = useQueryClient();
   const token = localStorage.getItem("token");
 
   // Update local status when assessment prop changes
   useEffect(() => {
-    setLocalAssessmentStatus(assessment?.status);
+    if (assessment?.status === "draft" || assessment?.status === "published") {
+      setLocalAssessmentStatus(assessment.status);
+    } else {
+      setLocalAssessmentStatus(undefined);
+    }
   }, [assessment?.status]);
 
   // Auto-show review when initialView is "review" and assessment is loaded
