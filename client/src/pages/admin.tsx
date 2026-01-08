@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { X, Home } from "lucide-react";
 import ProjectManager from "@/components/admin/ProjectManager";
 import AssessmentBuilder from "@/components/builder/AssessmentBuilder";
 import BookmarkTab from "@/components/common/BookmarkTab";
@@ -46,31 +46,27 @@ export default function Admin() {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Header with Logo, Close Button, and Bookmark Tabs - spans full width */}
-      <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative w-full">
-        {/* Logo at upper left */}
-        <div className="absolute top-2 left-4">
+      {/* Header with Logo, Home Button, and Bookmark Tabs - spans full width */}
+      <div className="bg-white border-b border-gray-200 px-6 py-3 pb-10 flex-shrink-0 relative w-full">
+        {/* Logo and Home button at upper left */}
+        <div className="absolute top-3 left-6 flex items-center gap-3">
           <img 
             src="/faro-logo.png" 
             alt="Faro" 
             className="h-auto"
             style={{ width: '174px' }}
           />
-        </div>
-        
-        {/* Close button at upper right (only when builder is open) */}
-        {selectedAssessment && (
           <button
             onClick={() => {
               setSelectedAssessment(null);
               setOpenInReviewMode(false);
             }}
-            className="absolute top-2 right-4 p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0 z-10"
-            title="Close builder"
+            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+            title="Return to home"
           >
-            <X className="w-5 h-5 text-gray-600" />
+            <Home className="w-5 h-5 text-gray-600" />
           </button>
-        )}
+        </div>
         
         {/* Bookmark tabs inside header at bottom edge - centered */}
         <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
@@ -104,7 +100,7 @@ export default function Admin() {
         />
         {selectedAssessment && (
           <div 
-            className="absolute inset-0 bg-white z-50 flex" 
+            className="absolute inset-0 bg-white z-40 flex" 
             style={{ left: '220px' }}
           >
             <AssessmentBuilder 

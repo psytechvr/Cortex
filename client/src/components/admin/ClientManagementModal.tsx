@@ -542,7 +542,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   }, [editingPlan]);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -784,7 +784,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
             {/* Client Details Modal */}
             {selectedClient && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[70]">
                 <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl h-[90vh] flex flex-col">
                   <div className="flex items-center justify-between p-6 border-b border-gray-200">
                     <h3 className="text-xl font-semibold text-gray-900">{selectedClient.name}</h3>
@@ -1112,7 +1112,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
             {/* Create Client Modal */}
             {showCreateClient && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[70]">
                 <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
                   <div className="p-6">
                     <div className="flex items-start justify-between mb-4">
@@ -1180,7 +1180,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
             {/* Create/Edit Plan Modal */}
             {(showCreatePlan || showEditPlan) && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[70]">
                 <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
                   <div className="p-6">
                     <div className="flex items-start justify-between mb-4">
@@ -1309,7 +1309,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
 
             {/* Add User Modal */}
             {showAddUser && selectedClient && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[70]">
                 <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
                   <div className="p-6">
                     <div className="flex items-start justify-between mb-4">

@@ -621,22 +621,6 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
         {/* Sidebar - always visible, non-collapsible */}
         <div className="w-[220px] bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
           <div className="p-3 border-b border-gray-200 flex-shrink-0">
-            {/* Home button only */}
-            <div className="flex items-center gap-1.5 mb-3">
-              <button
-                onClick={() => {
-                  // Clear any selected assessment to return to home (assessment list)
-                  setSelectedAssessment(null);
-                  if (onSelectAssessment) {
-                    onSelectAssessment(null, { openInReview: false });
-                  }
-                }}
-                className="p-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
-                title="Return to home"
-              >
-                <Home className="w-4 h-4 text-gray-600" />
-              </button>
-            </div>
               <div className="flex items-center justify-between mb-3">
                 <button
                   onClick={() => setProjectsSectionCollapsed(!projectsSectionCollapsed)}
@@ -1020,10 +1004,10 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                 </div>
                               )}
                               {canCreateDelete && (
-                                <div className="space-y-2 mt-2">
+                                <div className="space-y-1.5 mt-2 flex flex-col items-center">
                                   <button
                                     onClick={() => setShowCreateAssessment(true)}
-                                    className="w-full flex items-center justify-center px-2 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-2 py-1 text-[11px] font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
                                   >
                                     <span>{t("projectManager.newManualAssessment")}</span>
                                   </button>
@@ -1032,7 +1016,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                       setSelectedProjectForAI(selectedProject);
                                       setShowAIAssessmentModal(true);
                                     }}
-                                    className="w-full flex items-center justify-center px-2 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-2 py-1 text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
                                   >
                                     <span>{t("projectManager.newAIAssessment")}</span>
                                   </button>
@@ -1048,10 +1032,10 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                     handleSelectAssessment(assessment);
                                   }}
                                 >
-                                  <div className="flex items-center gap-2 mb-1">
-                                    <FileText className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                                    <span className="flex-1 text-xs text-gray-700 min-w-0 truncate">{assessment.name}</span>
-                                    <span className={`text-xs px-1.5 py-0.5 rounded flex-shrink-0 ${
+                                  <div className="flex items-center gap-1.5 mb-1">
+                                    <FileText className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />
+                                    <span className="flex-1 text-[11px] text-gray-700 min-w-0 truncate">{assessment.name}</span>
+                                    <span className={`text-[10px] px-1 py-0.5 rounded flex-shrink-0 ${
                                       assessment.status === "published" ? "bg-green-100 text-green-700" :
                                       assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
                                       "bg-yellow-100 text-yellow-700"
@@ -1059,26 +1043,26 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                       {assessment.status}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1 ml-6 opacity-0 group-hover:opacity-100 transition-opacity action-buttons">
+                                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity action-buttons">
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setCloneAssessment(assessment);
                                       }}
-                                      className="p-1 hover:bg-blue-50 rounded text-blue-600 hover:text-blue-700"
+                                      className="p-0.5 hover:bg-blue-50 rounded text-blue-600 hover:text-blue-700"
                                       title={t("projectManager.cloneAssessment")}
                                     >
-                                      <Copy className="w-4 h-4" />
+                                      <Copy className="w-3.5 h-3.5" />
                                     </button>
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setMoveAssessment(assessment);
                                       }}
-                                      className="p-1 hover:bg-purple-50 rounded text-purple-600 hover:text-purple-700"
+                                      className="p-0.5 hover:bg-purple-50 rounded text-purple-600 hover:text-purple-700"
                                       title={t("projectManager.moveAssessment")}
                                     >
-                                      <Move className="w-4 h-4" />
+                                      <Move className="w-3.5 h-3.5" />
                                     </button>
                                     {/* Only show Settings button for Editors and above */}
                                     {(userRole === "owner" || userRole === "admin" || userRole === "editor") && (
@@ -1087,10 +1071,10 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                           e.stopPropagation();
                                           setSettingsAssessment(assessment);
                                         }}
-                                        className="p-1 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
+                                        className="p-0.5 hover:bg-gray-100 rounded text-gray-600 hover:text-gray-700"
                                         title={t("projectManager.assessmentSettings")}
                                       >
-                                        <Settings className="w-4 h-4" />
+                                        <Settings className="w-3.5 h-3.5" />
                                       </button>
                                     )}
                                     {canCreateDelete && (
@@ -1099,10 +1083,10 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                           e.stopPropagation();
                                           setDeleteConfirm({ type: "assessment", id: assessment.id, name: assessment.name });
                                         }}
-                                        className="delete-btn p-1 hover:bg-red-50 rounded text-red-600 hover:text-red-700"
+                                        className="delete-btn p-0.5 hover:bg-red-50 rounded text-red-600 hover:text-red-700"
                                         title={t("projectManager.deleteAssessment")}
                                       >
-                                        <Trash2 className="w-4 h-4" />
+                                        <Trash2 className="w-3.5 h-3.5" />
                                       </button>
                                     )}
                                   </div>

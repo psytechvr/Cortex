@@ -16,7 +16,7 @@ import {
 } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Eye, DollarSign } from "lucide-react";
+import { Eye, DollarSign, X } from "lucide-react";
 import DraggableBlock from "./DraggableBlock";
 import PreviewMode from "./PreviewMode";
 import ShareLinkModal from "./ShareLinkModal";
@@ -34,17 +34,24 @@ interface BuilderCanvasProps {
   assessment?: Assessment | null;
   canEdit?: boolean;
   initialView?: "builder" | "review";
+  onClose?: () => void;
 }
 
-export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true, initialView = "builder" }: BuilderCanvasProps) {
+export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, onDeleteBlock, assessmentName, assessment, canEdit = true, initialView = "builder", onClose }: BuilderCanvasProps) {
   const { t } = useTranslation();
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showReview, setShowReview] = useState(initialView === "review");
   const [showUnpublishConfirm, setShowUnpublishConfirm] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
+  const [localAssessmentStatus, setLocalAssessmentStatus] = useState<"draft" | "published" | undefined>(assessment?.status);
   const queryClient = useQueryClient();
   const token = localStorage.getItem("token");
+
+  // Update local status when assessment prop changes
+  useEffect(() => {
+    setLocalAssessmentStatus(assessment?.status);
+  }, [assessment?.status]);
 
   // Auto-show review when initialView is "review" and assessment is loaded
   useEffect(() => {
@@ -165,6 +172,17 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
     },
     onSuccess: (publishedAssessment) => {
       console.log("[BuilderCanvas] Publish success callback:", publishedAssessment);
+      // Update local status immediately
+      setLocalAssessmentStatus("published");
+      // Update the assessment in the cache to reflect published status
+      if (assessment?.id) {
+        queryClient.setQueryData(["assessment", assessment.id], (old: Assessment | undefined) => {
+          if (old) {
+            return { ...old, status: "published" as const, publicUrl: publishedAssessment.publicUrl || null };
+          }
+          return old;
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
       queryClient.invalidateQueries({ queryKey: ["assessment", assessment?.id] });
       if (publishedAssessment.publicUrl) {
@@ -206,6 +224,17 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
     },
     onSuccess: () => {
       console.log("[BuilderCanvas] Unpublish success callback");
+      // Update local status immediately
+      setLocalAssessmentStatus("draft");
+      // Update the assessment in the cache to reflect unpublished status
+      if (assessment?.id) {
+        queryClient.setQueryData(["assessment", assessment.id], (old: Assessment | undefined) => {
+          if (old) {
+            return { ...old, status: "draft" as const, publicUrl: null };
+          }
+          return old;
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
       queryClient.invalidateQueries({ queryKey: ["assessment", assessment?.id] });
       setAlert({ message: "Assessment has been unpublished. The public link is no longer available.", variant: "success" });
@@ -294,7 +323,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
             >
               {t("assessmentBuilder.preview")}
             </button>
-            {canEdit && assessment?.status === "published" && (
+            {canEdit && (localAssessmentStatus === "published" || assessment?.status === "published") && (
               <>
                 <button 
                   onClick={handlePublish}
@@ -320,7 +349,7 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 </button>
               </>
             )}
-            {canEdit && assessment?.status !== "published" && (
+            {canEdit && localAssessmentStatus !== "published" && assessment?.status !== "published" && (
               <button 
                 onClick={handlePublish}
                 disabled={blocks.length === 0 || publishAssessment.isPending}
@@ -331,6 +360,16 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
                 }`}
               >
                 {publishAssessment.isPending ? "Publishing..." : t("assessmentBuilder.publish")}
+              </button>
+            )}
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+                title="Close builder"
+              >
+                <X className="w-4 h-4" />
+                Close
               </button>
             )}
           </div>

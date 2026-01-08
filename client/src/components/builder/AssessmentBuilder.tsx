@@ -240,6 +240,7 @@ export default function AssessmentBuilder({ assessment, onClose, initialView = "
         assessment={assessment}
         canEdit={canEdit}
         initialView={initialView}
+        onClose={onClose}
       />
       {isConfigModalOpen && selectedBlock && canEdit && (
         <BlockConfigModal

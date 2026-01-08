@@ -62,7 +62,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   // Show loading state while checking user
   if (userLoading) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
         <div className="bg-white rounded-lg shadow-xl p-6">
           <p className="text-gray-500">Loading...</p>
         </div>
@@ -73,7 +73,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
   // Show access denied if user is not admin or owner
   if (!currentUser || (userRole !== "owner" && userRole !== "admin")) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
         <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
           <div className="flex items-center gap-3 mb-4">
             <Lock className="w-6 h-6 text-red-600" />
@@ -633,7 +633,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
         <div className="bg-white rounded-lg shadow-xl p-6">
           <p>Loading settings...</p>
         </div>
@@ -1704,7 +1704,7 @@ Keep it simple and objective - just describe what's in the video.`,
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl mx-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
