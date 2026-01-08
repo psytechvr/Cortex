@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, AlertTriangle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 interface ClientCredits {
@@ -9,6 +10,7 @@ interface ClientCredits {
 }
 
 export default function CreditBalance() {
+  const { t } = useTranslation();
   const { data: currentUser } = useCurrentUser();
   const token = localStorage.getItem("token");
 
@@ -38,7 +40,7 @@ export default function CreditBalance() {
       <div className="border border-gray-200 rounded-lg p-4 bg-white">
         <div className="flex items-center gap-2 text-gray-500">
           <CreditCard className="w-4 h-4" />
-          <span className="text-sm">Loading credits...</span>
+          <span className="text-sm">{t("projectManager.loadingCredits")}</span>
         </div>
       </div>
     );
@@ -53,7 +55,7 @@ export default function CreditBalance() {
         <div className="flex items-center gap-2">
           <CreditCard className={`w-4 h-4 ${isLow ? "text-yellow-600" : "text-gray-600"}`} />
           <div>
-            <p className="text-xs text-gray-500">Credits</p>
+            <p className="text-xs text-gray-500">{t("projectManager.credits")}</p>
             <p className={`text-lg font-semibold ${isLow ? "text-yellow-700" : "text-gray-900"}`}>
               {balance}
             </p>
@@ -62,13 +64,13 @@ export default function CreditBalance() {
         {isLow && (
           <div className="flex items-center gap-1 text-yellow-600">
             <AlertTriangle className="w-4 h-4" />
-            <span className="text-xs">Low</span>
+            <span className="text-xs">{t("projectManager.low")}</span>
           </div>
         )}
       </div>
       {credits?.nextRefillAt && (
         <p className="text-xs text-gray-500 mt-2">
-          Next refill: {new Date(credits.nextRefillAt).toLocaleDateString()}
+          {t("projectManager.nextRefill")}: {new Date(credits.nextRefillAt).toLocaleDateString()}
         </p>
       )}
     </div>

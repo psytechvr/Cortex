@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { X, Home } from "lucide-react";
 import ProjectManager from "@/components/admin/ProjectManager";
 import AssessmentBuilder from "@/components/builder/AssessmentBuilder";
+import AnalyticsPage from "@/components/admin/AnalyticsPage";
 import type { Assessment } from "@shared/schema";
 
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [openInReviewMode, setOpenInReviewMode] = useState(false);
   const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   // Initialize dev client in development only
   useQuery({
@@ -65,7 +67,7 @@ export default function Admin() {
           >
             <Home className="w-5 h-5 text-gray-600" />
           </button>
-          {!selectedAssessment && (
+          {!selectedAssessment && !showAnalytics && (
             <button
               onClick={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)}
               className="px-3 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex items-center gap-2 z-50 relative"
@@ -93,6 +95,8 @@ export default function Admin() {
           selectedAssessment={selectedAssessment}
           assessmentsListCollapsed={assessmentsListCollapsed}
           setAssessmentsListCollapsed={setAssessmentsListCollapsed}
+          showAnalytics={showAnalytics}
+          setShowAnalytics={setShowAnalytics}
         />
         {selectedAssessment && (
           <div 
@@ -106,6 +110,22 @@ export default function Admin() {
                 setSelectedAssessment(null);
                 setOpenInReviewMode(false);
               }}
+            />
+          </div>
+        )}
+        {showAnalytics && (
+          <div 
+            className="absolute inset-0 bg-white z-40 flex" 
+            style={{ left: '220px' }}
+          >
+            <AnalyticsPage 
+              onNavigateHome={() => {
+                setShowAnalytics(false);
+                setSelectedAssessment(null);
+                setOpenInReviewMode(false);
+              }}
+              onToggleAssessments={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)}
+              showAssessmentsButton={true}
             />
           </div>
         )}

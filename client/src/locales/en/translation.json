@@ -159,6 +159,10 @@
     "platformSettings": "Platform Settings",
     "analytics": "Analytics",
     "logout": "Logout",
+    "credits": "Credits",
+    "nextRefill": "Next refill",
+    "loadingCredits": "Loading credits...",
+    "low": "Low",
     "deleteConfirm": {
       "campaign": "Are you sure you want to delete the campaign \"{{name}}\"? This will also delete all projects and assessments within it.",
       "project": "Are you sure you want to delete the project \"{{name}}\"? This will also delete all assessments within it.",
@@ -197,6 +201,7 @@
     "block": "block",
     "credits": "credits",
     "credit": "credit",
+    "close": "Close",
     "addBlock": "Add Block",
     "addBlockDescription": "Drag or click to add blocks to your assessment",
     "preview": "Preview",
@@ -238,6 +243,7 @@
   "review": {
     "title": "Review Submissions",
     "subtitle": "Review and score assessment submissions",
+    "backToBuilder": "Back to Builder",
     "loadingPermissions": "Loading permissions...",
     "accessDenied": "Access Denied",
     "accessDeniedMessage": "You do not have permission to review submissions for this assessment. Only users with explicit access or Owners/Admins can review assessments.",
@@ -325,6 +331,8 @@
   "analytics": {
     "title": "Analytics",
     "refreshing": "Refreshing...",
+    "refresh": "Refresh",
+    "loading": "Loading...",
     "tabs": {
       "summary": "Summary",
       "trends": "Trends",

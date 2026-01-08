@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { X, TrendingUp, BarChart3, FileText, Download, RefreshCw, Users, DollarSign, CreditCard, FileCheck, Activity } from "lucide-react";
+import { TrendingUp, BarChart3, FileText, Download, RefreshCw, Users, DollarSign, CreditCard, FileCheck, Activity, Home } from "lucide-react";
 import { useSuperAdmin } from "../../hooks/useSuperAdmin";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
-interface AnalyticsModalProps {
-  onClose: () => void;
+interface AnalyticsPageProps {
+  onNavigateHome?: () => void;
+  onToggleAssessments?: () => void;
+  showAssessmentsButton?: boolean;
 }
 
 interface SummaryData {
@@ -65,10 +67,11 @@ interface ClientSummary {
   subscription_status: string;
 }
 
-export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
+export default function AnalyticsPage({ onNavigateHome, onToggleAssessments, showAssessmentsButton }: AnalyticsPageProps) {
   const { t } = useTranslation();
   const { isSuperAdmin } = useSuperAdmin();
   const { data: currentUser } = useCurrentUser();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"summary" | "trends" | "assessments" | "export" | "clients">("summary");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -103,14 +106,23 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
       if (!res.ok) throw new Error(t("analytics.errors.failedToRefresh"));
       return res.json();
     },
-    onSuccess: () => {
+    onMutate: () => {
       setIsRefreshing(true);
-      // Wait a bit then refetch data
+    },
+    onSuccess: () => {
+      // Invalidate all analytics queries to refetch
+      queryClient.invalidateQueries({ queryKey: ["analytics-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-trends"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-assessments"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics-export"] });
+      queryClient.invalidateQueries({ queryKey: ["super-admin-analytics-clients"] });
+      queryClient.invalidateQueries({ queryKey: ["super-admin-analytics-time-series"] });
       setTimeout(() => {
         setIsRefreshing(false);
-        // Invalidate queries to refetch data
-        window.location.reload(); // Simple approach - could use queryClient.invalidateQueries
-      }, 2000);
+      }, 1000);
+    },
+    onError: () => {
+      setIsRefreshing(false);
     },
   });
 
@@ -119,7 +131,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
     if (refreshStatus?.needs_refresh && !isRefreshing && !refreshMutation.isPending) {
       refreshMutation.mutate();
     }
-  }, [refreshStatus]);
+  }, [refreshStatus, isRefreshing, refreshMutation]);
 
   // Client-level summary
   const { data: summaryData, isLoading: summaryLoading } = useQuery<SummaryData>({
@@ -298,10 +310,41 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
       ];
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl mx-4 max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+    <div className="flex flex-col h-full bg-gray-50">
+      {/* Persistent Header */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4 flex-shrink-0">
+        <div className="flex items-center gap-2">
+          <img 
+            src="/faro-logo.png" 
+            alt="Faro" 
+            className="h-auto"
+            style={{ width: '174px' }}
+          />
+          {onNavigateHome && (
+            <button
+              onClick={onNavigateHome}
+              className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0 z-50 relative"
+              title="Return to home"
+            >
+              <Home className="w-5 h-5 text-gray-600" />
+            </button>
+          )}
+          {showAssessmentsButton && onToggleAssessments && (
+            <button
+              onClick={onToggleAssessments}
+              className="px-3 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex items-center gap-2 z-50 relative"
+              title="Toggle Assessments"
+            >
+              <span className="text-sm font-medium text-gray-700">Assessments</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Content Area */}
+      <div className="flex flex-col flex-1 overflow-hidden">
+        {/* Title and Refresh */}
+        <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold text-gray-900">{t("analytics.title")}</h2>
           <div className="flex items-center gap-2">
             {isRefreshing && (
@@ -311,16 +354,18 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
               </div>
             )}
             <button
-              onClick={onClose}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              onClick={() => refreshMutation.mutate()}
+              disabled={isRefreshing}
+              className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              <X className="w-5 h-5" />
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+              {t("analytics.refresh")}
             </button>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-gray-200 px-6">
+        <div className="flex border-b border-gray-200 bg-white px-6">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
@@ -341,7 +386,7 @@ export default function AnalyticsModal({ onClose }: AnalyticsModalProps) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
           {isSuperAdmin ? (
             <>
               {/* Super-Admin Summary */}

@@ -10,7 +10,6 @@ import AssessmentSettingsModal from "./AssessmentSettingsModal";
 import PlatformSettingsModal from "./PlatformSettingsModal";
 import CloneMoveAssessmentModal from "./CloneMoveAssessmentModal";
 import AIAssessmentModal from "./AIAssessmentModal";
-import AnalyticsModal from "./AnalyticsModal";
 import AssessmentList from "./AssessmentList";
 import { useCurrentUser, useUserPermissions, useHasAccessToAssessment, useCanEditAssessment } from "../../hooks/useCurrentUser";
 import { useSuperAdmin } from "../../hooks/useSuperAdmin";
@@ -28,9 +27,11 @@ interface ProjectManagerProps {
   selectedAssessment?: Assessment | null;
   assessmentsListCollapsed?: boolean;
   setAssessmentsListCollapsed?: (collapsed: boolean) => void;
+  showAnalytics?: boolean;
+  setShowAnalytics?: (show: boolean) => void;
 }
 
-export default function ProjectManager({ onSelectAssessment, selectedAssessment: externalSelectedAssessment, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
+export default function ProjectManager({ onSelectAssessment, selectedAssessment: externalSelectedAssessment, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed, showAnalytics: externalShowAnalytics, setShowAnalytics: externalSetShowAnalytics }: ProjectManagerProps) {
   const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -58,7 +59,9 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
   const [showClientManagement, setShowClientManagement] = useState(false);
-  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [internalShowAnalytics, setInternalShowAnalytics] = useState(false);
+  const showAnalytics = externalShowAnalytics !== undefined ? externalShowAnalytics : internalShowAnalytics;
+  const setShowAnalytics = externalSetShowAnalytics || setInternalShowAnalytics;
   const [cloneAssessment, setCloneAssessment] = useState<Assessment | null>(null);
   const [moveAssessment, setMoveAssessment] = useState<Assessment | null>(null);
   const [showClientSwitcher, setShowClientSwitcher] = useState(false);
@@ -1228,7 +1231,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
               className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 hover:border-blue-400 transition-colors"
             >
               <BarChart3 className="w-4 h-4 text-blue-600" />
-              <span>Analytics</span>
+              <span>{t("projectManager.analytics")}</span>
             </button>
           )}
           {/* Only show Platform Settings button for admin and owner roles */}
@@ -1311,12 +1314,6 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
         />
       )}
 
-      {/* Analytics Modal */}
-      {showAnalytics && (
-        <AnalyticsModal 
-          onClose={() => setShowAnalytics(false)}
-        />
-      )}
 
       {/* Platform Settings Modal */}
       {showPlatformSettings && (

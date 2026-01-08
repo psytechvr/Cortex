@@ -372,10 +372,10 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
               <button
                 onClick={onClose}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
-                title="Close builder"
+                title={t("assessmentBuilder.close")}
               >
                 <X className="w-4 h-4" />
-                Close
+                {t("assessmentBuilder.close")}
               </button>
             )}
           </div>
@@ -435,19 +435,13 @@ export default function BuilderCanvas({ blocks, onBlockClick, onReorderBlocks, o
 
       {/* Review Page Overlay */}
       {showReview && assessment?.id && (
-        <div className="fixed inset-0 bg-white z-50 overflow-y-auto">
-          <div className="p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">{t("review.title")}</h2>
-              <button
-                onClick={() => setShowReview(false)}
-                className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
-              >
-                {t("builder.backToBuilder")}
-              </button>
-            </div>
-            <ReviewPage assessmentId={assessment?.id} />
-          </div>
+        <div className="fixed inset-0 bg-white z-50 overflow-hidden flex flex-col">
+            <ReviewPage 
+            assessmentId={assessment?.id} 
+            onBackToBuilder={() => setShowReview(false)}
+            onNavigateHome={onClose}
+            showAssessmentsButton={false}
+          />
         </div>
       )}
       
