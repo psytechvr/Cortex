@@ -614,7 +614,7 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
   };
 
   return (
-    <div className="h-screen flex flex-col relative">
+    <div className="flex flex-col h-full">
       {/* Header with Logo, Home, and Bookmark Tabs */}
       <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative">
         <div className="flex items-center justify-between">
@@ -638,20 +638,20 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
             <Home className="w-5 h-5 text-gray-600" />
           </button>
         </div>
-        {/* Bookmark tabs inside header at bottom edge */}
-        <div className="absolute bottom-0 left-0 right-0 flex gap-2 pb-1">
+        {/* Bookmark tabs inside header at bottom edge - centered */}
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
           <BookmarkTab 
             label="Sidebar" 
             isExpanded={!sidebarCollapsed} 
             onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
-            position="left" 
+            position="relative"
           />
           {!currentSelectedAssessment && (
             <BookmarkTab 
               label="Assessments" 
               isExpanded={!assessmentsListCollapsed} 
               onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
-              position="center" 
+              position="relative"
             />
           )}
           {currentSelectedAssessment && onToggleBuilderSidebar && (
@@ -659,14 +659,14 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
               label="Builder" 
               isExpanded={!builderSidebarCollapsed} 
               onToggle={onToggleBuilderSidebar} 
-              position="left" 
+              position="relative"
             />
           )}
         </div>
       </div>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden min-h-0">
         {/* Sidebar */}
         {!sidebarCollapsed && (
           <div className="w-80 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">

@@ -43,36 +43,38 @@ export default function Admin() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 flex relative">
-      <ProjectManager 
-        onSelectAssessment={(assessment, options) => {
-          if (assessment) {
-            setSelectedAssessment(assessment);
-            setOpenInReviewMode(options?.openInReview || false);
-          } else {
-            // Clear selection to return to home
-            setSelectedAssessment(null);
-            setOpenInReviewMode(false);
-          }
-        }}
-        builderSidebarCollapsed={builderSidebarCollapsed}
-        onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
-        selectedAssessment={selectedAssessment}
-      />
-      {selectedAssessment && (
-        <div className="flex-1">
-          <AssessmentBuilder 
-            assessment={selectedAssessment} 
-            initialView={openInReviewMode ? "review" : "builder"}
-            onClose={() => {
+    <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
+      <div className="flex flex-1 overflow-hidden min-h-0">
+        <ProjectManager 
+          onSelectAssessment={(assessment, options) => {
+            if (assessment) {
+              setSelectedAssessment(assessment);
+              setOpenInReviewMode(options?.openInReview || false);
+            } else {
+              // Clear selection to return to home
               setSelectedAssessment(null);
               setOpenInReviewMode(false);
-            }}
-            builderSidebarCollapsed={builderSidebarCollapsed}
-            onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
-          />
-        </div>
-      )}
+            }
+          }}
+          builderSidebarCollapsed={builderSidebarCollapsed}
+          onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
+          selectedAssessment={selectedAssessment}
+        />
+        {selectedAssessment && (
+          <div className="flex-1 flex overflow-hidden min-h-0">
+            <AssessmentBuilder 
+              assessment={selectedAssessment} 
+              initialView={openInReviewMode ? "review" : "builder"}
+              onClose={() => {
+                setSelectedAssessment(null);
+                setOpenInReviewMode(false);
+              }}
+              builderSidebarCollapsed={builderSidebarCollapsed}
+              onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
