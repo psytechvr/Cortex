@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ProjectManager from "@/components/admin/ProjectManager";
 import AssessmentBuilder from "@/components/builder/AssessmentBuilder";
+import BookmarkTab from "@/components/common/BookmarkTab";
 import type { Assessment } from "@shared/schema";
 
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [openInReviewMode, setOpenInReviewMode] = useState(false);
   const [builderSidebarCollapsed, setBuilderSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
 
   // Initialize dev client in development only
   useQuery({
@@ -44,6 +47,44 @@ export default function Admin() {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
+      {/* Header with Logo and Bookmark Tabs - spans full width */}
+      <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative w-full">
+        <div className="flex items-center justify-center">
+          <img 
+            src="/faro-logo.png" 
+            alt="Faro" 
+            className="h-auto"
+            style={{ width: '174px' }}
+          />
+        </div>
+        {/* Bookmark tabs inside header at bottom edge - centered */}
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
+          <BookmarkTab 
+            label="Sidebar" 
+            isExpanded={!sidebarCollapsed} 
+            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
+            position="relative"
+          />
+          {!selectedAssessment && (
+            <BookmarkTab 
+              label="Assessments" 
+              isExpanded={!assessmentsListCollapsed} 
+              onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
+              position="relative"
+            />
+          )}
+          {selectedAssessment && (
+            <BookmarkTab 
+              label="Builder" 
+              isExpanded={!builderSidebarCollapsed} 
+              onToggle={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)} 
+              position="relative"
+            />
+          )}
+        </div>
+      </div>
+      
+      {/* Content Area - below header */}
       <div className="flex flex-1 overflow-hidden min-h-0">
         <ProjectManager 
           onSelectAssessment={(assessment, options) => {
@@ -59,6 +100,10 @@ export default function Admin() {
           builderSidebarCollapsed={builderSidebarCollapsed}
           onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
           selectedAssessment={selectedAssessment}
+          sidebarCollapsed={sidebarCollapsed}
+          setSidebarCollapsed={setSidebarCollapsed}
+          assessmentsListCollapsed={assessmentsListCollapsed}
+          setAssessmentsListCollapsed={setAssessmentsListCollapsed}
         />
         {selectedAssessment && (
           <div className="flex-1 flex overflow-hidden min-h-0">

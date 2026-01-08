@@ -28,9 +28,13 @@ interface ProjectManagerProps {
   builderSidebarCollapsed?: boolean;
   onToggleBuilderSidebar?: () => void;
   selectedAssessment?: Assessment | null;
+  sidebarCollapsed?: boolean;
+  setSidebarCollapsed?: (collapsed: boolean) => void;
+  assessmentsListCollapsed?: boolean;
+  setAssessmentsListCollapsed?: (collapsed: boolean) => void;
 }
 
-export default function ProjectManager({ onSelectAssessment, builderSidebarCollapsed = false, onToggleBuilderSidebar, selectedAssessment: externalSelectedAssessment }: ProjectManagerProps) {
+export default function ProjectManager({ onSelectAssessment, builderSidebarCollapsed = false, onToggleBuilderSidebar, selectedAssessment: externalSelectedAssessment, sidebarCollapsed: externalSidebarCollapsed, setSidebarCollapsed: externalSetSidebarCollapsed, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
   const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -47,10 +51,14 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
   const [newProjectName, setNewProjectName] = useState("");
   const [newAssessmentName, setNewAssessmentName] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [internalSidebarCollapsed, setInternalSidebarCollapsed] = useState(false);
+  const [internalAssessmentsListCollapsed, setInternalAssessmentsListCollapsed] = useState(false);
+  const sidebarCollapsed = externalSidebarCollapsed !== undefined ? externalSidebarCollapsed : internalSidebarCollapsed;
+  const setSidebarCollapsed = externalSetSidebarCollapsed || setInternalSidebarCollapsed;
+  const assessmentsListCollapsed = externalAssessmentsListCollapsed !== undefined ? externalAssessmentsListCollapsed : internalAssessmentsListCollapsed;
+  const setAssessmentsListCollapsed = externalSetAssessmentsListCollapsed || setInternalAssessmentsListCollapsed;
   const [settingsAssessment, setSettingsAssessment] = useState<Assessment | null>(null);
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false);
-  const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
   // Use external selectedAssessment if provided, otherwise use internal state
   const currentSelectedAssessment = externalSelectedAssessment !== undefined ? externalSelectedAssessment : selectedAssessment;
@@ -614,63 +622,35 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header with Logo, Home, and Bookmark Tabs */}
-      <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative">
-        <div className="flex items-center justify-between">
-          <img 
-            src="/faro-logo.png" 
-            alt="Faro" 
-            className="h-auto"
-            style={{ width: '174px' }}
-          />
-          <button
-            onClick={() => {
-              // Clear any selected assessment to return to home (assessment list)
-              setSelectedAssessment(null);
-              if (onSelectAssessment) {
-                onSelectAssessment(null, { openInReview: false });
-              }
-            }}
-            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
-            title="Return to home"
-          >
-            <Home className="w-5 h-5 text-gray-600" />
-          </button>
-        </div>
-        {/* Bookmark tabs inside header at bottom edge - centered */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
-          <BookmarkTab 
-            label="Sidebar" 
-            isExpanded={!sidebarCollapsed} 
-            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
-            position="relative"
-          />
-          {!currentSelectedAssessment && (
-            <BookmarkTab 
-              label="Assessments" 
-              isExpanded={!assessmentsListCollapsed} 
-              onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
-              position="relative"
-            />
-          )}
-          {currentSelectedAssessment && onToggleBuilderSidebar && (
-            <BookmarkTab 
-              label="Builder" 
-              isExpanded={!builderSidebarCollapsed} 
-              onToggle={onToggleBuilderSidebar} 
-              position="relative"
-            />
-          )}
-        </div>
-      </div>
-
+    <div className="flex flex-1 overflow-hidden min-h-0 h-full">
       {/* Main Content Area */}
-      <div className="flex flex-1 overflow-hidden min-h-0">
+      <div className="flex flex-1 overflow-hidden min-h-0 w-full">
         {/* Sidebar */}
         {!sidebarCollapsed && (
           <div className="w-80 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
             <div className="p-4 border-b border-gray-200 flex-shrink-0">
+              {/* Logo and Home button */}
+              <div className="flex items-center gap-2 mb-4">
+                <img 
+                  src="/faro-logo.png" 
+                  alt="Faro" 
+                  className="h-auto"
+                  style={{ width: '174px' }}
+                />
+                <button
+                  onClick={() => {
+                    // Clear any selected assessment to return to home (assessment list)
+                    setSelectedAssessment(null);
+                    if (onSelectAssessment) {
+                      onSelectAssessment(null, { openInReview: false });
+                    }
+                  }}
+                  className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+                  title="Return to home"
+                >
+                  <Home className="w-5 h-5 text-gray-600" />
+                </button>
+              </div>
               <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => setProjectsSectionCollapsed(!projectsSectionCollapsed)}
