@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import ProjectManager from "@/components/admin/ProjectManager";
 import AssessmentBuilder from "@/components/builder/AssessmentBuilder";
 import BookmarkTab from "@/components/common/BookmarkTab";
@@ -8,7 +9,6 @@ import type { Assessment } from "@shared/schema";
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [openInReviewMode, setOpenInReviewMode] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
 
   // Initialize dev client in development only
@@ -46,16 +46,34 @@ export default function Admin() {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Header with Bookmark Tabs - spans full width */}
+      {/* Header with Logo, Close Button, and Bookmark Tabs - spans full width */}
       <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative w-full">
+        {/* Logo at upper left */}
+        <div className="absolute top-2 left-4">
+          <img 
+            src="/faro-logo.png" 
+            alt="Faro" 
+            className="h-auto"
+            style={{ width: '174px' }}
+          />
+        </div>
+        
+        {/* Close button at upper right (only when builder is open) */}
+        {selectedAssessment && (
+          <button
+            onClick={() => {
+              setSelectedAssessment(null);
+              setOpenInReviewMode(false);
+            }}
+            className="absolute top-2 right-4 p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0 z-10"
+            title="Close builder"
+          >
+            <X className="w-5 h-5 text-gray-600" />
+          </button>
+        )}
+        
         {/* Bookmark tabs inside header at bottom edge - centered */}
         <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
-          <BookmarkTab 
-            label="Sidebar" 
-            isExpanded={!sidebarCollapsed} 
-            onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
-            position="relative"
-          />
           {!selectedAssessment && (
             <BookmarkTab 
               label="Assessments" 
@@ -81,15 +99,13 @@ export default function Admin() {
             }
           }}
           selectedAssessment={selectedAssessment}
-          sidebarCollapsed={sidebarCollapsed}
-          setSidebarCollapsed={setSidebarCollapsed}
           assessmentsListCollapsed={assessmentsListCollapsed}
           setAssessmentsListCollapsed={setAssessmentsListCollapsed}
         />
         {selectedAssessment && (
           <div 
             className="absolute inset-0 bg-white z-50 flex" 
-            style={{ left: sidebarCollapsed ? 0 : '320px' }}
+            style={{ left: '220px' }}
           >
             <AssessmentBuilder 
               assessment={selectedAssessment} 

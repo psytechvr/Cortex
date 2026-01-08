@@ -229,16 +229,6 @@ export default function AssessmentBuilder({ assessment, onClose, initialView = "
 
   return (
     <div className="flex flex-1 overflow-hidden relative">
-      {/* Close button at upper right */}
-      {onClose && (
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 z-50 p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 transition-colors shadow-md"
-          title="Close builder"
-        >
-          <X className="w-5 h-5 text-gray-600" />
-        </button>
-      )}
       {/* Builder content - Add Block sidebar + Canvas */}
       {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} collapsed={false} />}
       <BuilderCanvas 

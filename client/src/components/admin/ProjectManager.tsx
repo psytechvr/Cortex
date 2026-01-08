@@ -26,13 +26,11 @@ interface DeleteConfirmState {
 interface ProjectManagerProps {
   onSelectAssessment?: (assessment: Assessment | null, options?: { openInReview?: boolean }) => void;
   selectedAssessment?: Assessment | null;
-  sidebarCollapsed?: boolean;
-  setSidebarCollapsed?: (collapsed: boolean) => void;
   assessmentsListCollapsed?: boolean;
   setAssessmentsListCollapsed?: (collapsed: boolean) => void;
 }
 
-export default function ProjectManager({ onSelectAssessment, selectedAssessment: externalSelectedAssessment, sidebarCollapsed: externalSidebarCollapsed, setSidebarCollapsed: externalSetSidebarCollapsed, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
+export default function ProjectManager({ onSelectAssessment, selectedAssessment: externalSelectedAssessment, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
   const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -49,10 +47,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
   const [newProjectName, setNewProjectName] = useState("");
   const [newAssessmentName, setNewAssessmentName] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
-  const [internalSidebarCollapsed, setInternalSidebarCollapsed] = useState(false);
   const [internalAssessmentsListCollapsed, setInternalAssessmentsListCollapsed] = useState(false);
-  const sidebarCollapsed = externalSidebarCollapsed !== undefined ? externalSidebarCollapsed : internalSidebarCollapsed;
-  const setSidebarCollapsed = externalSetSidebarCollapsed || setInternalSidebarCollapsed;
   const assessmentsListCollapsed = externalAssessmentsListCollapsed !== undefined ? externalAssessmentsListCollapsed : internalAssessmentsListCollapsed;
   const setAssessmentsListCollapsed = externalSetAssessmentsListCollapsed || setInternalAssessmentsListCollapsed;
   const [settingsAssessment, setSettingsAssessment] = useState<Assessment | null>(null);
@@ -623,63 +618,45 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
     <div className="flex flex-1 overflow-hidden min-h-0 h-full">
       {/* Main Content Area */}
       <div className="flex flex-1 overflow-hidden min-h-0 w-full">
-        {/* Sidebar */}
-        {!sidebarCollapsed && (
-          <div className="w-80 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
-            <div className="p-4 border-b border-gray-200 flex-shrink-0">
-              {/* Logo, Home button, and Burger button */}
-              <div className="flex items-center gap-2 mb-4">
-                <img 
-                  src="/faro-logo.png" 
-                  alt="Faro" 
-                  className="h-auto"
-                  style={{ width: '174px' }}
-                />
-                <button
-                  onClick={() => {
-                    // Clear any selected assessment to return to home (assessment list)
-                    setSelectedAssessment(null);
-                    if (onSelectAssessment) {
-                      onSelectAssessment(null, { openInReview: false });
-                    }
-                  }}
-                  className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
-                  title="Return to home"
-                >
-                  <Home className="w-5 h-5 text-gray-600" />
-                </button>
-                <button
-                  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                  className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
-                  title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                >
-                  {sidebarCollapsed ? (
-                    <Menu className="w-5 h-5 text-gray-600" />
-                  ) : (
-                    <X className="w-5 h-5 text-gray-600" />
-                  )}
-                </button>
-              </div>
-              <div className="flex items-center justify-between mb-4">
+        {/* Sidebar - always visible, non-collapsible */}
+        <div className="w-[220px] bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
+          <div className="p-3 border-b border-gray-200 flex-shrink-0">
+            {/* Home button only */}
+            <div className="flex items-center gap-1.5 mb-3">
+              <button
+                onClick={() => {
+                  // Clear any selected assessment to return to home (assessment list)
+                  setSelectedAssessment(null);
+                  if (onSelectAssessment) {
+                    onSelectAssessment(null, { openInReview: false });
+                  }
+                }}
+                className="p-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+                title="Return to home"
+              >
+                <Home className="w-4 h-4 text-gray-600" />
+              </button>
+            </div>
+              <div className="flex items-center justify-between mb-3">
                 <button
                   onClick={() => setProjectsSectionCollapsed(!projectsSectionCollapsed)}
-                  className="flex items-center gap-2 flex-1 text-left hover:bg-gray-50 rounded-lg p-2 -ml-2 -mr-2"
+                  className="flex items-center gap-1.5 flex-1 text-left hover:bg-gray-50 rounded-lg p-1.5 -ml-1.5 -mr-1.5"
                 >
                   {projectsSectionCollapsed ? (
-                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
                   )}
-                  <h2 className="text-lg font-semibold text-gray-900">Projects</h2>
+                  <h2 className="text-base font-semibold text-gray-900">Projects</h2>
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   {!projectsSectionCollapsed && canCreateDelete && (
                     <button
                       onClick={() => setShowCreateCampaign(true)}
-                      className="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded"
+                      className="p-1 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded"
                       title="Create Campaign"
                     >
-                      <FolderPlus className="w-5 h-5" />
+                      <FolderPlus className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -687,13 +664,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
             </div>
           
           {showCreateCampaign && (
-            <div className="mb-3 p-2 bg-gray-50 rounded border border-gray-200">
+            <div className="mb-2 p-1.5 bg-gray-50 rounded border border-gray-200">
               <input
                 type="text"
                 value={newCampaignName}
                 onChange={(e) => setNewCampaignName(e.target.value)}
                 placeholder={t("projectManager.campaignName")}
-                className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
+                className="w-full px-1.5 py-0.5 text-xs border border-gray-300 rounded mb-1.5"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && newCampaignName.trim()) {
                     createCampaign.mutate(newCampaignName.trim());
@@ -704,14 +681,14 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                 }}
                 autoFocus
               />
-              <div className="flex gap-2">
+              <div className="flex gap-1.5">
                 <button
                   onClick={() => {
                     if (newCampaignName.trim()) {
                       createCampaign.mutate(newCampaignName.trim());
                     }
                   }}
-                  className="flex-1 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                  className="flex-1 px-1.5 py-0.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                 >
                   Create
                 </button>
@@ -720,7 +697,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                     setShowCreateCampaign(false);
                     setNewCampaignName("");
                   }}
-                  className="px-2 py-1 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+                  className="px-1.5 py-0.5 text-xs bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
                 >
                   Cancel
                 </button>
@@ -729,11 +706,11 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
           )}
 
           {!projectsSectionCollapsed && (
-            <div className="flex-1 overflow-y-auto p-2">
+            <div className="flex-1 overflow-y-auto p-1.5">
           {/* Super Admin Hierarchical View */}
           {isSuperAdmin ? (
             allClients.length === 0 ? (
-              <div className="text-center text-gray-500 text-sm py-8">
+              <div className="text-center text-gray-500 text-xs py-6">
                 <Building2 className="w-12 h-12 mx-auto mb-2 text-gray-400" />
                 <p>No clients yet</p>
               </div>
@@ -763,13 +740,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                           <ChevronRight className="w-4 h-4 text-gray-400" />
                         )}
                         <Building2 className="w-4 h-4 text-purple-500" />
-                        <span className="flex-1 text-sm font-medium text-gray-900">{client.name}</span>
+                        <span className="flex-1 text-xs font-medium text-gray-900">{client.name}</span>
                       </div>
                       
                       {isClientExpanded && clientDataForClient && (
                         <div className="ml-6 mt-1 space-y-1">
                           {clientDataForClient.campaigns.length === 0 ? (
-                            <div className="text-xs text-gray-500 p-2">{t("projectManager.noCampaigns")}</div>
+                            <div className="text-xs text-gray-500 p-1.5">{t("projectManager.noCampaigns")}</div>
                           ) : (
                             clientDataForClient.campaigns.map((campaign: Campaign) => {
                               const isCampaignExpanded = expandedCampaigns.has(campaign.id);
@@ -795,13 +772,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                       <ChevronRight className="w-4 h-4 text-gray-400" />
                                     )}
                                     <Folder className="w-4 h-4 text-gray-500" />
-                                    <span className="flex-1 text-sm text-gray-900">{campaign.name}</span>
+                                    <span className="flex-1 text-xs text-gray-900">{campaign.name}</span>
                                   </div>
                                   
                                   {isCampaignExpanded && (
                                     <div className="ml-6 mt-1 space-y-1">
                                       {projects.length === 0 ? (
-                                        <div className="text-xs text-gray-500 p-2">{t("projectManager.noProjects")}</div>
+                                        <div className="text-xs text-gray-500 p-1.5">{t("projectManager.noProjects")}</div>
                                       ) : (
                                         projects.map((project: Project) => {
                                           const isProjectExpanded = expandedProjects.has(project.id);
@@ -827,13 +804,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                                   <ChevronRight className="w-4 h-4 text-gray-400" />
                                                 )}
                                                 <Folder className="w-4 h-4 text-blue-500" />
-                                                <span className="flex-1 text-sm text-gray-700">{project.name}</span>
+                                                <span className="flex-1 text-xs text-gray-700">{project.name}</span>
                                               </div>
                                               
                                               {isProjectExpanded && (
                                                 <div className="ml-6 mt-1 space-y-1">
                                                   {assessments.length === 0 ? (
-                                                    <div className="text-xs text-gray-500 p-2">No assessments</div>
+                                                    <div className="text-xs text-gray-500 p-1.5">No assessments</div>
                                                   ) : (
                                                     assessments.map((assessment: Assessment) => (
                                                       <div
@@ -842,7 +819,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                                         onClick={() => handleSelectAssessment(assessment)}
                                                       >
                                                         <FileText className="w-4 h-4 text-gray-500" />
-                                                        <span className="flex-1 text-sm text-gray-700">{assessment.name}</span>
+                                                        <span className="flex-1 text-xs text-gray-700">{assessment.name}</span>
                                                         <span className={`text-xs px-1.5 py-0.5 rounded ${
                                                           assessment.status === "published" ? "bg-green-100 text-green-700" :
                                                           assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
@@ -873,7 +850,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
               </div>
             )
           ) : campaignsError ? (
-            <div className="text-center text-gray-500 text-sm py-8 px-4">
+            <div className="text-center text-gray-500 text-xs py-6 px-3">
               <Folder className="w-12 h-12 mx-auto mb-2 text-gray-400" />
               <p className="text-red-600 mb-2">{t("projectManager.errorLoadingCampaigns")}</p>
               <p className="text-xs">{campaignsError instanceof Error ? campaignsError.message : t("projectManager.checkConnection")}</p>
@@ -901,7 +878,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                       <ChevronRight className="w-4 h-4 text-gray-400" />
                     )}
                     <Folder className="w-4 h-4 text-gray-500" />
-                    <span className="flex-1 text-sm text-gray-900">{campaign.name}</span>
+                    <span className="flex-1 text-xs text-gray-900">{campaign.name}</span>
                     {canCreateDelete && (
                       <button
                         onClick={(e) => {
@@ -919,13 +896,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                   {expandedCampaigns.has(campaign.id) && selectedCampaign?.id === campaign.id && (
                     <div className="ml-6 mt-1 space-y-1">
                       {showCreateProject && (
-                            <div className="mb-2 p-2 bg-gray-50 rounded border border-gray-200">
+                            <div className="mb-1.5 p-1.5 bg-gray-50 rounded border border-gray-200">
                               <input
                                 type="text"
                                 value={newProjectName}
                                 onChange={(e) => setNewProjectName(e.target.value)}
                                 placeholder={t("projectManager.projectName")}
-                                className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
+                                className="w-full px-1.5 py-0.5 text-xs border border-gray-300 rounded mb-1.5"
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter" && newProjectName.trim()) {
                                     createProject.mutate(newProjectName.trim());
@@ -962,7 +939,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                       {!showCreateProject && canCreateDelete && (
                         <button
                           onClick={() => setShowCreateProject(true)}
-                          className="w-full flex items-center gap-2 p-2 text-sm text-gray-600 hover:bg-gray-50 rounded"
+                          className="w-full flex items-center gap-1.5 p-1.5 text-xs text-gray-600 hover:bg-gray-50 rounded"
                         >
                           <Plus className="w-4 h-4" />
                           <span>{t("projectManager.newProject")}</span>
@@ -1002,13 +979,13 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                           {expandedProjects.has(project.id) && selectedProject?.id === project.id && (
                             <div className="ml-6 mt-1 space-y-1">
                               {showCreateAssessment && (
-                                <div className="mb-2 p-2 bg-gray-50 rounded border border-gray-200">
+                                <div className="mb-1.5 p-1.5 bg-gray-50 rounded border border-gray-200">
                                   <input
                                     type="text"
                                     value={newAssessmentName}
                                     onChange={(e) => setNewAssessmentName(e.target.value)}
                                     placeholder={t("projectManager.assessmentName")}
-                                    className="w-full px-2 py-1 text-sm border border-gray-300 rounded mb-2"
+                                    className="w-full px-1.5 py-0.5 text-xs border border-gray-300 rounded mb-1.5"
                                     onKeyDown={(e) => {
                                       if (e.key === "Enter" && newAssessmentName.trim()) {
                                         createAssessment.mutate(newAssessmentName.trim());
@@ -1046,7 +1023,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                 <div className="space-y-2 mt-2">
                                   <button
                                     onClick={() => setShowCreateAssessment(true)}
-                                    className="w-full flex items-center justify-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-2 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors shadow-sm"
                                   >
                                     <span>{t("projectManager.newManualAssessment")}</span>
                                   </button>
@@ -1055,7 +1032,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                       setSelectedProjectForAI(selectedProject);
                                       setShowAIAssessmentModal(true);
                                     }}
-                                    className="w-full flex items-center justify-center px-3 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
+                                    className="w-full flex items-center justify-center px-2 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm"
                                   >
                                     <span>{t("projectManager.newAIAssessment")}</span>
                                   </button>
@@ -1073,7 +1050,7 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
                                 >
                                   <div className="flex items-center gap-2 mb-1">
                                     <FileText className="w-4 h-4 text-gray-500 flex-shrink-0" />
-                                    <span className="flex-1 text-sm text-gray-700 min-w-0 truncate">{assessment.name}</span>
+                                    <span className="flex-1 text-xs text-gray-700 min-w-0 truncate">{assessment.name}</span>
                                     <span className={`text-xs px-1.5 py-0.5 rounded flex-shrink-0 ${
                                       assessment.status === "published" ? "bg-green-100 text-green-700" :
                                       assessment.status === "draft" ? "bg-gray-100 text-gray-700" :
@@ -1145,27 +1122,25 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
           )}
 
         {/* Credit Balance */}
-        {!sidebarCollapsed && (
-          <div className="border-t border-gray-200 p-4 flex-shrink-0">
-            <CreditBalance />
-          </div>
-        )}
+        <div className="border-t border-gray-200 p-2 flex-shrink-0">
+          <CreditBalance />
+        </div>
 
         {/* Client Switcher - Only show if user has multiple clients */}
-        {!sidebarCollapsed && currentUser?.availableClients && currentUser.availableClients.length > 1 && (
-          <div className="border-t border-gray-200 p-4 flex-shrink-0">
+        {currentUser?.availableClients && currentUser.availableClients.length > 1 && (
+          <div className="border-t border-gray-200 p-2 flex-shrink-0">
             <div className="relative" ref={clientSwitcherRef}>
               <button
                 onClick={() => setShowClientSwitcher(!showClientSwitcher)}
-                className="w-full flex items-center justify-between px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
+                className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
               >
-                <div className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-gray-600" />
+                <div className="flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-gray-600" />
                   <span className="truncate">
                     {currentUser.availableClients.find(c => c.id === currentUser.clientId)?.name || t("projectManager.switchClient")}
                   </span>
                 </div>
-                <ChevronDownIcon className={`w-4 h-4 text-gray-600 transition-transform ${showClientSwitcher ? "rotate-180" : ""}`} />
+                <ChevronDownIcon className={`w-3.5 h-3.5 text-gray-600 transition-transform ${showClientSwitcher ? "rotate-180" : ""}`} />
               </button>
               
               {showClientSwitcher && (
@@ -1250,80 +1225,77 @@ export default function ProjectManager({ onSelectAssessment, selectedAssessment:
         )}
 
         {/* Super Admin & Platform Settings Section */}
-        {!sidebarCollapsed && (
-          <div className="border-t border-gray-200 p-4 flex-shrink-0 space-y-2">
-            {isSuperAdmin && (
-              <button
-                onClick={() => setShowClientManagement(true)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 hover:border-purple-400 transition-colors"
-              >
-                <Building2 className="w-5 h-5 text-purple-600" />
-                <span>{t("projectManager.clientManagement")}</span>
-              </button>
-            )}
-            {/* Show Analytics button for editor, admin, or owner roles */}
-            {(userRole === "editor" || userRole === "admin" || userRole === "owner") && (
-              <button
-                onClick={() => setShowAnalytics(true)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 hover:border-blue-400 transition-colors"
-              >
-                <BarChart3 className="w-5 h-5 text-blue-600" />
-                <span>Analytics</span>
-              </button>
-            )}
-            {/* Only show Platform Settings button for admin and owner roles */}
-            {(userRole === "owner" || userRole === "admin") && (
-              <button
-                onClick={() => {
-                  setPlatformSettingsSection("api-keys");
-                  setShowPlatformSettings(true);
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
-              >
-                <Settings className="w-5 h-5 text-gray-600" />
-                <span>{t("projectManager.platformSettings")}</span>
-              </button>
-            )}
+        <div className="border-t border-gray-200 p-2 flex-shrink-0 space-y-1.5">
+          {isSuperAdmin && (
             <button
-              onClick={async (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                
-                console.log("[ProjectManager] Logout button clicked");
-                
-                try {
-                  // Try to call logout endpoint (non-blocking)
-                  await fetch("/api/auth/logout", { method: "POST" }).catch(() => {
-                    // Ignore errors, we'll logout locally anyway
-                  });
-                } catch (error) {
-                  console.error("[ProjectManager] Logout API error:", error);
-                }
-                
-                // Clear token
-                localStorage.removeItem("token");
-                console.log("[ProjectManager] Token cleared from localStorage");
-                
-                // Invalidate all queries to clear cached user data
-                queryClient.clear();
-                console.log("[ProjectManager] Query cache cleared");
-                
-                // Redirect to login
-                setLocation("/login");
-                console.log("[ProjectManager] Redirecting to login");
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 hover:border-red-400 transition-colors mt-2"
+              onClick={() => setShowClientManagement(true)}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 hover:border-purple-400 transition-colors"
             >
-              <LogOut className="w-5 h-5 text-red-600" />
-              <span>{t("projectManager.logout")}</span>
+              <Building2 className="w-4 h-4 text-purple-600" />
+              <span>{t("projectManager.clientManagement")}</span>
             </button>
-          </div>
-        )}
-          </div>
-        )}
+          )}
+          {/* Show Analytics button for editor, admin, or owner roles */}
+          {(userRole === "editor" || userRole === "admin" || userRole === "owner") && (
+            <button
+              onClick={() => setShowAnalytics(true)}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-blue-700 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 hover:border-blue-400 transition-colors"
+            >
+              <BarChart3 className="w-4 h-4 text-blue-600" />
+              <span>Analytics</span>
+            </button>
+          )}
+          {/* Only show Platform Settings button for admin and owner roles */}
+          {(userRole === "owner" || userRole === "admin") && (
+            <button
+              onClick={() => {
+                setPlatformSettingsSection("api-keys");
+                setShowPlatformSettings(true);
+              }}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
+            >
+              <Settings className="w-4 h-4 text-gray-600" />
+              <span>{t("projectManager.platformSettings")}</span>
+            </button>
+          )}
+          <button
+            onClick={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              
+              console.log("[ProjectManager] Logout button clicked");
+              
+              try {
+                // Try to call logout endpoint (non-blocking)
+                await fetch("/api/auth/logout", { method: "POST" }).catch(() => {
+                  // Ignore errors, we'll logout locally anyway
+                });
+              } catch (error) {
+                console.error("[ProjectManager] Logout API error:", error);
+              }
+              
+              // Clear token
+              localStorage.removeItem("token");
+              console.log("[ProjectManager] Token cleared from localStorage");
+              
+              // Invalidate all queries to clear cached user data
+              queryClient.clear();
+              console.log("[ProjectManager] Query cache cleared");
+              
+              // Redirect to login
+              setLocation("/login");
+              console.log("[ProjectManager] Redirecting to login");
+            }}
+            className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 hover:border-red-400 transition-colors mt-1.5"
+          >
+            <LogOut className="w-4 h-4 text-red-600" />
+            <span>{t("projectManager.logout")}</span>
+          </button>
+        </div>
+        </div>
 
-        {/* AssessmentList - Only show when no assessment is selected and sidebar is not collapsed */}
-        {!currentSelectedAssessment && !sidebarCollapsed && (
+        {/* AssessmentList - Only show when no assessment is selected */}
+        {!currentSelectedAssessment && (
           <div className={`${assessmentsListCollapsed ? 'w-0 overflow-hidden' : 'flex-1'} bg-gray-50 transition-all duration-300`}>
             {!assessmentsListCollapsed && (
               <AssessmentList 
