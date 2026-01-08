@@ -25,9 +25,12 @@ interface DeleteConfirmState {
 
 interface ProjectManagerProps {
   onSelectAssessment?: (assessment: Assessment | null, options?: { openInReview?: boolean }) => void;
+  builderSidebarCollapsed?: boolean;
+  onToggleBuilderSidebar?: () => void;
+  selectedAssessment?: Assessment | null;
 }
 
-export default function ProjectManager({ onSelectAssessment }: ProjectManagerProps) {
+export default function ProjectManager({ onSelectAssessment, builderSidebarCollapsed = false, onToggleBuilderSidebar, selectedAssessment: externalSelectedAssessment }: ProjectManagerProps) {
   const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -49,6 +52,8 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false);
   const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
   const [alert, setAlert] = useState<{ message: string; variant?: "success" | "error" | "warning" | "info" } | null>(null);
+  // Use external selectedAssessment if provided, otherwise use internal state
+  const currentSelectedAssessment = externalSelectedAssessment !== undefined ? externalSelectedAssessment : selectedAssessment;
   const [showPlatformSettings, setShowPlatformSettings] = useState(false);
   const [platformSettingsSection, setPlatformSettingsSection] = useState<"api-keys" | "models" | "access" | "media" | "user-management">("api-keys");
   const [showClientManagement, setShowClientManagement] = useState(false);
@@ -611,7 +616,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
   return (
     <div className="h-screen flex flex-col relative">
       {/* Header with Logo, Home, and Bookmark Tabs */}
-      <div className="bg-white border-b border-gray-200 px-4 py-2 flex-shrink-0 relative">
+      <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative">
         <div className="flex items-center justify-between">
           <img 
             src="/faro-logo.png" 
@@ -633,20 +638,28 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
             <Home className="w-5 h-5 text-gray-600" />
           </button>
         </div>
-        {/* Bookmark tabs at bottom edge */}
-        <div className="absolute bottom-0 left-0 right-0 flex gap-2" style={{ transform: 'translateY(100%)' }}>
+        {/* Bookmark tabs inside header at bottom edge */}
+        <div className="absolute bottom-0 left-0 right-0 flex gap-2 pb-1">
           <BookmarkTab 
             label="Sidebar" 
             isExpanded={!sidebarCollapsed} 
             onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} 
             position="left" 
           />
-          {!selectedAssessment && (
+          {!currentSelectedAssessment && (
             <BookmarkTab 
               label="Assessments" 
               isExpanded={!assessmentsListCollapsed} 
               onToggle={() => setAssessmentsListCollapsed(!assessmentsListCollapsed)} 
               position="center" 
+            />
+          )}
+          {currentSelectedAssessment && onToggleBuilderSidebar && (
+            <BookmarkTab 
+              label="Builder" 
+              isExpanded={!builderSidebarCollapsed} 
+              onToggle={onToggleBuilderSidebar} 
+              position="left" 
             />
           )}
         </div>
@@ -1321,7 +1334,7 @@ export default function ProjectManager({ onSelectAssessment }: ProjectManagerPro
         )}
 
         {/* AssessmentList - Only show when no assessment is selected */}
-        {!selectedAssessment && (
+        {!currentSelectedAssessment && (
           <div className={`${assessmentsListCollapsed ? 'w-0 overflow-hidden' : 'flex-1'} bg-gray-50 transition-all duration-300`}>
             {!assessmentsListCollapsed && (
               <AssessmentList 

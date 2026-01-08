@@ -7,6 +7,7 @@ import type { Assessment } from "@shared/schema";
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [openInReviewMode, setOpenInReviewMode] = useState(false);
+  const [builderSidebarCollapsed, setBuilderSidebarCollapsed] = useState(false);
 
   // Initialize dev client in development only
   useQuery({
@@ -53,7 +54,10 @@ export default function Admin() {
             setSelectedAssessment(null);
             setOpenInReviewMode(false);
           }
-        }} 
+        }}
+        builderSidebarCollapsed={builderSidebarCollapsed}
+        onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
+        selectedAssessment={selectedAssessment}
       />
       {selectedAssessment && (
         <div className="flex-1">
@@ -64,6 +68,8 @@ export default function Admin() {
               setSelectedAssessment(null);
               setOpenInReviewMode(false);
             }}
+            builderSidebarCollapsed={builderSidebarCollapsed}
+            onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
           />
         </div>
       )}

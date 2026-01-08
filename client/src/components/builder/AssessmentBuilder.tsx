@@ -1,10 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Home } from "lucide-react";
 import BuilderSidebar from "./BuilderSidebar";
 import BuilderCanvas from "./BuilderCanvas";
 import BlockConfigModal from "./BlockConfigModal";
-import BookmarkTab from "../common/BookmarkTab";
 import { Block, Assessment } from "@shared/schema";
 import { useCurrentUser, useCanEditAssessment, useHasAccessToAssessment } from "../../hooks/useCurrentUser";
 import AlertModal from "../common/AlertModal";
@@ -13,13 +11,14 @@ interface AssessmentBuilderProps {
   assessment: Assessment | null;
   onClose?: () => void;
   initialView?: "builder" | "review";
+  builderSidebarCollapsed?: boolean;
+  onToggleBuilderSidebar?: () => void;
 }
 
-export default function AssessmentBuilder({ assessment, onClose, initialView = "builder" }: AssessmentBuilderProps) {
+export default function AssessmentBuilder({ assessment, onClose, initialView = "builder", builderSidebarCollapsed = false, onToggleBuilderSidebar }: AssessmentBuilderProps) {
   const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
-  const [builderSidebarCollapsed, setBuilderSidebarCollapsed] = useState(false);
   const queryClient = useQueryClient();
   
   // Check if user can view and edit this assessment
@@ -230,51 +229,18 @@ export default function AssessmentBuilder({ assessment, onClose, initialView = "
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
-      {/* Header with Logo, Home, and Bookmark Tabs */}
-      <div className="bg-white border-b border-gray-200 px-4 py-2 flex-shrink-0 relative">
-        <div className="flex items-center justify-between">
-          <img 
-            src="/faro-logo.png" 
-            alt="Faro" 
-            className="h-auto"
-            style={{ width: '174px' }}
-          />
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
-            title="Return to home"
-          >
-            <Home className="w-5 h-5 text-gray-600" />
-          </button>
-        </div>
-        {/* Bookmark tabs at bottom edge */}
-        <div className="absolute bottom-0 left-0 right-0 flex gap-2" style={{ transform: 'translateY(100%)' }}>
-          {canEdit && (
-            <BookmarkTab 
-              label="Builder" 
-              isExpanded={!builderSidebarCollapsed} 
-              onToggle={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)} 
-              position="left" 
-            />
-          )}
-        </div>
-      </div>
-      
-      {/* Content Area - BuilderSidebar + BuilderCanvas */}
-      <div className="flex flex-1 overflow-hidden">
-        {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} collapsed={builderSidebarCollapsed} />}
-        <BuilderCanvas 
-          blocks={blocks}
-          onBlockClick={canEdit ? handleBlockClick : undefined}
-          onReorderBlocks={canEdit ? handleReorderBlocks : undefined}
-          onDeleteBlock={canEdit ? handleDeleteBlock : undefined}
-          assessmentName={assessment.name}
-          assessment={assessment}
-          canEdit={canEdit}
-          initialView={initialView}
-        />
-      </div>
+    <div className="flex flex-1 overflow-hidden">
+      {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} collapsed={builderSidebarCollapsed} />}
+      <BuilderCanvas 
+        blocks={blocks}
+        onBlockClick={canEdit ? handleBlockClick : undefined}
+        onReorderBlocks={canEdit ? handleReorderBlocks : undefined}
+        onDeleteBlock={canEdit ? handleDeleteBlock : undefined}
+        assessmentName={assessment.name}
+        assessment={assessment}
+        canEdit={canEdit}
+        initialView={initialView}
+      />
       {isConfigModalOpen && selectedBlock && canEdit && (
         <BlockConfigModal
           block={selectedBlock}
