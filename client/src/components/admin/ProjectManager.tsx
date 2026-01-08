@@ -25,8 +25,6 @@ interface DeleteConfirmState {
 
 interface ProjectManagerProps {
   onSelectAssessment?: (assessment: Assessment | null, options?: { openInReview?: boolean }) => void;
-  builderSidebarCollapsed?: boolean;
-  onToggleBuilderSidebar?: () => void;
   selectedAssessment?: Assessment | null;
   sidebarCollapsed?: boolean;
   setSidebarCollapsed?: (collapsed: boolean) => void;
@@ -34,7 +32,7 @@ interface ProjectManagerProps {
   setAssessmentsListCollapsed?: (collapsed: boolean) => void;
 }
 
-export default function ProjectManager({ onSelectAssessment, builderSidebarCollapsed = false, onToggleBuilderSidebar, selectedAssessment: externalSelectedAssessment, sidebarCollapsed: externalSidebarCollapsed, setSidebarCollapsed: externalSetSidebarCollapsed, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
+export default function ProjectManager({ onSelectAssessment, selectedAssessment: externalSelectedAssessment, sidebarCollapsed: externalSidebarCollapsed, setSidebarCollapsed: externalSetSidebarCollapsed, assessmentsListCollapsed: externalAssessmentsListCollapsed, setAssessmentsListCollapsed: externalSetAssessmentsListCollapsed }: ProjectManagerProps) {
   const { t } = useTranslation();
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
@@ -629,7 +627,7 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
         {!sidebarCollapsed && (
           <div className="w-80 bg-white border-r border-gray-200 flex flex-col transition-all duration-300 overflow-hidden relative">
             <div className="p-4 border-b border-gray-200 flex-shrink-0">
-              {/* Logo and Home button */}
+              {/* Logo, Home button, and Burger button */}
               <div className="flex items-center gap-2 mb-4">
                 <img 
                   src="/faro-logo.png" 
@@ -649,6 +647,17 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
                   title="Return to home"
                 >
                   <Home className="w-5 h-5 text-gray-600" />
+                </button>
+                <button
+                  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                  className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors flex-shrink-0"
+                  title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                  {sidebarCollapsed ? (
+                    <Menu className="w-5 h-5 text-gray-600" />
+                  ) : (
+                    <X className="w-5 h-5 text-gray-600" />
+                  )}
                 </button>
               </div>
               <div className="flex items-center justify-between mb-4">
@@ -1313,8 +1322,8 @@ export default function ProjectManager({ onSelectAssessment, builderSidebarColla
           </div>
         )}
 
-        {/* AssessmentList - Only show when no assessment is selected */}
-        {!currentSelectedAssessment && (
+        {/* AssessmentList - Only show when no assessment is selected and sidebar is not collapsed */}
+        {!currentSelectedAssessment && !sidebarCollapsed && (
           <div className={`${assessmentsListCollapsed ? 'w-0 overflow-hidden' : 'flex-1'} bg-gray-50 transition-all duration-300`}>
             {!assessmentsListCollapsed && (
               <AssessmentList 

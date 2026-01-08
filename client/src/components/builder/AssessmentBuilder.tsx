@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import BuilderSidebar from "./BuilderSidebar";
 import BuilderCanvas from "./BuilderCanvas";
 import BlockConfigModal from "./BlockConfigModal";
@@ -11,11 +12,9 @@ interface AssessmentBuilderProps {
   assessment: Assessment | null;
   onClose?: () => void;
   initialView?: "builder" | "review";
-  builderSidebarCollapsed?: boolean;
-  onToggleBuilderSidebar?: () => void;
 }
 
-export default function AssessmentBuilder({ assessment, onClose, initialView = "builder", builderSidebarCollapsed = false, onToggleBuilderSidebar }: AssessmentBuilderProps) {
+export default function AssessmentBuilder({ assessment, onClose, initialView = "builder" }: AssessmentBuilderProps) {
   const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -229,8 +228,19 @@ export default function AssessmentBuilder({ assessment, onClose, initialView = "
   }
 
   return (
-    <div className="flex flex-1 overflow-hidden">
-      {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} collapsed={builderSidebarCollapsed} />}
+    <div className="flex flex-1 overflow-hidden relative">
+      {/* Close button at upper right */}
+      {onClose && (
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 z-50 p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 transition-colors shadow-md"
+          title="Close builder"
+        >
+          <X className="w-5 h-5 text-gray-600" />
+        </button>
+      )}
+      {/* Builder content - Add Block sidebar + Canvas */}
+      {canEdit && <BuilderSidebar onAddBlock={handleAddBlock} collapsed={false} />}
       <BuilderCanvas 
         blocks={blocks}
         onBlockClick={canEdit ? handleBlockClick : undefined}

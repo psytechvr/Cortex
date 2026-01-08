@@ -8,7 +8,6 @@ import type { Assessment } from "@shared/schema";
 export default function Admin() {
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
   const [openInReviewMode, setOpenInReviewMode] = useState(false);
-  const [builderSidebarCollapsed, setBuilderSidebarCollapsed] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [assessmentsListCollapsed, setAssessmentsListCollapsed] = useState(false);
 
@@ -47,16 +46,8 @@ export default function Admin() {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Header with Logo and Bookmark Tabs - spans full width */}
+      {/* Header with Bookmark Tabs - spans full width */}
       <div className="bg-white border-b border-gray-200 px-4 py-2 pb-10 flex-shrink-0 relative w-full">
-        <div className="flex items-center justify-center">
-          <img 
-            src="/faro-logo.png" 
-            alt="Faro" 
-            className="h-auto"
-            style={{ width: '174px' }}
-          />
-        </div>
         {/* Bookmark tabs inside header at bottom edge - centered */}
         <div className="absolute bottom-0 left-0 right-0 flex justify-center gap-2 pb-1">
           <BookmarkTab 
@@ -73,19 +64,11 @@ export default function Admin() {
               position="relative"
             />
           )}
-          {selectedAssessment && (
-            <BookmarkTab 
-              label="Builder" 
-              isExpanded={!builderSidebarCollapsed} 
-              onToggle={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)} 
-              position="relative"
-            />
-          )}
         </div>
       </div>
       
       {/* Content Area - below header */}
-      <div className="flex flex-1 overflow-hidden min-h-0">
+      <div className="flex flex-1 overflow-hidden min-h-0 relative">
         <ProjectManager 
           onSelectAssessment={(assessment, options) => {
             if (assessment) {
@@ -97,8 +80,6 @@ export default function Admin() {
               setOpenInReviewMode(false);
             }
           }}
-          builderSidebarCollapsed={builderSidebarCollapsed}
-          onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
           selectedAssessment={selectedAssessment}
           sidebarCollapsed={sidebarCollapsed}
           setSidebarCollapsed={setSidebarCollapsed}
@@ -106,7 +87,10 @@ export default function Admin() {
           setAssessmentsListCollapsed={setAssessmentsListCollapsed}
         />
         {selectedAssessment && (
-          <div className="flex-1 flex overflow-hidden min-h-0">
+          <div 
+            className="absolute inset-0 bg-white z-50 flex" 
+            style={{ left: sidebarCollapsed ? 0 : '320px' }}
+          >
             <AssessmentBuilder 
               assessment={selectedAssessment} 
               initialView={openInReviewMode ? "review" : "builder"}
@@ -114,8 +98,6 @@ export default function Admin() {
                 setSelectedAssessment(null);
                 setOpenInReviewMode(false);
               }}
-              builderSidebarCollapsed={builderSidebarCollapsed}
-              onToggleBuilderSidebar={() => setBuilderSidebarCollapsed(!builderSidebarCollapsed)}
             />
           </div>
         )}
