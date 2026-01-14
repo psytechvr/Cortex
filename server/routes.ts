@@ -3776,6 +3776,15 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.post("/users", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      const userRole = req.user.role;
+      
+      // Only admin and owner can add users
+      if (userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ 
+          error: "Only users with Admin or Owner permissions can add users to the client account" 
+        });
+      }
+      
       const { email, role, firstName, lastName, password } = req.body;
 
       if (!email) {
@@ -3822,7 +3831,16 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.put("/users/:id", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      const userRole = req.user.role;
       const userId = req.params.id;
+      
+      // Only admin and owner can update users
+      if (userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ 
+          error: "Only users with Admin or Owner permissions can update users" 
+        });
+      }
+      
       const { role, firstName, lastName, active, password } = req.body;
 
       // Security: Prevent setting "super-admin" as a client role
@@ -3877,7 +3895,15 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.delete("/users/:id", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      const userRole = req.user.role;
       const userId = req.params.id;
+      
+      // Only admin and owner can remove users
+      if (userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ 
+          error: "Only users with Admin or Owner permissions can remove users from the client account" 
+        });
+      }
 
       // Remove from client first
       await storage.removeUserFromClient(clientId, userId);
@@ -3913,7 +3939,16 @@ export async function registerRoutes(app: Express): Promise<void> {
   adminRouter.post("/user-invites", async (req: any, res) => {
     try {
       const clientId = req.user.clientId;
+      const userRole = req.user.role;
       const userId = req.user.userId;
+      
+      // Only admin and owner can send invites
+      if (userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ 
+          error: "Only users with Admin or Owner permissions can send user invites" 
+        });
+      }
+      
       const { email, role } = req.body;
 
       if (!email) {
@@ -3963,6 +3998,15 @@ export async function registerRoutes(app: Express): Promise<void> {
 
   adminRouter.delete("/user-invites/:id", async (req: any, res) => {
     try {
+      const userRole = req.user.role;
+      
+      // Only admin and owner can cancel invites
+      if (userRole !== "admin" && userRole !== "owner") {
+        return res.status(403).json({ 
+          error: "Only users with Admin or Owner permissions can cancel user invites" 
+        });
+      }
+      
       const inviteId = req.params.id;
       await storage.deleteUserInvite(inviteId);
       res.json({ success: true });
@@ -4405,6 +4449,31 @@ export async function registerRoutes(app: Express): Promise<void> {
     } catch (error: any) {
       console.error("[SuperAdmin] Error updating client:", error);
       res.status(500).json({ error: "Failed to update client", details: error.message });
+    }
+  });
+
+  superAdminRouter.delete("/clients/:id", async (req: any, res) => {
+    try {
+      const client = await storage.getClient(req.params.id);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      
+      await storage.deleteClient(req.params.id);
+      
+      console.log(`[SuperAdmin] Deleted client ${req.params.id} (${client.name})`);
+      
+      res.json({
+        success: true,
+        message: `Client "${client.name}" has been deleted successfully`,
+        deletedClient: {
+          id: client.id,
+          name: client.name,
+        },
+      });
+    } catch (error: any) {
+      console.error("[SuperAdmin] Error deleting client:", error);
+      res.status(500).json({ error: "Failed to delete client", details: error.message });
     }
   });
 

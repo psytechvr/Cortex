@@ -120,6 +120,97 @@ export class Storage {
     return updated;
   }
 
+  async deleteClient(id: string): Promise<void> {
+    // Delete client and all related data
+    // Note: Due to CASCADE constraints, related data in client_users, subscriptions, 
+    // and client_credits will be automatically deleted
+    // However, we need to handle campaigns, projects, and assessments manually
+    // as they may not have CASCADE constraints
+    
+    // First, get all campaigns for this client
+    const clientCampaigns = await db
+      .select()
+      .from(campaigns)
+      .where(eq(campaigns.clientId, id));
+    
+    // Delete all assessments, blocks, and submissions for each campaign's projects
+    for (const campaign of clientCampaigns) {
+      const campaignProjects = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.campaignId, campaign.id));
+      
+      for (const project of campaignProjects) {
+        const projectAssessments = await db
+          .select()
+          .from(assessments)
+          .where(eq(assessments.projectId, project.id));
+        
+        for (const assessment of projectAssessments) {
+          // Get all submissions for this assessment to delete block responses
+          const submissions = await db
+            .select()
+            .from(assessmentSubmissions)
+            .where(eq(assessmentSubmissions.assessmentId, assessment.id));
+          
+          // Delete block responses for each submission
+          for (const submission of submissions) {
+            await db.delete(blockResponses).where(eq(blockResponses.submissionId, submission.id));
+          }
+          
+          // Delete assessment submissions
+          await db.delete(assessmentSubmissions).where(eq(assessmentSubmissions.assessmentId, assessment.id));
+          // Delete blocks
+          await db.delete(blocks).where(eq(blocks.assessmentId, assessment.id));
+          // Delete assessment access permissions (using resourceType and resourceId)
+          await db.delete(userAccessPermissions).where(
+            and(
+              eq(userAccessPermissions.resourceType, "assessment"),
+              eq(userAccessPermissions.resourceId, assessment.id)
+            )
+          );
+        }
+        
+        // Delete assessments
+        await db.delete(assessments).where(eq(assessments.projectId, project.id));
+        // Delete project access permissions (using resourceType and resourceId)
+        await db.delete(userAccessPermissions).where(
+          and(
+            eq(userAccessPermissions.resourceType, "project"),
+            eq(userAccessPermissions.resourceId, project.id)
+          )
+        );
+      }
+      
+      // Delete projects
+      await db.delete(projects).where(eq(projects.campaignId, campaign.id));
+      // Delete campaign access permissions (using resourceType and resourceId)
+      await db.delete(userAccessPermissions).where(
+        and(
+          eq(userAccessPermissions.resourceType, "campaign"),
+          eq(userAccessPermissions.resourceId, campaign.id)
+        )
+      );
+    }
+    
+    // Delete campaigns
+    await db.delete(campaigns).where(eq(campaigns.clientId, id));
+    
+    // Delete client-level access permissions
+    await db.delete(userAccessPermissions).where(
+      eq(userAccessPermissions.clientId, id)
+    );
+    
+    // Delete credit transactions for this client
+    await db.delete(creditTransactions).where(
+      eq(creditTransactions.clientId, id)
+    );
+    
+    // Finally, delete the client itself
+    // This will cascade delete: client_users, subscriptions, client_credits
+    await db.delete(clients).where(eq(clients.id, id));
+  }
+
   async getClientUsers(clientId: string): Promise<(ClientUser & { user: User })[]> {
     const clientUsersList = await db
       .select()

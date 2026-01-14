@@ -49,6 +49,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   // Get user role (prefer clientRole over role)
   const userRole = currentUser?.clientRole || currentUser?.role;
+  const canManageUsers = userRole === "admin" || userRole === "owner";
 
   // Redirect to access section if user tries to access hidden sections
   useEffect(() => {
@@ -57,7 +58,11 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
         setActiveSection("access");
       }
     }
-  }, [currentUser, activeSection]);
+    // Redirect to access section if viewer/editor tries to access user-management
+    if (currentUser && !canManageUsers && activeSection === "user-management") {
+      setActiveSection("access");
+    }
+  }, [currentUser, activeSection, canManageUsers]);
 
   // Show loading state while checking user
   if (userLoading) {
@@ -1404,20 +1409,22 @@ Keep it simple and objective - just describe what's in the video.`,
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <h4 className="text-md font-semibold text-gray-900">{t("platformSettings.sections.userManagement.users")}</h4>
-                  <button
-                    onClick={() => {
-                      setEditingUser(null);
-                      setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
-                      setShowUserForm(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-                  >
-                    <Users className="w-4 h-4" />
-                    {t("common.add")} {t("platformSettings.sections.userManagement.users")}
-                  </button>
+                  {canManageUsers && (
+                    <button
+                      onClick={() => {
+                        setEditingUser(null);
+                        setUserForm({ email: "", firstName: "", lastName: "", role: "viewer", password: "" });
+                        setShowUserForm(true);
+                      }}
+                      className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                    >
+                      <Users className="w-4 h-4" />
+                      {t("common.add")} {t("platformSettings.sections.userManagement.users")}
+                    </button>
+                  )}
                 </div>
 
-                {showUserForm && (
+                {showUserForm && canManageUsers && (
                   <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                     <h5 className="font-medium text-gray-900 mb-4">
                       {editingUser ? t("common.edit") + " " + t("platformSettings.sections.userManagement.users").toLowerCase() : t("common.create") + " " + t("platformSettings.sections.userManagement.users").toLowerCase()}
@@ -1562,20 +1569,24 @@ Keep it simple and objective - just describe what's in the video.`,
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditUser(user)}
-                              className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
-                              title={t("platformSettings.sections.userManagement.editUser")}
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setDeleteUserConfirm({ id: user.id, email: user.email })}
-                              className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                              title={t("platformSettings.sections.userManagement.removeUserTitle")}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canManageUsers && (
+                              <>
+                                <button
+                                  onClick={() => handleEditUser(user)}
+                                  className="p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded"
+                                  title={t("platformSettings.sections.userManagement.editUser")}
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => setDeleteUserConfirm({ id: user.id, email: user.email })}
+                                  className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
+                                  title={t("platformSettings.sections.userManagement.removeUserTitle")}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1589,16 +1600,18 @@ Keep it simple and objective - just describe what's in the video.`,
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <h4 className="text-md font-semibold text-gray-900">{t("platformSettings.sections.userManagement.invites")}</h4>
-                  <button
-                    onClick={() => setShowInviteForm(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-                  >
-                    <Mail className="w-4 h-4" />
-                    {t("platformSettings.sections.userManagement.sendInvite")}
-                  </button>
+                  {canManageUsers && (
+                    <button
+                      onClick={() => setShowInviteForm(true)}
+                      className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                    >
+                      <Mail className="w-4 h-4" />
+                      {t("platformSettings.sections.userManagement.sendInvite")}
+                    </button>
+                  )}
                 </div>
 
-                {showInviteForm && (
+                {showInviteForm && canManageUsers && (
                   <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                     <h5 className="font-medium text-gray-900 mb-4">{t("platformSettings.sections.userManagement.sendEmailInvite")}</h5>
                     <div className="grid grid-cols-2 gap-4">
@@ -1681,13 +1694,15 @@ Keep it simple and objective - just describe what's in the video.`,
                                 {t(`platformSettings.roles.${invite.role}` as any) || invite.role}
                               </span>
                             </div>
-                            <button
-                              onClick={() => setDeleteInviteConfirm({ id: invite.id, email: invite.email })}
-                              className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
-                              title={t("platformSettings.sections.userManagement.cancelInvite")}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canManageUsers && (
+                              <button
+                                onClick={() => setDeleteInviteConfirm({ id: invite.id, email: invite.email })}
+                                className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded"
+                                title={t("platformSettings.sections.userManagement.cancelInvite")}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1803,17 +1818,20 @@ Keep it simple and objective - just describe what's in the video.`,
                   {t("platformSettings.systemPrompts")}
               </button>
               )}
-              <button
-                onClick={() => setActiveSection("user-management")}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === "user-management"
-                    ? "bg-blue-100 text-blue-700"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                {t("platformSettings.userManagement")}
-              </button>
+              {/* Only show User Management for admin and owner */}
+              {canManageUsers && (
+                <button
+                  onClick={() => setActiveSection("user-management")}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    activeSection === "user-management"
+                      ? "bg-blue-100 text-blue-700"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  {t("platformSettings.userManagement")}
+                </button>
+              )}
             </nav>
           </aside>
 

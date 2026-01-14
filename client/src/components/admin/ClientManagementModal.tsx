@@ -89,6 +89,7 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
   const [showEditPlan, setShowEditPlan] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [planToDelete, setPlanToDelete] = useState<SubscriptionPlan | null>(null);
+  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const [newPlan, setNewPlan] = useState({ name: "", monthlyCredits: 100, priceMonthly: null as number | null, priceYearly: null as number | null, active: true });
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUserEmail, setNewUserEmail] = useState("");
@@ -495,6 +496,32 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
     },
   });
 
+  // Delete client mutation
+  const deleteClientMutation = useMutation({
+    mutationFn: async (clientId: string) => {
+      const res = await fetch(`/api/super-admin/clients/${clientId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to delete client");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["super-admin-clients"] });
+      setClientToDelete(null);
+      setSelectedClient(null);
+      setAlert({ message: "Client deleted successfully", variant: "success" });
+    },
+    onError: (error: Error) => {
+      setAlert({ message: `Failed to delete client: ${error.message}`, variant: "error" });
+    },
+  });
+
   useEffect(() => {
     setActiveSection(initialSection);
   }, [initialSection]);
@@ -649,16 +676,28 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                               </span>
                             </div>
                           </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedClient(client);
-                              setClientTab("overview");
-                            }}
-                            className="px-3 py-1 text-sm text-blue-600 hover:bg-blue-50 rounded"
-                          >
-                            View Details
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedClient(client);
+                                setClientTab("overview");
+                              }}
+                              className="px-3 py-1 text-sm text-blue-600 hover:bg-blue-50 rounded"
+                            >
+                              View Details
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setClientToDelete(client);
+                              }}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
+                              title="Delete client"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -1304,6 +1343,23 @@ export default function ClientManagementModal({ onClose, initialSection = "clien
                 confirmText="Delete"
                 cancelText="Cancel"
                 confirmVariant="danger"
+              />
+            )}
+
+            {/* Delete Client Confirmation */}
+            {clientToDelete && (
+              <ConfirmModal
+                isOpen={!!clientToDelete}
+                title="Delete Client"
+                message={`Are you sure you want to delete the client "${clientToDelete.name}"? This will permanently delete the client account and all associated data including campaigns, projects, assessments, submissions, users, subscriptions, and credits. This action cannot be undone.`}
+                onConfirm={() => {
+                  deleteClientMutation.mutate(clientToDelete.id);
+                }}
+                onClose={() => setClientToDelete(null)}
+                confirmText="Delete Client"
+                cancelText="Cancel"
+                confirmVariant="danger"
+                isLoading={deleteClientMutation.isPending}
               />
             )}
 
