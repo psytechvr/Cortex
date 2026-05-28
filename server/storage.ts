@@ -1273,7 +1273,7 @@ export class Storage {
   }
 
   // Global Platform Settings (singleton) methods
-  async getGlobalPlatformSettings(): Promise<PlatformSettingsGlobal | null> {
+  private async getGlobalPlatformSettingsRow(): Promise<PlatformSettingsGlobal | null> {
     const [settings] = await db
       .select()
       .from(platformSettingsGlobal)
@@ -1282,25 +1282,67 @@ export class Storage {
     return settings || null;
   }
 
+  private llmConfigHasApiKeys(llmConfig: PlatformSettings["llmConfig"] | null | undefined): boolean {
+    if (!llmConfig) return false;
+    return !!(
+      (llmConfig.openai?.apiKey && llmConfig.openai.apiKey.length > 0) ||
+      (llmConfig.googleGemini?.apiKey && llmConfig.googleGemini.apiKey.length > 0) ||
+      (llmConfig.openRouter?.apiKey && llmConfig.openRouter.apiKey.length > 0)
+    );
+  }
+
+  private async findLegacyClientLlmConfig(): Promise<PlatformSettings["llmConfig"] | null> {
+    const allClients = await this.getAllClients();
+    for (const client of allClients) {
+      const clientSettings = await this.getPlatformSettings(client.id);
+      const clientLlmConfig = clientSettings?.llmConfig;
+      if (this.llmConfigHasApiKeys(clientLlmConfig)) {
+        console.log(`[Storage] Found legacy LLM config on client ${client.id}, migrating to global settings`);
+        return clientLlmConfig || null;
+      }
+    }
+    return null;
+  }
+
+  async getGlobalPlatformSettings(): Promise<PlatformSettingsGlobal | null> {
+    const settings = await this.getGlobalPlatformSettingsRow();
+    if (!settings) {
+      return null;
+    }
+
+    if (!this.llmConfigHasApiKeys(settings.llmConfig)) {
+      const legacyLlmConfig = await this.findLegacyClientLlmConfig();
+      if (legacyLlmConfig) {
+        return await this.upsertGlobalPlatformSettings({ llmConfig: legacyLlmConfig });
+      }
+    }
+
+    return settings;
+  }
+
   async upsertGlobalPlatformSettings(
     settings: Partial<Omit<InsertPlatformSettingsGlobal, "key">>
   ): Promise<PlatformSettingsGlobal> {
-    // Get existing global settings to merge llmConfig safely
-    const existing = await this.getGlobalPlatformSettings();
+    const existing = await this.getGlobalPlatformSettingsRow();
+
+    const mergedLlmConfig =
+      settings.llmConfig !== undefined
+        ? this.mergeLlmConfig(existing?.llmConfig, settings.llmConfig)
+        : existing?.llmConfig;
 
     const updateFields: any = {
       updatedAt: new Date(),
     };
 
     if (settings.llmConfig !== undefined) {
-      updateFields.llmConfig = this.mergeLlmConfig(existing?.llmConfig, settings.llmConfig);
+      updateFields.llmConfig = mergedLlmConfig;
     }
 
     const [result] = await db
       .insert(platformSettingsGlobal)
       .values({
         key: "global",
-        ...settings,
+        llmConfig: mergedLlmConfig ?? {},
         updatedAt: new Date(),
       } as InsertPlatformSettingsGlobal)
       .onConflictDoUpdate({

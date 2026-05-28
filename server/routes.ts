@@ -3572,7 +3572,9 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Encrypt API keys before storing (only if new keys are provided)
       const encryptedLlmConfig = llmConfig ? {
         openai: llmConfig.openai ? {
-          enabled: llmConfig.openai.enabled ?? currentLlmConfig.openai?.enabled ?? false,
+          enabled: nextOpenAiApiKey
+            ? true
+            : (llmConfig.openai.enabled ?? currentLlmConfig.openai?.enabled ?? false),
           model: llmConfig.openai.model || currentLlmConfig.openai?.model || "gpt-4",
           // Only encrypt if a new key is provided and it's not already encrypted
           apiKey: nextOpenAiApiKey
@@ -3582,7 +3584,9 @@ export async function registerRoutes(app: Express): Promise<void> {
             : (console.log("[Routes] No new OpenAI API key provided, preserving existing:", currentLlmConfig.openai?.apiKey ? "exists" : "missing"), currentLlmConfig.openai?.apiKey),
         } : currentLlmConfig.openai,
         googleGemini: llmConfig.googleGemini ? {
-          enabled: llmConfig.googleGemini.enabled ?? currentLlmConfig.googleGemini?.enabled ?? false,
+          enabled: nextGeminiApiKey
+            ? true
+            : (llmConfig.googleGemini.enabled ?? currentLlmConfig.googleGemini?.enabled ?? false),
           model: llmConfig.googleGemini.model || currentLlmConfig.googleGemini?.model || "gemini-pro",
           apiKey: nextGeminiApiKey
             ? (isEncrypted(nextGeminiApiKey)
@@ -3591,7 +3595,9 @@ export async function registerRoutes(app: Express): Promise<void> {
             : currentLlmConfig.googleGemini?.apiKey,
         } : currentLlmConfig.googleGemini,
         openRouter: llmConfig.openRouter ? {
-          enabled: llmConfig.openRouter.enabled ?? currentLlmConfig.openRouter?.enabled ?? false,
+          enabled: nextOpenRouterApiKey
+            ? true
+            : (llmConfig.openRouter.enabled ?? currentLlmConfig.openRouter?.enabled ?? false),
           defaultModel: llmConfig.openRouter.defaultModel || currentLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
           apiKey: nextOpenRouterApiKey
             ? (isEncrypted(nextOpenRouterApiKey)
@@ -3599,14 +3605,14 @@ export async function registerRoutes(app: Express): Promise<void> {
                 : encryptApiKey(nextOpenRouterApiKey))
             : currentLlmConfig.openRouter?.apiKey,
         } : currentLlmConfig.openRouter,
-        // Save vision model if provided
-        visionModel: llmConfig.visionModel !== undefined 
-          ? llmConfig.visionModel 
-          : currentLlmConfig.visionModel,
-        // Save AI builder model if provided
-        aiBuilderModel: llmConfig.aiBuilderModel !== undefined 
-          ? llmConfig.aiBuilderModel 
-          : currentLlmConfig.aiBuilderModel,
+        visionModel:
+          typeof llmConfig.visionModel === "string" && llmConfig.visionModel.trim().length > 0
+            ? llmConfig.visionModel.trim()
+            : currentLlmConfig.visionModel,
+        aiBuilderModel:
+          typeof llmConfig.aiBuilderModel === "string" && llmConfig.aiBuilderModel.trim().length > 0
+            ? llmConfig.aiBuilderModel.trim()
+            : currentLlmConfig.aiBuilderModel,
       } : currentLlmConfig;
       
       // Build settings object, only include language if it's provided

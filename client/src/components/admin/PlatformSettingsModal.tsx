@@ -104,6 +104,11 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     visionModel: "",
     aiBuilderModel: "",
   });
+  const [hasApiKeys, setHasApiKeys] = useState({
+    openai: false,
+    googleGemini: false,
+    openRouter: false,
+  });
   const [availableVisionModels, setAvailableVisionModels] = useState<Array<{ id: string; name: string; provider: string }>>([]);
   const [aiBuilderProvider, setAiBuilderProvider] = useState<"openai" | "googleGemini" | "openRouter" | "">("");
   const [availableAIBuilderModels, setAvailableAIBuilderModels] = useState<Array<{ id: string; name: string; provider: string }>>([]);
@@ -166,7 +171,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
 
   // Fetch available vision models
   const { data: visionModels } = useQuery({
-    queryKey: ["vision-models", llmConfig.googleGemini.enabled, llmConfig.googleGemini.apiKey],
+    queryKey: ["vision-models", llmConfig.googleGemini.enabled, hasApiKeys.googleGemini],
     queryFn: async () => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/llm-models", {
@@ -179,14 +184,14 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       // Filter for vision-capable models (Gemini models that support vision)
       const visionModels: Array<{ id: string; name: string; provider: string }> = [];
       // Only include Gemini models if Google Gemini is enabled and has an API key
-      if (llmConfig.googleGemini.enabled && (llmConfig.googleGemini.apiKey || data.googleGemini)) {
+      if (llmConfig.googleGemini.enabled && (llmConfig.googleGemini.apiKey || hasApiKeys.googleGemini) && data.googleGemini) {
         if (data.googleGemini) {
           visionModels.push(...data.googleGemini.map((m: any) => ({ ...m, provider: "googleGemini" })));
         }
       }
       return visionModels;
     },
-    enabled: llmConfig.googleGemini.enabled, // Only fetch if Google Gemini is enabled
+    enabled: llmConfig.googleGemini.enabled && hasApiKeys.googleGemini,
   });
 
   // Fetch available LLM models for AI Builder
@@ -196,7 +201,7 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
     googleGemini: Array<{ id: string; name: string; provider: string }>;
     openRouter: Array<{ id: string; name: string; provider: string }>;
   }>({
-    queryKey: ["llm-models", llmConfig.openai.enabled, llmConfig.googleGemini.enabled, llmConfig.openRouter.enabled],
+    queryKey: ["llm-models", llmConfig.openai.enabled, llmConfig.googleGemini.enabled, llmConfig.openRouter.enabled, hasApiKeys.openai, hasApiKeys.googleGemini, hasApiKeys.openRouter],
     queryFn: async () => {
       const token = localStorage.getItem("token");
       const res = await fetch("/api/admin/llm-models", {
@@ -213,13 +218,6 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       };
     },
     staleTime: 0, // Always refetch to ensure we get latest models
-  });
-
-  // Track which API keys exist (for showing "Key saved" indicator)
-  const [hasApiKeys, setHasApiKeys] = useState({
-    openai: false,
-    googleGemini: false,
-    openRouter: false,
   });
 
   // Update settings when loaded
@@ -531,6 +529,34 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       if (data.language) {
         setLanguage(data.language);
       }
+
+      if (data.llmConfig) {
+        setHasApiKeys({
+          openai: !!(data.llmConfig.openai as any)?.hasApiKey,
+          googleGemini: !!(data.llmConfig.googleGemini as any)?.hasApiKey,
+          openRouter: !!(data.llmConfig.openRouter as any)?.hasApiKey,
+        });
+        setLlmConfig((prev) => ({
+          ...prev,
+          openai: {
+            ...prev.openai,
+            apiKey: "",
+            enabled: data.llmConfig?.openai?.enabled ?? prev.openai.enabled,
+          },
+          googleGemini: {
+            ...prev.googleGemini,
+            apiKey: "",
+            enabled: data.llmConfig?.googleGemini?.enabled ?? prev.googleGemini.enabled,
+          },
+          openRouter: {
+            ...prev.openRouter,
+            apiKey: "",
+            enabled: data.llmConfig?.openRouter?.enabled ?? prev.openRouter.enabled,
+          },
+          visionModel: data.llmConfig.visionModel || prev.visionModel || "",
+          aiBuilderModel: data.llmConfig.aiBuilderModel || prev.aiBuilderModel || "",
+        }));
+      }
       
       // Update the query cache directly so I18nProvider picks it up immediately
       // This ensures the language change is reflected instantly without waiting for refetch
@@ -543,6 +569,8 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
       
       // Invalidate and refetch, but preserve language if refetch doesn't include it
       queryClient.invalidateQueries({ queryKey: ["platform-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["llm-models"] });
+      queryClient.invalidateQueries({ queryKey: ["vision-models"] });
       queryClient.refetchQueries({ queryKey: ["platform-settings"] }).then((results) => {
         // Ensure language is preserved after refetch
         const refetchedData = queryClient.getQueryData<PlatformSettings>(["platform-settings"]);
@@ -602,8 +630,8 @@ export default function PlatformSettingsModal({ onClose, initialSection = "api-k
             ? llmConfig.openRouter.apiKey 
             : undefined,
         },
-        visionModel: llmConfig.visionModel || undefined,
-        aiBuilderModel: llmConfig.aiBuilderModel || undefined,
+        visionModel: llmConfig.visionModel?.trim() || undefined,
+        aiBuilderModel: llmConfig.aiBuilderModel?.trim() || undefined,
       };
       settingsToSave.llmConfig = configToSave;
       settingsToSave.videoRecordingResolution = videoRecordingResolution;
