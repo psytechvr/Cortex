@@ -116,15 +116,17 @@ export async function ensureMediaPreparedForAIReview(
   if (needsTranscription) {
     try {
       console.log(`[MediaPrep] Transcribing ${block.type} block ${block.id} for AI review...`);
-      const transcription = await transcribeBlockResponse(
+      const transcriptionResult = await transcribeBlockResponse(
         clientId,
         media.buffer,
         media.contentType
       );
-      if (transcription?.trim()) {
-        responseData.transcription = transcription;
+      if (transcriptionResult.text?.trim()) {
+        responseData.transcription = transcriptionResult.text;
         updated = true;
-        console.log(`[MediaPrep] ✅ Transcription saved (${transcription.length} chars)`);
+        console.log(
+          `[MediaPrep] ✅ Transcription saved via ${transcriptionResult.backend} (${transcriptionResult.model}, ${transcriptionResult.text.length} chars)`
+        );
       }
     } catch (error: any) {
       console.error(`[MediaPrep] ❌ Transcription failed for block ${block.id}:`, error?.message || error);

@@ -6,6 +6,7 @@ import {
   isPlatformAiGradableBlockType,
 } from "./mediaResponsePreparation";
 import { transcribeBlockResponse } from "./transcriptionService";
+import { modelPrefersGeminiMediaProcessing } from "../utils/llmConfigHelpers";
 import { analyzeBlockResponseVideo } from "./videoAnalysisService";
 
 export type MediaReviewJobStatus = "pending" | "processing" | "success" | "failed";
@@ -31,6 +32,8 @@ export interface StoredManualAiReviewMeta {
     visionModel?: string;
     resolvedModel?: string;
     useVideoAnalysis?: boolean;
+    transcriptionBackend?: string;
+    transcriptionModel?: string;
   };
   review?: {
     status: string;
@@ -142,10 +145,12 @@ async function executePipeline(
 ): Promise<ManualMediaAiReviewResult> {
   const startedAt = new Date().toISOString();
   const pipelineStart = Date.now();
+  const transcriptionStepLabel = "Transcribe media";
+
   const steps: MediaAiReviewPipelineStep[] = [
     step("validate", "Validate configuration", "pending"),
     step("fetch_media", "Load media file", "pending"),
-    step("transcription", "Transcribe audio (Whisper)", "pending"),
+    step("transcription", transcriptionStepLabel, "pending"),
     step("video_analysis", "Video analysis (optional)", "pending"),
     step("ai_evaluation", "AI evaluation", "pending"),
     step("persist", "Save results", "pending"),
@@ -182,6 +187,7 @@ async function executePipeline(
         throw new Error("No media file found on this response.");
       }
 
+      const useGeminiTranscription = modelPrefersGeminiMediaProcessing(aiBuilderModel);
       models = {
         aiBuilderModel,
         visionModel: settings?.llmConfig?.visionModel || undefined,
@@ -190,10 +196,20 @@ async function executePipeline(
           block.type === "video_response" && useVideoAnalysis && settings?.llmConfig?.visionModel
             ? settings.llmConfig.visionModel
             : aiBuilderModel,
+        transcriptionBackend: useGeminiTranscription ? "googleGemini" : "openai",
       };
 
+      const transcriptionIdx = steps.findIndex((s) => s.id === "transcription");
+      if (transcriptionIdx >= 0) {
+        steps[transcriptionIdx] = step(
+          "transcription",
+          useGeminiTranscription ? "Transcribe media (Gemini)" : "Transcribe media (Whisper)",
+          "pending"
+        );
+      }
+
       steps.find((s) => s.id === "validate")!.message =
-        `Media present; model: ${models.resolvedModel}`;
+        `Media present; grade with ${models.resolvedModel}; transcribe via ${models.transcriptionBackend}`;
       return settings;
     });
 
@@ -247,7 +263,12 @@ async function executePipeline(
       (block.type === "video_response" && (!useVideoAnalysis || !responseData.videoAnalysis));
 
     if (needsTranscription) {
-      await runStep(steps, "transcription", "Transcribe audio (Whisper)", async () => {
+      const transcriptionLabel =
+        models.transcriptionBackend === "googleGemini"
+          ? "Transcribe media (Gemini)"
+          : "Transcribe media (Whisper)";
+
+      await runStep(steps, "transcription", transcriptionLabel, async () => {
         const existing =
           typeof responseData.transcription === "string" &&
           responseData.transcription.trim().length > 0;
@@ -256,23 +277,26 @@ async function executePipeline(
             `Using existing transcription (${(responseData.transcription as string).length} chars)`;
           return;
         }
-        const transcription = await transcribeBlockResponse(
+        const transcriptionResult = await transcribeBlockResponse(
           clientId,
           media.buffer,
-          media.contentType
+          media.contentType,
+          { preferredModel: models!.aiBuilderModel }
         );
-        if (!transcription?.trim()) {
+        if (!transcriptionResult.text?.trim()) {
           throw new Error("Transcription returned empty text.");
         }
-        responseData.transcription = transcription;
+        responseData.transcription = transcriptionResult.text;
+        models!.transcriptionModel = transcriptionResult.model;
+        models!.transcriptionBackend = transcriptionResult.backend;
         steps.find((s) => s.id === "transcription")!.message =
-          `Generated ${transcription.length} characters`;
+          `Generated ${transcriptionResult.text.length} characters via ${transcriptionResult.backend} (${transcriptionResult.model})`;
       });
     } else {
       skipStep(
         steps,
         "transcription",
-        "Transcribe audio (Whisper)",
+        "Transcribe media",
         "Skipped — grading uses video analysis output"
       );
     }

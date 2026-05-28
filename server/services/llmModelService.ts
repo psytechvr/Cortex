@@ -263,68 +263,64 @@ async function fetchGeminiModels(apiKey: string): Promise<LLMModel[]> {
   }
 }
 
+const OPENROUTER_MODELS_FALLBACK: LLMModel[] = [
+  { id: "openai/gpt-4o", name: "OpenAI GPT-4o", provider: "openRouter" },
+  { id: "openai/gpt-4o-mini", name: "OpenAI GPT-4o Mini", provider: "openRouter" },
+  { id: "anthropic/claude-3.5-sonnet", name: "Anthropic Claude 3.5 Sonnet", provider: "openRouter" },
+];
+
 /**
- * Fetch available models from OpenRouter
+ * Fetch all listed models from OpenRouter (GET /api/v1/models).
+ * @see https://openrouter.ai/docs/api-reference/models
  */
-async function fetchOpenRouterModels(apiKey: string): Promise<LLMModel[]> {
+async function fetchOpenRouterModels(apiKey?: string): Promise<LLMModel[]> {
   try {
+    const headers: Record<string, string> = {
+      "HTTP-Referer": process.env.OPENROUTER_REFERER || "https://assessmentsbuilder.com",
+    };
+    const trimmedKey = apiKey?.trim().replace(/[\r\n\u2028\u2029\u0085]/g, "");
+    if (trimmedKey) {
+      headers.Authorization = `Bearer ${trimmedKey}`;
+    }
+
     const response = await fetch("https://openrouter.ai/api/v1/models", {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": process.env.OPENROUTER_REFERER || "https://assessmentsbuilder.com",
-      },
+      headers,
     });
 
     if (!response.ok) {
-      console.error("[LLMService] OpenRouter models fetch failed:", response.statusText);
-      // Return default models if API call fails
-      return [
-        { id: "openai/gpt-4o", name: "OpenAI GPT-4o", provider: "openRouter" },
-        { id: "openai/gpt-4-turbo", name: "OpenAI GPT-4 Turbo", provider: "openRouter" },
-        { id: "openai/gpt-4", name: "OpenAI GPT-4", provider: "openRouter" },
-      ];
+      const body = await response.text().catch(() => "");
+      console.error(
+        "[LLMService] OpenRouter models fetch failed:",
+        response.status,
+        response.statusText,
+        body.slice(0, 200)
+      );
+      return OPENROUTER_MODELS_FALLBACK;
     }
 
     const data = await response.json();
-    const models: LLMModel[] = [];
-
-    if (data.data && Array.isArray(data.data)) {
-      // Filter for popular models and map them
-      const popularModels = data.data
-        .filter((model: any) => 
-          model.id.includes("gpt-4") || 
-          model.id.includes("gpt-3.5") ||
-          model.id.includes("claude") ||
-          model.id.includes("gemini")
-        )
-        .slice(0, 20) // Limit to top 20
-        .map((model: any) => ({
-          id: model.id,
-          name: model.name || model.id,
-          provider: "openRouter" as const,
-        }));
-
-      models.push(...popularModels);
+    if (!data.data || !Array.isArray(data.data)) {
+      console.warn("[LLMService] OpenRouter models response missing data array");
+      return OPENROUTER_MODELS_FALLBACK;
     }
 
-    // Ensure we have at least default models
-    if (models.length === 0) {
-      return [
-        { id: "openai/gpt-4o", name: "OpenAI GPT-4o", provider: "openRouter" },
-        { id: "openai/gpt-4-turbo", name: "OpenAI GPT-4 Turbo", provider: "openRouter" },
-        { id: "openai/gpt-4", name: "OpenAI GPT-4", provider: "openRouter" },
-      ];
-    }
+    const models: LLMModel[] = data.data
+      .filter((model: { id?: string }) => typeof model.id === "string" && model.id.length > 0)
+      .map((model: { id: string; name?: string }) => ({
+        id: model.id,
+        name: (model.name && model.name.trim()) || model.id,
+        provider: "openRouter" as const,
+      }))
+      .sort((a: LLMModel, b: LLMModel) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      );
 
-    return models;
+    console.log(`[LLMService] Fetched ${models.length} OpenRouter models`);
+    return models.length > 0 ? models : OPENROUTER_MODELS_FALLBACK;
   } catch (error) {
     console.error("[LLMService] Error fetching OpenRouter models:", error);
-    return [
-      { id: "openai/gpt-4o", name: "OpenAI GPT-4o", provider: "openRouter" },
-      { id: "openai/gpt-4-turbo", name: "OpenAI GPT-4 Turbo", provider: "openRouter" },
-      { id: "openai/gpt-4", name: "OpenAI GPT-4", provider: "openRouter" },
-    ];
+    return OPENROUTER_MODELS_FALLBACK;
   }
 }
 
@@ -409,27 +405,17 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
     }
   }
 
-  // Fetch OpenRouter models if configured
+  // OpenRouter model list is public; include API key when configured for rate limits / account context
   if (isProviderConfigured(llmConfig.openRouter)) {
     try {
       const openRouterStoredKey = llmConfig.openRouter!.apiKey!;
-      let apiKey = isEncrypted(openRouterStoredKey)
+      const apiKey = isEncrypted(openRouterStoredKey)
         ? decryptApiKey(openRouterStoredKey)
         : openRouterStoredKey;
-      
-      // Clean the API key: remove any whitespace, line breaks, or control characters
-      // This fixes issues where decrypted keys might have unexpected characters
-      apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-      
       result.openRouter = await fetchOpenRouterModels(apiKey);
     } catch (error) {
       console.error("[LLMService] Failed to fetch OpenRouter models:", error);
-      // Return defaults
-      result.openRouter = [
-        { id: "openai/gpt-4o", name: "OpenAI GPT-4o", provider: "openRouter" },
-        { id: "openai/gpt-4-turbo", name: "OpenAI GPT-4 Turbo", provider: "openRouter" },
-        { id: "openai/gpt-4", name: "OpenAI GPT-4", provider: "openRouter" },
-      ];
+      result.openRouter = OPENROUTER_MODELS_FALLBACK;
     }
   }
 

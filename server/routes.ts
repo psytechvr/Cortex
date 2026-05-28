@@ -1250,15 +1250,17 @@ export async function registerRoutes(app: Express): Promise<void> {
               if (shouldTranscribe) {
                 try {
                   console.log(`[Routes] Transcribing ${block.type} for AI grading...`);
-                  const transcription = await transcribeBlockResponse(
+                  const transcriptionResult = await transcribeBlockResponse(
                     assessment.clientId,
                     buffer,
                     contentType
                   );
                   
-                  if (transcription) {
-                    responseData.transcription = transcription;
-                    console.log(`[Routes] ✅ Transcription completed (${transcription.length} characters): "${transcription.substring(0, 100)}..."`);
+                  if (transcriptionResult.text) {
+                    responseData.transcription = transcriptionResult.text;
+                    console.log(
+                      `[Routes] ✅ Transcription completed via ${transcriptionResult.backend} (${transcriptionResult.model}, ${transcriptionResult.text.length} chars): "${transcriptionResult.text.substring(0, 100)}..."`
+                    );
                   } else {
                     console.warn(`[Routes] ⚠️ Transcription returned empty for ${block.type}`);
                   }

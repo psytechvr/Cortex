@@ -1,6 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
-import { isProviderConfigured } from "../utils/llmConfigHelpers";
+import { getProviderFromModel, isProviderConfigured } from "../utils/llmConfigHelpers";
 import type { Block, BlockResponse } from "@shared/schema";
 
 export interface AIReviewResult {
@@ -386,34 +386,6 @@ async function reviewWithOpenRouter(
   } catch (e) {
     throw new Error(`Failed to parse OpenRouter response: ${e}`);
   }
-}
-
-/**
- * Extract provider from model string
- * Examples: "openai/gpt-4" -> "openRouter", "gpt-4" -> "openai", "gemini-pro" -> "googleGemini"
- */
-function getProviderFromModel(model: string): "openai" | "googleGemini" | "openRouter" {
-  if (!model) {
-    throw new Error("Model string is required");
-  }
-  
-  // OpenRouter models contain "/" but not "openai/" prefix (e.g., "anthropic/claude-3")
-  if (model.includes("/") && !model.startsWith("openai/")) {
-    return "openRouter";
-  }
-  
-  // OpenAI models start with "openai/" or contain "gpt"
-  if (model.startsWith("openai/") || model.toLowerCase().includes("gpt")) {
-    return "openai";
-  }
-  
-  // Gemini models contain "gemini"
-  if (model.toLowerCase().includes("gemini")) {
-    return "googleGemini";
-  }
-  
-  // Default to OpenAI for unknown models
-  return "openai";
 }
 
 /**

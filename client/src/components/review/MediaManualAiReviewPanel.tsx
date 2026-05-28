@@ -26,6 +26,8 @@ interface StoredManualAiReviewMeta {
     visionModel?: string;
     resolvedModel?: string;
     useVideoAnalysis?: boolean;
+    transcriptionBackend?: string;
+    transcriptionModel?: string;
   };
   review?: {
     status: string;
@@ -154,7 +156,7 @@ export default function MediaManualAiReviewPanel({
   const defaultSteps: PipelineStep[] = [
     { id: "validate", label: "Validate configuration", status: "pending" },
     { id: "fetch_media", label: "Load media file", status: "pending" },
-    { id: "transcription", label: "Transcribe audio (Whisper)", status: "pending" },
+    { id: "transcription", label: "Transcribe media", status: "pending" },
     { id: "video_analysis", label: "Video analysis (optional)", status: "pending" },
     { id: "ai_evaluation", label: "AI evaluation", status: "pending" },
     { id: "persist", label: "Save results", status: "pending" },
@@ -307,8 +309,19 @@ export default function MediaManualAiReviewPanel({
         </div>
         {displayMeta?.models?.resolvedModel && (
           <div className="bg-white rounded border border-gray-200 px-3 py-2 sm:col-span-2">
-            <span className="font-medium text-gray-700">Model used: </span>
+            <span className="font-medium text-gray-700">Grade model: </span>
             <span className="text-gray-800 font-mono">{displayMeta.models.resolvedModel}</span>
+          </div>
+        )}
+        {displayMeta?.models?.transcriptionBackend && (
+          <div className="bg-white rounded border border-gray-200 px-3 py-2 sm:col-span-2">
+            <span className="font-medium text-gray-700">Transcription: </span>
+            <span className="text-gray-800 font-mono">
+              {displayMeta.models.transcriptionBackend}
+              {displayMeta.models.transcriptionModel
+                ? ` (${displayMeta.models.transcriptionModel})`
+                : ""}
+            </span>
           </div>
         )}
       </div>

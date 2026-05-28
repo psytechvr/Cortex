@@ -96,3 +96,40 @@ export function mergeApiKeyField(
   if (incomingKey === null || incomingKey.trim() === "") return existingKey;
   return incomingKey;
 }
+
+/** True when the platform AI Builder model should use native Gemini for audio/video processing */
+export function modelPrefersGeminiMediaProcessing(model: string | undefined | null): boolean {
+  return !!model && model.toLowerCase().includes("gemini");
+}
+
+/** Normalize model id for Google Generative Language API (e.g. google/gemini-2.0-flash → gemini-2.0-flash) */
+export function normalizeGeminiModelId(model: string): string {
+  let name = model.trim();
+  if (name.includes("/")) {
+    const segment = name.split("/").pop() || name;
+    if (segment.toLowerCase().includes("gemini")) {
+      name = segment;
+    }
+  }
+  return name.replace(/^models\//, "");
+}
+
+export function getProviderFromModel(model: string): "openai" | "googleGemini" | "openRouter" {
+  if (!model) {
+    throw new Error("Model string is required");
+  }
+
+  if (model.toLowerCase().includes("gemini")) {
+    return "googleGemini";
+  }
+
+  if (model.includes("/") && !model.startsWith("openai/")) {
+    return "openRouter";
+  }
+
+  if (model.startsWith("openai/") || model.toLowerCase().includes("gpt")) {
+    return "openai";
+  }
+
+  return "openai";
+}
