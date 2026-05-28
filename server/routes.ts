@@ -10,6 +10,7 @@ import type { InsertUser } from "@shared/schema";
 import { configureCORS, configureHelmet, publicRateLimit, adminRateLimit } from "./middleware/security";
 import { webhookService } from "./services/webhookService";
 import { encryptApiKey, isEncrypted } from "./utils/encryption";
+import { toSafeLlmConfig, withProvidersEnabledFromKeys } from "./utils/llmConfigHelpers";
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { reviewBlockResponse } from "./services/aiReviewService";
@@ -3367,18 +3368,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       console.log("[Routes] GET /platform-settings: Fetching settings for clientId:", clientId);
       const settings = await storage.getPlatformSettings(clientId);
       // Global LLM config (API keys + model selections) is stored in platform_settings_global
-      let globalSettings = await storage.getGlobalPlatformSettings();
-      if (!globalSettings) {
-        globalSettings = await storage.upsertGlobalPlatformSettings({
-          llmConfig: {
-            openai: { enabled: false, model: "gpt-4" },
-            googleGemini: { enabled: false, model: "gemini-pro" },
-            openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
-            visionModel: "",
-            aiBuilderModel: "",
-          },
-        });
-      }
+      const globalSettings = await storage.ensureGlobalPlatformSettings();
       console.log("[Routes] GET /platform-settings: Settings fetched:", {
         hasSettings: !!settings,
         hasLlmConfig: !!settings?.llmConfig,
@@ -3405,31 +3395,7 @@ export async function registerRoutes(app: Express): Promise<void> {
         
         // Return safe version (without API keys)
         const { llmConfig: _ignoredClientLlmConfig, ...rest } = defaultSettings;
-        const safeLlmConfig = (globalSettings?.llmConfig && typeof globalSettings.llmConfig === 'object') ? {
-          openai: {
-            enabled: globalSettings.llmConfig.openai?.enabled || false,
-            model: globalSettings.llmConfig.openai?.model || "gpt-4",
-            hasApiKey: !!(globalSettings.llmConfig.openai?.apiKey && globalSettings.llmConfig.openai.apiKey.length > 0),
-          },
-          googleGemini: {
-            enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
-            model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
-            hasApiKey: !!(globalSettings.llmConfig.googleGemini?.apiKey && globalSettings.llmConfig.googleGemini.apiKey.length > 0),
-          },
-          openRouter: {
-            enabled: globalSettings.llmConfig.openRouter?.enabled || false,
-            defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
-            hasApiKey: !!(globalSettings.llmConfig.openRouter?.apiKey && globalSettings.llmConfig.openRouter.apiKey.length > 0),
-          },
-          visionModel: globalSettings.llmConfig.visionModel || "",
-          aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
-        } : {
-          openai: { enabled: false, model: "gpt-4", hasApiKey: false },
-          googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
-          openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
-          visionModel: "",
-          aiBuilderModel: "",
-        };
+        const safeLlmConfig = toSafeLlmConfig(globalSettings.llmConfig);
         
         try {
           // Explicitly construct response to avoid Date serialization issues
@@ -3459,31 +3425,7 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Don't return API keys in response (security)
       console.log("[Routes] GET /platform-settings: Processing existing settings");
       const { llmConfig: _ignoredClientLlmConfig, ...rest } = settings;
-      const safeLlmConfig = (globalSettings?.llmConfig && typeof globalSettings.llmConfig === 'object') ? {
-        openai: {
-          enabled: globalSettings.llmConfig.openai?.enabled || false,
-          model: globalSettings.llmConfig.openai?.model || "gpt-4",
-          hasApiKey: !!(globalSettings.llmConfig.openai?.apiKey && globalSettings.llmConfig.openai.apiKey.length > 0),
-        },
-        googleGemini: {
-          enabled: globalSettings.llmConfig.googleGemini?.enabled || false,
-          model: globalSettings.llmConfig.googleGemini?.model || "gemini-pro",
-          hasApiKey: !!(globalSettings.llmConfig.googleGemini?.apiKey && globalSettings.llmConfig.googleGemini.apiKey.length > 0),
-        },
-        openRouter: {
-          enabled: globalSettings.llmConfig.openRouter?.enabled || false,
-          defaultModel: globalSettings.llmConfig.openRouter?.defaultModel || "openai/gpt-4",
-          hasApiKey: !!(globalSettings.llmConfig.openRouter?.apiKey && globalSettings.llmConfig.openRouter.apiKey.length > 0),
-        },
-        visionModel: globalSettings.llmConfig.visionModel || "",
-        aiBuilderModel: globalSettings.llmConfig.aiBuilderModel || "",
-      } : {
-        openai: { enabled: false, model: "gpt-4", hasApiKey: false },
-        googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
-        openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
-        visionModel: "",
-        aiBuilderModel: "",
-      };
+      const safeLlmConfig = toSafeLlmConfig(globalSettings.llmConfig);
       
         try {
           // Explicitly construct response to avoid Date serialization issues
@@ -3644,41 +3586,13 @@ export async function registerRoutes(app: Express): Promise<void> {
       // Save global llmConfig if provided (super admin only)
       if (llmConfig) {
         await storage.upsertGlobalPlatformSettings({
-          llmConfig: encryptedLlmConfig,
+          llmConfig: withProvidersEnabledFromKeys(encryptedLlmConfig),
         });
       }
       
-      // Return safe version (without API keys) - llmConfig comes from global settings
       const globalSettings = await storage.getGlobalPlatformSettings();
-      const returnedLlmConfig = globalSettings?.llmConfig || {};
-
-      // Return safe version (without API keys)
       const { llmConfig: _ignoredClientLlmConfig, ...rest } = settings;
-      const safeLlmConfig = returnedLlmConfig ? {
-        openai: {
-          enabled: returnedLlmConfig.openai?.enabled || false,
-          model: returnedLlmConfig.openai?.model || "gpt-4",
-          hasApiKey: !!(returnedLlmConfig.openai?.apiKey && returnedLlmConfig.openai.apiKey.length > 0),
-        },
-        googleGemini: {
-          enabled: returnedLlmConfig.googleGemini?.enabled || false,
-          model: returnedLlmConfig.googleGemini?.model || "gemini-pro",
-          hasApiKey: !!(returnedLlmConfig.googleGemini?.apiKey && returnedLlmConfig.googleGemini.apiKey.length > 0),
-        },
-        openRouter: {
-          enabled: returnedLlmConfig.openRouter?.enabled || false,
-          defaultModel: returnedLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
-          hasApiKey: !!(returnedLlmConfig.openRouter?.apiKey && returnedLlmConfig.openRouter.apiKey.length > 0),
-        },
-        visionModel: returnedLlmConfig.visionModel || "",
-        aiBuilderModel: returnedLlmConfig.aiBuilderModel || "",
-      } : {
-        openai: { enabled: false, model: "gpt-4", hasApiKey: false },
-        googleGemini: { enabled: false, model: "gemini-pro", hasApiKey: false },
-        openRouter: { enabled: false, defaultModel: "openai/gpt-4", hasApiKey: false },
-        visionModel: "",
-        aiBuilderModel: "",
-      };
+      const safeLlmConfig = toSafeLlmConfig(globalSettings?.llmConfig);
       
       res.json({ 
         ...rest, 

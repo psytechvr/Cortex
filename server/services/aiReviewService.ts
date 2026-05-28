@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { isProviderConfigured } from "../utils/llmConfigHelpers";
 import type { Block, BlockResponse } from "@shared/schema";
 
 interface AIReviewResult {
@@ -452,28 +453,27 @@ export async function reviewBlockResponse(
     let apiKey: string;
     if (provider === "openai") {
       const openaiConfig = platformSettings.llmConfig.openai;
-      if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
+      if (!isProviderConfigured(openaiConfig)) {
         throw new Error("OpenAI is not configured or API key is missing");
       }
-      apiKey = isEncrypted(openaiConfig.apiKey)
-        ? decryptApiKey(openaiConfig.apiKey)
-        : openaiConfig.apiKey;
+      const openaiStoredKey = openaiConfig!.apiKey!;
+      apiKey = isEncrypted(openaiStoredKey) ? decryptApiKey(openaiStoredKey) : openaiStoredKey;
     } else if (provider === "googleGemini") {
       const geminiConfig = platformSettings.llmConfig.googleGemini;
-      if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
+      if (!isProviderConfigured(geminiConfig)) {
         throw new Error("Google Gemini is not configured or API key is missing");
       }
-      apiKey = isEncrypted(geminiConfig.apiKey)
-        ? decryptApiKey(geminiConfig.apiKey)
-        : geminiConfig.apiKey;
+      const geminiStoredKey = geminiConfig!.apiKey!;
+      apiKey = isEncrypted(geminiStoredKey) ? decryptApiKey(geminiStoredKey) : geminiStoredKey;
     } else if (provider === "openRouter") {
       const openRouterConfig = platformSettings.llmConfig.openRouter;
-      if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
+      if (!isProviderConfigured(openRouterConfig)) {
         throw new Error("OpenRouter is not configured or API key is missing");
       }
-      apiKey = isEncrypted(openRouterConfig.apiKey)
-        ? decryptApiKey(openRouterConfig.apiKey)
-        : openRouterConfig.apiKey;
+      const openRouterStoredKey = openRouterConfig!.apiKey!;
+      apiKey = isEncrypted(openRouterStoredKey)
+        ? decryptApiKey(openRouterStoredKey)
+        : openRouterStoredKey;
     } else {
       throw new Error(`Unsupported AI provider: ${provider}`);
     }

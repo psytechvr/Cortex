@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { isProviderConfigured } from "../utils/llmConfigHelpers";
 
 /**
  * Extract audio from video file using ffmpeg
@@ -132,13 +133,13 @@ export async function transcribeBlockResponse(
 ): Promise<string> {
   // Get OpenAI API key from platform settings
   const platformSettings = await storage.getGlobalPlatformSettings();
-  if (!platformSettings?.llmConfig?.openai?.enabled || !platformSettings.llmConfig.openai.apiKey) {
+  const openaiConfig = platformSettings?.llmConfig?.openai;
+  if (!isProviderConfigured(openaiConfig)) {
     throw new Error("OpenAI is not configured or API key is missing. Whisper API requires OpenAI API key.");
   }
 
-  let apiKey = isEncrypted(platformSettings.llmConfig.openai.apiKey)
-    ? decryptApiKey(platformSettings.llmConfig.openai.apiKey)
-    : platformSettings.llmConfig.openai.apiKey;
+  const storedKey = openaiConfig!.apiKey!;
+  let apiKey = isEncrypted(storedKey) ? decryptApiKey(storedKey) : storedKey;
 
   // Clean the API key: remove any whitespace, line breaks, or control characters
   // This fixes issues where decrypted keys might have unexpected characters

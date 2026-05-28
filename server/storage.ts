@@ -70,6 +70,7 @@ import { db } from "./db";
 import { eq, and, desc, asc, count, or, lt, inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { randomUUID, createHash } from "crypto";
+import { withProvidersEnabledFromKeys, llmConfigNeedsEnabledSync } from "./utils/llmConfigHelpers";
 
 export class Storage {
   // Utility method to clear all assessment data (for development)
@@ -1305,19 +1306,50 @@ export class Storage {
   }
 
   async getGlobalPlatformSettings(): Promise<PlatformSettingsGlobal | null> {
-    const settings = await this.getGlobalPlatformSettingsRow();
+    let settings = await this.getGlobalPlatformSettingsRow();
+
     if (!settings) {
+      const legacyLlmConfig = await this.findLegacyClientLlmConfig();
+      if (legacyLlmConfig) {
+        return await this.upsertGlobalPlatformSettings({
+          llmConfig: withProvidersEnabledFromKeys(legacyLlmConfig),
+        });
+      }
       return null;
     }
 
     if (!this.llmConfigHasApiKeys(settings.llmConfig)) {
       const legacyLlmConfig = await this.findLegacyClientLlmConfig();
       if (legacyLlmConfig) {
-        return await this.upsertGlobalPlatformSettings({ llmConfig: legacyLlmConfig });
+        return await this.upsertGlobalPlatformSettings({
+          llmConfig: withProvidersEnabledFromKeys(legacyLlmConfig),
+        });
       }
     }
 
+    if (llmConfigNeedsEnabledSync(settings.llmConfig)) {
+      return await this.upsertGlobalPlatformSettings({
+        llmConfig: withProvidersEnabledFromKeys(settings.llmConfig),
+      });
+    }
+
     return settings;
+  }
+
+  async ensureGlobalPlatformSettings(): Promise<PlatformSettingsGlobal> {
+    const existing = await this.getGlobalPlatformSettings();
+    if (existing) {
+      return existing;
+    }
+    return await this.upsertGlobalPlatformSettings({
+      llmConfig: {
+        openai: { enabled: false, model: "gpt-4" },
+        googleGemini: { enabled: false, model: "gemini-pro" },
+        openRouter: { enabled: false, defaultModel: "openai/gpt-4" },
+        visionModel: "",
+        aiBuilderModel: "",
+      },
+    });
   }
 
   async upsertGlobalPlatformSettings(
@@ -1354,6 +1386,15 @@ export class Storage {
     return result;
   }
 
+  private mergeProviderApiKey(
+    incomingKey: string | undefined,
+    existingKey: string | undefined
+  ): string | undefined {
+    if (incomingKey === undefined) return existingKey;
+    if (incomingKey === null || incomingKey.trim() === "") return existingKey;
+    return incomingKey;
+  }
+
   /**
    * Helper function to merge LLM config intelligently, preserving existing API keys
    */
@@ -1369,22 +1410,24 @@ export class Storage {
         ? {
             enabled: incoming.openai.enabled ?? existing.openai?.enabled ?? false,
             model: incoming.openai.model || existing.openai?.model || "gpt-4",
-            // Only overwrite apiKey if provided, otherwise preserve existing
-            apiKey: incoming.openai.apiKey !== undefined ? incoming.openai.apiKey : existing.openai?.apiKey,
+            apiKey: this.mergeProviderApiKey(incoming.openai.apiKey, existing.openai?.apiKey),
           }
         : existing.openai,
       googleGemini: incoming.googleGemini
         ? {
             enabled: incoming.googleGemini.enabled ?? existing.googleGemini?.enabled ?? false,
             model: incoming.googleGemini.model || existing.googleGemini?.model || "gemini-pro",
-            apiKey: incoming.googleGemini.apiKey !== undefined ? incoming.googleGemini.apiKey : existing.googleGemini?.apiKey,
+            apiKey: this.mergeProviderApiKey(
+              incoming.googleGemini.apiKey,
+              existing.googleGemini?.apiKey
+            ),
           }
         : existing.googleGemini,
       openRouter: incoming.openRouter
         ? {
             enabled: incoming.openRouter.enabled ?? existing.openRouter?.enabled ?? false,
             defaultModel: incoming.openRouter.defaultModel || existing.openRouter?.defaultModel || "openai/gpt-4",
-            apiKey: incoming.openRouter.apiKey !== undefined ? incoming.openRouter.apiKey : existing.openRouter?.apiKey,
+            apiKey: this.mergeProviderApiKey(incoming.openRouter.apiKey, existing.openRouter?.apiKey),
           }
         : existing.openRouter,
       visionModel: incoming.visionModel !== undefined ? incoming.visionModel : existing.visionModel,

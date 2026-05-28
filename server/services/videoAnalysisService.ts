@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { isProviderConfigured } from "../utils/llmConfigHelpers";
 import { GoogleGenAI } from "@google/genai";
 import { Block } from "@shared/schema";
 
@@ -282,24 +283,22 @@ export async function analyzeBlockResponseVideo(
 
   if (provider === "openai") {
     const openaiConfig = platformSettings.llmConfig.openai;
-    if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
+    if (!isProviderConfigured(openaiConfig)) {
       throw new Error("OpenAI is not configured or API key is missing");
     }
-    apiKey = isEncrypted(openaiConfig.apiKey)
-      ? decryptApiKey(openaiConfig.apiKey)
-      : openaiConfig.apiKey;
+    const storedKey = openaiConfig!.apiKey!;
+    apiKey = isEncrypted(storedKey) ? decryptApiKey(storedKey) : storedKey;
     
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
   } else if (provider === "googleGemini") {
     const geminiConfig = platformSettings.llmConfig.googleGemini;
-    if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
+    if (!isProviderConfigured(geminiConfig)) {
       throw new Error("Google Gemini is not configured or API key is missing");
     }
-    apiKey = isEncrypted(geminiConfig.apiKey)
-      ? decryptApiKey(geminiConfig.apiKey)
-      : geminiConfig.apiKey;
+    const storedKey = geminiConfig!.apiKey!;
+    apiKey = isEncrypted(storedKey) ? decryptApiKey(storedKey) : storedKey;
     
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters

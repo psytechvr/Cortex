@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { isProviderConfigured } from "../utils/llmConfigHelpers";
 import { getBlockTypeSchemaDocumentation } from "./blockTypeSchemas";
 import type { Block, InsertBlock } from "@shared/schema";
 
@@ -392,7 +393,7 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
 
   if (provider === "openai") {
     const openaiConfig = globalSettings.llmConfig.openai;
-    if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
+    if (!isProviderConfigured(openaiConfig)) {
       console.error("[AIAssessmentService] OpenAI config check:", {
         enabled: openaiConfig?.enabled,
         hasApiKey: !!openaiConfig?.apiKey,
@@ -400,10 +401,11 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
       });
       throw new Error("OpenAI is not configured or API key is missing");
     }
-    console.log(`[AIAssessmentService] OpenAI config check: enabled=${openaiConfig.enabled}, hasApiKey=${!!openaiConfig.apiKey}, isEncrypted=${openaiConfig.apiKey ? isEncrypted(openaiConfig.apiKey) : false}`);
-    apiKey = isEncrypted(openaiConfig.apiKey) 
-      ? (console.log("[AIAssessmentService] Decrypting OpenAI API key..."), decryptApiKey(openaiConfig.apiKey))
-      : openaiConfig.apiKey;
+    const openaiStoredKey = openaiConfig!.apiKey!;
+    console.log(`[AIAssessmentService] OpenAI config check: enabled=${openaiConfig!.enabled}, hasApiKey=true, isEncrypted=${isEncrypted(openaiStoredKey)}`);
+    apiKey = isEncrypted(openaiStoredKey) 
+      ? (console.log("[AIAssessmentService] Decrypting OpenAI API key..."), decryptApiKey(openaiStoredKey))
+      : openaiStoredKey;
     
     // Clean the API key: remove any whitespace, line breaks, or control characters
     // This fixes issues where decrypted keys might have unexpected characters
@@ -416,23 +418,25 @@ export async function generateAIAssessment(params: GenerateAssessmentParams): Pr
     }
   } else if (provider === "googleGemini") {
     const geminiConfig = globalSettings.llmConfig.googleGemini;
-    if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
+    if (!isProviderConfigured(geminiConfig)) {
       throw new Error("Google Gemini is not configured or API key is missing");
     }
-    apiKey = isEncrypted(geminiConfig.apiKey) 
-      ? decryptApiKey(geminiConfig.apiKey) 
-      : geminiConfig.apiKey;
+    const geminiStoredKey = geminiConfig!.apiKey!;
+    apiKey = isEncrypted(geminiStoredKey) 
+      ? decryptApiKey(geminiStoredKey) 
+      : geminiStoredKey;
     
     // Clean the API key: remove any whitespace, line breaks, or control characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
   } else if (provider === "openRouter") {
     const openRouterConfig = globalSettings.llmConfig.openRouter;
-    if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
+    if (!isProviderConfigured(openRouterConfig)) {
       throw new Error("OpenRouter is not configured or API key is missing");
     }
-    apiKey = isEncrypted(openRouterConfig.apiKey) 
-      ? decryptApiKey(openRouterConfig.apiKey) 
-      : openRouterConfig.apiKey;
+    const openRouterStoredKey = openRouterConfig!.apiKey!;
+    apiKey = isEncrypted(openRouterStoredKey) 
+      ? decryptApiKey(openRouterStoredKey) 
+      : openRouterStoredKey;
     
     // Clean the API key: remove any whitespace, line breaks, or control characters
     apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');

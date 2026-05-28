@@ -1,5 +1,6 @@
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
+import { isProviderConfigured } from "../utils/llmConfigHelpers";
 
 export interface LLMModel {
   id: string;
@@ -345,15 +346,17 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   };
 
   // Fetch OpenAI models if configured
-  if (llmConfig.openai?.enabled && llmConfig.openai.apiKey) {
+  if (isProviderConfigured(llmConfig.openai)) {
     try {
+      const openai = llmConfig.openai!;
+      const openaiStoredKey = openai.apiKey!;
       console.log(`[LLMService] OpenAI enabled for client ${clientId}, checking API key...`);
-      console.log(`[LLMService] API key is encrypted: ${isEncrypted(llmConfig.openai.apiKey)}`);
-      console.log(`[LLMService] API key length (encrypted): ${llmConfig.openai.apiKey.length}`);
+      console.log(`[LLMService] API key is encrypted: ${isEncrypted(openaiStoredKey)}`);
+      console.log(`[LLMService] API key length (encrypted): ${openaiStoredKey.length}`);
       
-      let apiKey = isEncrypted(llmConfig.openai.apiKey)
-        ? (console.log("[LLMService] Decrypting OpenAI API key..."), decryptApiKey(llmConfig.openai.apiKey))
-        : llmConfig.openai.apiKey;
+      let apiKey = isEncrypted(openaiStoredKey)
+        ? (console.log("[LLMService] Decrypting OpenAI API key..."), decryptApiKey(openaiStoredKey))
+        : openaiStoredKey;
       
       // Clean the API key: remove any whitespace, line breaks, or control characters
       // This fixes issues where decrypted keys might have unexpected characters
@@ -383,11 +386,12 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   }
 
   // Fetch Gemini models if configured
-  if (llmConfig.googleGemini?.enabled && llmConfig.googleGemini.apiKey) {
+  if (isProviderConfigured(llmConfig.googleGemini)) {
     try {
-      let apiKey = isEncrypted(llmConfig.googleGemini.apiKey)
-        ? decryptApiKey(llmConfig.googleGemini.apiKey)
-        : llmConfig.googleGemini.apiKey;
+      const geminiStoredKey = llmConfig.googleGemini!.apiKey!;
+      let apiKey = isEncrypted(geminiStoredKey)
+        ? decryptApiKey(geminiStoredKey)
+        : geminiStoredKey;
       
       // Clean the API key: remove any whitespace, line breaks, or control characters
       // This fixes issues where decrypted keys might have unexpected characters
@@ -406,11 +410,12 @@ export async function getAvailableLLMModels(clientId: string): Promise<{
   }
 
   // Fetch OpenRouter models if configured
-  if (llmConfig.openRouter?.enabled && llmConfig.openRouter.apiKey) {
+  if (isProviderConfigured(llmConfig.openRouter)) {
     try {
-      let apiKey = isEncrypted(llmConfig.openRouter.apiKey)
-        ? decryptApiKey(llmConfig.openRouter.apiKey)
-        : llmConfig.openRouter.apiKey;
+      const openRouterStoredKey = llmConfig.openRouter!.apiKey!;
+      let apiKey = isEncrypted(openRouterStoredKey)
+        ? decryptApiKey(openRouterStoredKey)
+        : openRouterStoredKey;
       
       // Clean the API key: remove any whitespace, line breaks, or control characters
       // This fixes issues where decrypted keys might have unexpected characters
