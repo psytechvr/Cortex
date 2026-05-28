@@ -2927,9 +2927,27 @@ export async function registerRoutes(app: Express): Promise<void> {
       
       // Safely serialize the response, handling any JSON fields
       try {
+        // Avoid returning large inline base64 payloads that can exceed response limits
+        // and cause HTTP 500/empty-body errors in production.
+        const sanitizedResponses = responses.map((response: any) => {
+          const responseData = response?.responseData;
+          if (!responseData || typeof responseData !== "object") {
+            return response;
+          }
+
+          const safeResponseData = { ...(responseData as Record<string, any>) };
+          delete safeResponseData.mediaDataUrl;
+          delete safeResponseData.fileDataUrl;
+
+          return {
+            ...response,
+            responseData: safeResponseData,
+          };
+        });
+
         const responseData = {
           ...submission,
-          responses,
+          responses: sanitizedResponses,
         };
         res.json(responseData);
       } catch (jsonError: any) {
