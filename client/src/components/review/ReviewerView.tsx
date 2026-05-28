@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Save, ChevronDown, ChevronRight, CheckCircle, XCircle, Sparkles, RefreshCw } from "lucide-react";
 import { AssessmentSubmission, BlockResponse, Block } from "@shared/schema";
+import MediaManualAiReviewPanel from "./MediaManualAiReviewPanel";
 // @ts-ignore - katex types
 import * as katex from "katex";
 import "katex/dist/katex.min.css";
@@ -610,6 +611,12 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                   ) : (
                     <p className="text-sm text-gray-500">No recording available</p>
                   )}
+                  <MediaManualAiReviewPanel
+                    submissionId={submission.id}
+                    assessmentId={assessmentId}
+                    block={block}
+                    response={response}
+                  />
                 </div>
               )}
 
@@ -780,8 +787,10 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
               )}
             </div>
 
-            {/* AI Review Section */}
-            {blockUsesPlatformAiReview(block) && (
+            {/* AI Review Section (text/coding — media uses Manual AI Review panel above) */}
+            {blockUsesPlatformAiReview(block) &&
+              block.type !== "audio_response" &&
+              block.type !== "video_response" && (
               <div className="space-y-3 border-t pt-4 bg-blue-50 p-4 rounded-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

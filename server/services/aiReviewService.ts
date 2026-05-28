@@ -3,7 +3,7 @@ import { decryptApiKey, isEncrypted } from "../utils/encryption";
 import { isProviderConfigured } from "../utils/llmConfigHelpers";
 import type { Block, BlockResponse } from "@shared/schema";
 
-interface AIReviewResult {
+export interface AIReviewResult {
   status: "correct" | "incorrect" | "partially_correct";
   feedback: string;
   score: number; // Suggested score (will be calculated based on status and maxScore)

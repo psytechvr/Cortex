@@ -23,6 +23,7 @@ import {
   fetchMediaBufferFromResponse,
   isPlatformAiGradableBlockType,
 } from "./services/mediaResponsePreparation";
+import { runManualMediaAiReviewPipeline } from "./services/manualMediaAiReviewService";
 import passport from "passport";
 
 export async function registerRoutes(app: Express): Promise<void> {
@@ -3210,23 +3211,33 @@ export async function registerRoutes(app: Express): Promise<void> {
         });
       }
       
-      const maxScore = block.config?.points || 1;
-
-      let preparedBlockResponse = blockResponse;
+      // Full media pipeline with diagnostics for audio/video
       if (block.type === "audio_response" || block.type === "video_response") {
-        preparedBlockResponse = await ensureMediaPreparedForAIReview(clientId, block, blockResponse);
+        const pipelineResult = await runManualMediaAiReviewPipeline({
+          clientId,
+          submissionId,
+          block,
+          blockResponse,
+        });
+
+        if (pipelineResult.jobStatus === "failed") {
+          return res.status(500).json({
+            success: false,
+            error: pipelineResult.error || "Media AI review failed",
+            pipeline: pipelineResult,
+          });
+        }
+
+        return res.json({
+          success: true,
+          review: pipelineResult.review,
+          pipeline: pipelineResult,
+        });
       }
-      
-      console.log("[Routes] Calling AI review service:", {
-        blockType: block.type,
-        aiBuilderModel: globalSettings?.llmConfig?.aiBuilderModel,
-        visionModel: globalSettings?.llmConfig?.visionModel,
-        useVideoAnalysis: !!block.config?.useVideoAnalysis,
-        maxScore,
-        hasVideoAnalysis: !!(preparedBlockResponse.responseData as any)?.videoAnalysis,
-        hasTranscription: !!(preparedBlockResponse.responseData as any)?.transcription,
-      });
-      
+
+      const maxScore = block.config?.points || 1;
+      const preparedBlockResponse = blockResponse;
+
       let reviewResult;
       try {
         reviewResult = await reviewBlockResponse(clientId, {
@@ -3236,22 +3247,9 @@ export async function registerRoutes(app: Express): Promise<void> {
         });
       } catch (reviewError: any) {
         console.error("[Routes] Error in reviewBlockResponse:", reviewError);
-        console.error("[Routes] Review error details:", {
-          message: reviewError?.message,
-          stack: reviewError?.stack,
-          name: reviewError?.name,
-          toString: reviewError?.toString(),
-        });
-        throw reviewError; // Re-throw to be caught by outer catch
+        throw reviewError;
       }
-      
-      console.log("[Routes] AI review completed:", {
-        status: reviewResult.status,
-        score: reviewResult.score,
-        hasFeedback: !!reviewResult.feedback
-      });
-      
-      // Update block response with AI review results
+
       await storage.updateBlockResponse(blockResponse.id, {
         responseData: preparedBlockResponse.responseData,
         aiReviewStatus: reviewResult.status,
@@ -3260,33 +3258,27 @@ export async function registerRoutes(app: Express): Promise<void> {
         score: reviewResult.score,
         aiReviewOverridden: false,
       });
-      
+
       res.json({
         success: true,
         review: reviewResult,
       });
     } catch (error: any) {
       console.error("[Routes] Error reviewing block with AI:", error);
-      console.error("[Routes] Error details:", {
-        message: error?.message,
-        stack: error?.stack,
-        name: error?.name,
-        code: error?.code,
-        toString: error?.toString(),
-      });
-      
-      // Ensure full error message is included
+
+      const statusCode = error?.statusCode === 409 ? 409 : 500;
       const errorMessage = error?.message || error?.toString() || "Unknown error";
-      const errorStack = error?.stack || "No stack trace available";
-      
-      res.status(500).json({ 
-        error: "Failed to review block with AI",
+
+      res.status(statusCode).json({
+        error:
+          statusCode === 409
+            ? errorMessage
+            : "Failed to review block with AI",
+        code: error?.code,
         details: process.env.NODE_ENV === "development" ? {
           message: errorMessage,
-          stack: errorStack,
-          name: error?.name,
-          code: error?.code,
-        } : { message: errorMessage }
+          stack: error?.stack,
+        } : { message: errorMessage },
       });
     }
   });
