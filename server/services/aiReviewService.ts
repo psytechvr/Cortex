@@ -1,6 +1,11 @@
+import { GoogleGenAI } from "@google/genai";
 import { storage } from "../storage";
 import { decryptApiKey, isEncrypted } from "../utils/encryption";
-import { getProviderFromModel, isProviderConfigured } from "../utils/llmConfigHelpers";
+import {
+  getProviderFromModel,
+  isProviderConfigured,
+  normalizeGeminiModelId,
+} from "../utils/llmConfigHelpers";
 import type { Block, BlockResponse } from "@shared/schema";
 
 export interface AIReviewResult {
@@ -263,69 +268,68 @@ async function reviewWithOpenAI(
   }
 }
 
+const GEMINI_REVIEW_FALLBACK_MODEL = "gemini-2.0-flash";
+
 /**
- * Call Google Gemini API for review
- * Documentation: https://ai.google.dev/api/models
+ * Call Google Gemini API for review (uses @google/genai with normalized model ids).
  */
 async function reviewWithGemini(
   prompt: string,
   apiKey: string,
   model: string,
-  systemPrompt?: string
+  systemPrompt?: string,
+  retriedWithFallback = false
 ): Promise<AIReviewResult> {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model || "gemini-pro"}:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-        ],
-        systemInstruction: {
-          parts: [
-            {
-              text: systemPrompt || "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback. Always respond with valid JSON containing 'status' (correct, incorrect, or partially_correct), 'feedback' (a detailed explanation), and 'score' (a number).",
-            },
-          ],
-        },
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: "application/json",
-        },
-      }),
-    }
-  );
+  const modelName = normalizeGeminiModelId(model || GEMINI_REVIEW_FALLBACK_MODEL);
+  const cleanKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, "");
+  const defaultSystem =
+    "You are an expert assessment reviewer. Review responses accurately and provide constructive feedback. Always respond with valid JSON containing 'status' (correct, incorrect, or partially_correct), 'feedback' (a detailed explanation), and 'score' (a number).";
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(`Gemini API error: ${error.error?.message || response.statusText}`);
-  }
-
-  const data = await response.json();
-  const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  
-  if (!content) {
-    throw new Error("No response from Gemini");
-  }
+  console.log(`[AIReviewService] Gemini review: model=${modelName} (configured: ${model})`);
 
   try {
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: prompt,
+      config: {
+        systemInstruction: systemPrompt || defaultSystem,
+        temperature: 0.3,
+        responseMimeType: "application/json",
+      },
+    });
+
+    const content = response.text?.trim();
+    if (!content) {
+      throw new Error("No response from Gemini");
+    }
+
     const result = JSON.parse(content);
     return {
       status: result.status || "incorrect",
       feedback: result.feedback || "No feedback provided",
       score: result.score || 0,
     };
-  } catch (e) {
-    throw new Error(`Failed to parse Gemini response: ${e}`);
+  } catch (error: any) {
+    const message = error?.message || String(error);
+    const isNotFound = /not found|404/i.test(message);
+    if (
+      !retriedWithFallback &&
+      isNotFound &&
+      modelName.toLowerCase() !== GEMINI_REVIEW_FALLBACK_MODEL
+    ) {
+      console.warn(
+        `[AIReviewService] Model ${modelName} unavailable, retrying with ${GEMINI_REVIEW_FALLBACK_MODEL}`
+      );
+      return reviewWithGemini(
+        prompt,
+        apiKey,
+        GEMINI_REVIEW_FALLBACK_MODEL,
+        systemPrompt,
+        true
+      );
+    }
+    throw new Error(`Gemini API error: ${message}`);
   }
 }
 
@@ -436,7 +440,8 @@ export async function reviewBlockResponse(
   
   const resolveProviderAndApiKey = (model: string): { provider: "openai" | "googleGemini" | "openRouter"; apiKey: string; actualModel: string } => {
     const provider = getProviderFromModel(model);
-    const actualModel = model;
+    const actualModel =
+      provider === "googleGemini" ? normalizeGeminiModelId(model) : model;
 
     let apiKey: string;
     if (provider === "openai") {
