@@ -433,17 +433,33 @@ export async function reviewBlockResponse(
   // Client platform settings for client-scoped system prompts (non-secret)
   const clientSettings = await storage.getPlatformSettings(clientId);
   
-  // Determine which model to use:
-  // - If useVideoAnalysis is enabled, use Vision Model
-  // - Otherwise, use AI Builder Model
-  const useVideoAnalysis = block.config?.useVideoAnalysis;
-  const modelToUse = useVideoAnalysis
-    ? platformSettings.llmConfig.visionModel
-    : platformSettings.llmConfig.aiBuilderModel;
-  
-  if (!modelToUse) {
-    const modelSource = useVideoAnalysis ? "Vision Model" : "AI Model for Assessment Builder";
-    throw new Error(`${modelSource} is not configured in Platform Settings`);
+  const { aiBuilderModel, visionModel } = platformSettings.llmConfig;
+  const useVideoAnalysis =
+    block.type === "video_response" && !!block.config?.useVideoAnalysis;
+
+  // Model selection uses Platform Settings (not per-block aiReviewProvider):
+  // - Audio: always AI Builder model (grades transcription)
+  // - Video + video analysis: Vision model when set, else AI Builder
+  // - Video without video analysis: AI Builder model (grades transcription)
+  // - Other types: vision model only when useVideoAnalysis is on
+  let modelToUse: string | undefined;
+  if (block.type === "audio_response") {
+    modelToUse = aiBuilderModel;
+  } else if (block.type === "video_response") {
+    modelToUse =
+      useVideoAnalysis && visionModel
+        ? visionModel
+        : aiBuilderModel || visionModel;
+  } else if (useVideoAnalysis) {
+    modelToUse = visionModel || aiBuilderModel;
+  } else {
+    modelToUse = aiBuilderModel;
+  }
+
+  if (!modelToUse?.trim()) {
+    throw new Error(
+      "AI Model for Assessment Builder is not configured in Platform Settings (required for audio/video grading)"
+    );
   }
   
   const resolveProviderAndApiKey = (model: string): { provider: "openai" | "googleGemini" | "openRouter"; apiKey: string; actualModel: string } => {
@@ -513,8 +529,9 @@ export async function reviewBlockResponse(
   try {
     result = await callProvider(primary.provider, primary.apiKey, primary.actualModel, prompt, systemPrompt);
   } catch (primaryError: any) {
-    const fallbackModel = platformSettings.llmConfig.aiBuilderModel;
+    const fallbackModel = aiBuilderModel;
     const canFallback =
+      block.type === "video_response" &&
       useVideoAnalysis &&
       !!fallbackModel &&
       fallbackModel !== modelToUse;

@@ -13,6 +13,20 @@ interface ReviewerViewProps {
   onClose: () => void;
 }
 
+const PLATFORM_AI_GRADABLE_BLOCK_TYPES = new Set([
+  "free_text",
+  "coding_block",
+  "latex_block",
+  "audio_response",
+  "video_response",
+]);
+
+function blockUsesPlatformAiReview(block: Block): boolean {
+  return (
+    PLATFORM_AI_GRADABLE_BLOCK_TYPES.has(block.type) || !!block.config?.aiReviewProvider
+  );
+}
+
 // Helper component to render LaTeX
 function LaTeXRenderer({ latex, displayMode }: { latex: string; displayMode: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -221,9 +235,11 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
         if (!blockResponse) continue;
         
         const block = blocks.find(b => b.id === blockId);
-        const isOverridden = block?.config?.aiReviewProvider && 
-                            blockResponse.aiReviewScore !== null && 
-                            score !== blockResponse.aiReviewScore;
+        const isOverridden =
+          !!block &&
+          blockUsesPlatformAiReview(block) &&
+          blockResponse.aiReviewScore !== null &&
+          score !== blockResponse.aiReviewScore;
         
         await fetch(`/api/admin/block-responses/${blockResponse.id}`, {
           method: "PUT",
@@ -765,7 +781,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
             </div>
 
             {/* AI Review Section */}
-            {block.config?.aiReviewProvider && (
+            {blockUsesPlatformAiReview(block) && (
               <div className="space-y-3 border-t pt-4 bg-blue-50 p-4 rounded-lg">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -833,7 +849,7 @@ export default function ReviewerView({ submission, assessmentId, onClose }: Revi
                 <label className="block text-sm font-medium text-gray-700">
                   Score (out of {block.config.points})
                 </label>
-                  {block.config?.aiReviewProvider && response.aiReviewStatus && (
+                  {blockUsesPlatformAiReview(block) && response.aiReviewStatus && (
                     <span className="text-xs text-gray-500">
                       {response.aiReviewOverridden ? "Manually overridden" : "AI graded"}
                     </span>

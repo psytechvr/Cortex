@@ -18,6 +18,11 @@ import { getAvailableLLMModels } from "./services/llmModelService";
 import { generateAIAssessment } from "./services/aiAssessmentService";
 import { transcribeBlockResponse } from "./services/transcriptionService";
 import { analyzeBlockResponseVideo } from "./services/videoAnalysisService";
+import {
+  ensureMediaPreparedForAIReview,
+  fetchMediaBufferFromResponse,
+  isPlatformAiGradableBlockType,
+} from "./services/mediaResponsePreparation";
 import passport from "passport";
 
 export async function registerRoutes(app: Express): Promise<void> {
@@ -1185,52 +1190,61 @@ export async function registerRoutes(app: Express): Promise<void> {
           console.log(`[Routes] Auto-graded comparison block ${block.id}: score = ${calculatedScore} / ${calculatedMaxScore}`);
         }
         
-        // Handle media uploads (audio/video) - upload to storage if blob is provided
-        if ((block.type === "audio_response" || block.type === "video_response") && responseData.mediaDataUrl) {
+        // Handle media uploads (audio/video)
+        if (
+          (block.type === "audio_response" || block.type === "video_response") &&
+          (responseData.mediaDataUrl || responseData.mediaUrl || responseData.mediaGcsKey)
+        ) {
           try {
-            // Extract base64 data from data URL
-            const base64Match = responseData.mediaDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-            if (base64Match) {
-              const contentType = base64Match[1];
-              const base64Data = base64Match[2];
-              const buffer = Buffer.from(base64Data, "base64");
-              
-              // Determine file extension from content type
-              const extension = contentType.includes("video") ? "webm" : contentType.includes("audio") ? "wav" : "bin";
-              const filename = `submission-${submission.id}-block-${block.id}.${extension}`;
-              const folder = `submissions/${submission.id}`;
-              
-              // Upload to storage service
-              const uploadResult = await storageService.uploadFile(
-                buffer,
-                filename,
-                contentType,
-                folder
-              );
-              
-              // Update response data with storage info
-              responseData = {
-                ...responseData,
-                mediaUrl: uploadResult.url,
-                mediaStorageProvider: uploadResult.provider,
-                ...(uploadResult.provider === "gcs" && { mediaGcsKey: uploadResult.key }),
-                ...(uploadResult.provider === "local" && { mediaDataUrl: uploadResult.key }),
-                // Remove the original mediaDataUrl if using GCS (to save space)
-                ...(uploadResult.provider === "gcs" && { mediaDataUrl: undefined }),
-              };
-              
-              console.log(`[Routes] Uploaded media to ${uploadResult.provider}:`, uploadResult.key);
+            let buffer: Buffer | null = null;
+            let contentType = responseData.mediaType === "audio" ? "audio/webm" : "video/webm";
 
-              // Transcribe audio/video for AI-reviewable block types
-              // Skip transcription for video responses when video analysis is enabled (to avoid confusion)
-              const isAIReviewableBlockType =
-                block.type === "free_text" ||
-                block.type === "coding_block" ||
-                block.type === "latex_block" ||
-                block.type === "video_response" ||
-                block.type === "audio_response";
-              const shouldTranscribe = isAIReviewableBlockType &&
-                !(block.type === "video_response" && block.config?.useVideoAnalysis);
+            if (responseData.mediaDataUrl) {
+              const base64Match = responseData.mediaDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+              if (base64Match) {
+                contentType = base64Match[1];
+                buffer = Buffer.from(base64Match[2], "base64");
+              }
+            } else {
+              const fetched = await fetchMediaBufferFromResponse(responseData);
+              if (fetched) {
+                buffer = fetched.buffer;
+                contentType = fetched.contentType;
+              }
+            }
+
+            if (buffer) {
+              
+              if (responseData.mediaDataUrl) {
+                const extension = contentType.includes("video")
+                  ? "webm"
+                  : contentType.includes("audio")
+                    ? "wav"
+                    : "bin";
+                const filename = `submission-${submission.id}-block-${block.id}.${extension}`;
+                const folder = `submissions/${submission.id}`;
+
+                const uploadResult = await storageService.uploadFile(
+                  buffer,
+                  filename,
+                  contentType,
+                  folder
+                );
+
+                responseData = {
+                  ...responseData,
+                  mediaUrl: uploadResult.url,
+                  mediaStorageProvider: uploadResult.provider,
+                  ...(uploadResult.provider === "gcs" && { mediaGcsKey: uploadResult.key }),
+                  ...(uploadResult.provider === "local" && { mediaDataUrl: uploadResult.key }),
+                  ...(uploadResult.provider === "gcs" && { mediaDataUrl: undefined }),
+                };
+
+                console.log(`[Routes] Uploaded media to ${uploadResult.provider}:`, uploadResult.key);
+              }
+
+              // Skip transcription for video when video analysis is enabled (grading uses vision model)
+              const shouldTranscribe = !(block.type === "video_response" && block.config?.useVideoAnalysis);
               
               if (shouldTranscribe) {
                 try {
@@ -1844,11 +1858,34 @@ export async function registerRoutes(app: Express): Promise<void> {
                 console.log(`[Routes] ⚠️ Skipping AI review for block ${block.id} (${block.type}) - no gradable response found`);
                 continue;
               }
+
+              let preparedBlockResponse = blockResponse;
+              if (block.type === "audio_response" || block.type === "video_response") {
+                preparedBlockResponse = await ensureMediaPreparedForAIReview(
+                  assessment.clientId,
+                  block,
+                  blockResponse
+                );
+              }
               
               try {
+                const globalForReview = await storage.getGlobalPlatformSettings();
+                const reviewModel =
+                  block.type === "audio_response" || block.type === "video_response"
+                    ? globalForReview?.llmConfig?.aiBuilderModel
+                    : undefined;
+                console.log(`[Routes] AI review for block ${block.id} (${block.type}) using platform model:`, {
+                  aiBuilderModel: globalForReview?.llmConfig?.aiBuilderModel || "(not set)",
+                  visionModel: globalForReview?.llmConfig?.visionModel || "(not set)",
+                  useVideoAnalysis: !!block.config?.useVideoAnalysis,
+                  resolvedForMedia: reviewModel || "see aiReviewService",
+                  hasTranscription: !!(preparedBlockResponse.responseData as any)?.transcription,
+                  hasVideoAnalysis: !!(preparedBlockResponse.responseData as any)?.videoAnalysis,
+                });
+
                 const reviewResult = await reviewBlockResponse(assessment.clientId, {
                   block,
-                  blockResponse,
+                  blockResponse: preparedBlockResponse,
                   maxScore: blockMaxScore,
                 });
                 
@@ -1859,7 +1896,7 @@ export async function registerRoutes(app: Express): Promise<void> {
                 aiGradedTotalScore += reviewResult.score;
                 
                 // Preserve transcription in responseData when updating
-                const currentResponseData = blockResponse.responseData as any;
+                const currentResponseData = preparedBlockResponse.responseData as any;
                 await storage.updateBlockResponse(blockResponse.id, {
                   responseData: currentResponseData, // Preserve transcription and other response data
                   aiReviewStatus: reviewResult.status,
@@ -1918,7 +1955,8 @@ export async function registerRoutes(app: Express): Promise<void> {
         if (block.config?.points && block.config.points > 0) {
           const response = allResponses.find(r => r.blockId === block.id);
           const hasScore = response && response.score !== null;
-          const hasAIReview = !!block.config?.aiReviewProvider;
+          const hasAIReview =
+            !!block.config?.aiReviewProvider || isPlatformAiGradableBlockType(block.type);
           const isAutoGraded = block.type === "multiple_choice" || block.type === "multi_select";
           
           console.log(`[Routes] Block ${block.id} (${block.type}):`, {
@@ -1946,8 +1984,11 @@ export async function registerRoutes(app: Express): Promise<void> {
           } else if (response.score !== null && response.score !== undefined) {
             // Has response with a score - block is graded
             // Determine how it was graded
-            if (hasAIReview && response.aiReviewStatus && assessment.settings?.enableAutomaticAIGrading) {
-              // AI-graded block
+            if (
+              response.aiReviewStatus &&
+              assessment.settings?.enableAutomaticAIGrading &&
+              (hasAIReview || isPlatformAiGradableBlockType(block.type))
+            ) {
               hasAIGradedBlocks = true;
               console.log(`[Routes] Block ${block.id} was AI-graded (status: ${response.aiReviewStatus}, score: ${response.score})`);
             } else if (isAutoGraded) {
@@ -3150,102 +3191,47 @@ export async function registerRoutes(app: Express): Promise<void> {
         return res.status(404).json({ error: "Block not found" });
       }
       
-      // Check if block has AI review configured
-      if (!block.config?.aiReviewProvider) {
+      if (
+        !block.config?.aiReviewProvider &&
+        !isPlatformAiGradableBlockType(block.type)
+      ) {
         console.log("[Routes] AI review not configured for block:", { blockId, config: block.config });
         return res.status(400).json({ error: "AI review not configured for this block" });
       }
-      
-      // Get max score from block config
-      const maxScore = block.config?.points || 1;
-      
-      // Check if video analysis is needed but missing
-      const responseData = blockResponse.responseData as any;
+
+      const globalSettings = await storage.getGlobalPlatformSettings();
       if (
-        block.type === "video_response" &&
-        block.config?.useVideoAnalysis &&
-        (!responseData.videoAnalysis || responseData.videoAnalysis.trim().length === 0)
+        isPlatformAiGradableBlockType(block.type) &&
+        !globalSettings?.llmConfig?.aiBuilderModel?.trim()
       ) {
-        console.log("[Routes] Video analysis is enabled but missing. Generating on-the-fly...");
-        
-        try {
-          // Retrieve video file from storage
-          let videoBuffer: Buffer | null = null;
-          let contentType = "video/webm"; // Default
-          
-          if (responseData.mediaDataUrl) {
-            // Local storage - extract from base64 data URL
-            const base64Match = responseData.mediaDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-            if (base64Match) {
-              contentType = base64Match[1];
-              const base64Data = base64Match[2];
-              videoBuffer = Buffer.from(base64Data, "base64");
-              console.log(`[Routes] Retrieved video from local storage (${(videoBuffer.length / (1024 * 1024)).toFixed(2)} MB)`);
-            }
-          } else {
-            // For GCS or any URL-based storage, fetch from the media URL
-            const videoUrl = responseData.mediaUrl || 
-              (responseData.mediaGcsKey ? getStorageService().getPublicUrl(responseData.mediaGcsKey) : null);
-            
-            if (videoUrl) {
-              const fetchResponse = await fetch(videoUrl);
-              if (fetchResponse.ok) {
-                videoBuffer = Buffer.from(await fetchResponse.arrayBuffer());
-                contentType = fetchResponse.headers.get("content-type") || 
-                  (responseData.mediaType === "video" ? "video/webm" : "video/mp4");
-                console.log(`[Routes] Retrieved video from URL (${(videoBuffer.length / (1024 * 1024)).toFixed(2)} MB)`);
-              } else {
-                console.warn(`[Routes] Failed to fetch video from URL: ${fetchResponse.status} ${fetchResponse.statusText}`);
-              }
-            }
-          }
-          
-          if (videoBuffer && videoBuffer.length > 0) {
-            // Generate video analysis
-            const videoAnalysis = await analyzeBlockResponseVideo(
-              clientId,
-              block,
-              videoBuffer,
-              contentType
-            );
-            
-            if (videoAnalysis) {
-              // Update responseData with video analysis
-              responseData.videoAnalysis = videoAnalysis;
-              
-              // Save updated responseData back to database
-              await storage.updateBlockResponse(blockResponse.id, {
-                responseData: responseData,
-              });
-              
-              console.log(`[Routes] ✅ Generated and saved video analysis (${videoAnalysis.length} characters)`);
-              
-              // Update blockResponse object for review
-              blockResponse.responseData = responseData;
-            }
-          } else {
-            console.warn("[Routes] ⚠️ Could not retrieve video file for analysis");
-          }
-        } catch (videoAnalysisError: any) {
-          console.error("[Routes] ❌ Failed to generate video analysis on-the-fly:", videoAnalysisError);
-          // Continue with review even if video analysis fails - it will use transcription if available
-        }
+        return res.status(400).json({
+          error:
+            "AI Model for Assessment Builder is not configured in Platform Settings. Configure it under Models before grading audio/video responses.",
+        });
+      }
+      
+      const maxScore = block.config?.points || 1;
+
+      let preparedBlockResponse = blockResponse;
+      if (block.type === "audio_response" || block.type === "video_response") {
+        preparedBlockResponse = await ensureMediaPreparedForAIReview(clientId, block, blockResponse);
       }
       
       console.log("[Routes] Calling AI review service:", {
-        provider: block.config.aiReviewProvider,
-        model: block.config.aiReviewModel,
+        blockType: block.type,
+        aiBuilderModel: globalSettings?.llmConfig?.aiBuilderModel,
+        visionModel: globalSettings?.llmConfig?.visionModel,
+        useVideoAnalysis: !!block.config?.useVideoAnalysis,
         maxScore,
-        hasVideoAnalysis: !!(blockResponse.responseData as any)?.videoAnalysis,
-        hasTranscription: !!(blockResponse.responseData as any)?.transcription,
+        hasVideoAnalysis: !!(preparedBlockResponse.responseData as any)?.videoAnalysis,
+        hasTranscription: !!(preparedBlockResponse.responseData as any)?.transcription,
       });
       
-      // Call AI review service
       let reviewResult;
       try {
         reviewResult = await reviewBlockResponse(clientId, {
           block,
-          blockResponse,
+          blockResponse: preparedBlockResponse,
           maxScore,
         });
       } catch (reviewError: any) {
@@ -3267,10 +3253,11 @@ export async function registerRoutes(app: Express): Promise<void> {
       
       // Update block response with AI review results
       await storage.updateBlockResponse(blockResponse.id, {
+        responseData: preparedBlockResponse.responseData,
         aiReviewStatus: reviewResult.status,
         aiReviewFeedback: reviewResult.feedback,
         aiReviewScore: reviewResult.score,
-        score: reviewResult.score, // Set initial score (can be overridden manually)
+        score: reviewResult.score,
         aiReviewOverridden: false,
       });
       
