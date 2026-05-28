@@ -3558,7 +3558,16 @@ export async function registerRoutes(app: Express): Promise<void> {
       
       // Get current settings to preserve existing encrypted keys
       const currentSettings = await storage.getPlatformSettings(clientId);
-      const currentLlmConfig = currentSettings?.llmConfig || {};
+      const currentGlobalSettings = await storage.getGlobalPlatformSettings();
+      const currentLlmConfig = currentGlobalSettings?.llmConfig || {};
+      const normalizeIncomingApiKey = (key: unknown): string | undefined => {
+        if (typeof key !== "string") return undefined;
+        const trimmed = key.trim();
+        return trimmed.length > 0 ? trimmed : undefined;
+      };
+      const nextOpenAiApiKey = normalizeIncomingApiKey(llmConfig?.openai?.apiKey);
+      const nextGeminiApiKey = normalizeIncomingApiKey(llmConfig?.googleGemini?.apiKey);
+      const nextOpenRouterApiKey = normalizeIncomingApiKey(llmConfig?.openRouter?.apiKey);
       
       // Encrypt API keys before storing (only if new keys are provided)
       const encryptedLlmConfig = llmConfig ? {
@@ -3566,28 +3575,28 @@ export async function registerRoutes(app: Express): Promise<void> {
           enabled: llmConfig.openai.enabled ?? currentLlmConfig.openai?.enabled ?? false,
           model: llmConfig.openai.model || currentLlmConfig.openai?.model || "gpt-4",
           // Only encrypt if a new key is provided and it's not already encrypted
-          apiKey: llmConfig.openai.apiKey 
-            ? (isEncrypted(llmConfig.openai.apiKey) 
-                ? (console.log("[Routes] OpenAI API key already encrypted, preserving"), llmConfig.openai.apiKey)
-                : (console.log("[Routes] Encrypting new OpenAI API key, length:", llmConfig.openai.apiKey.length), encryptApiKey(llmConfig.openai.apiKey)))
+          apiKey: nextOpenAiApiKey
+            ? (isEncrypted(nextOpenAiApiKey)
+                ? (console.log("[Routes] OpenAI API key already encrypted, preserving"), nextOpenAiApiKey)
+                : (console.log("[Routes] Encrypting new OpenAI API key, length:", nextOpenAiApiKey.length), encryptApiKey(nextOpenAiApiKey)))
             : (console.log("[Routes] No new OpenAI API key provided, preserving existing:", currentLlmConfig.openai?.apiKey ? "exists" : "missing"), currentLlmConfig.openai?.apiKey),
         } : currentLlmConfig.openai,
         googleGemini: llmConfig.googleGemini ? {
           enabled: llmConfig.googleGemini.enabled ?? currentLlmConfig.googleGemini?.enabled ?? false,
           model: llmConfig.googleGemini.model || currentLlmConfig.googleGemini?.model || "gemini-pro",
-          apiKey: llmConfig.googleGemini.apiKey 
-            ? (isEncrypted(llmConfig.googleGemini.apiKey) 
-                ? llmConfig.googleGemini.apiKey 
-                : encryptApiKey(llmConfig.googleGemini.apiKey))
+          apiKey: nextGeminiApiKey
+            ? (isEncrypted(nextGeminiApiKey)
+                ? nextGeminiApiKey
+                : encryptApiKey(nextGeminiApiKey))
             : currentLlmConfig.googleGemini?.apiKey,
         } : currentLlmConfig.googleGemini,
         openRouter: llmConfig.openRouter ? {
           enabled: llmConfig.openRouter.enabled ?? currentLlmConfig.openRouter?.enabled ?? false,
           defaultModel: llmConfig.openRouter.defaultModel || currentLlmConfig.openRouter?.defaultModel || "openai/gpt-4",
-          apiKey: llmConfig.openRouter.apiKey 
-            ? (isEncrypted(llmConfig.openRouter.apiKey) 
-                ? llmConfig.openRouter.apiKey 
-                : encryptApiKey(llmConfig.openRouter.apiKey))
+          apiKey: nextOpenRouterApiKey
+            ? (isEncrypted(nextOpenRouterApiKey)
+                ? nextOpenRouterApiKey
+                : encryptApiKey(nextOpenRouterApiKey))
             : currentLlmConfig.openRouter?.apiKey,
         } : currentLlmConfig.openRouter,
         // Save vision model if provided

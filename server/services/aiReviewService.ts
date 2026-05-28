@@ -436,7 +436,7 @@ export async function reviewBlockResponse(
   // - If useVideoAnalysis is enabled, use Vision Model
   // - Otherwise, use AI Builder Model
   const useVideoAnalysis = block.config?.useVideoAnalysis;
-  const modelToUse = useVideoAnalysis 
+  const modelToUse = useVideoAnalysis
     ? platformSettings.llmConfig.visionModel
     : platformSettings.llmConfig.aiBuilderModel;
   
@@ -445,69 +445,90 @@ export async function reviewBlockResponse(
     throw new Error(`${modelSource} is not configured in Platform Settings`);
   }
   
-  // Extract provider from model string
-  const provider = getProviderFromModel(modelToUse);
-  const actualModel = modelToUse;
-  
-  // Get and decrypt API key
-  let apiKey: string;
-  
-  if (provider === "openai") {
-    const openaiConfig = platformSettings.llmConfig.openai;
-    if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
-      throw new Error("OpenAI is not configured or API key is missing");
+  const resolveProviderAndApiKey = (model: string): { provider: "openai" | "googleGemini" | "openRouter"; apiKey: string; actualModel: string } => {
+    const provider = getProviderFromModel(model);
+    const actualModel = model;
+
+    let apiKey: string;
+    if (provider === "openai") {
+      const openaiConfig = platformSettings.llmConfig.openai;
+      if (!openaiConfig?.enabled || !openaiConfig.apiKey) {
+        throw new Error("OpenAI is not configured or API key is missing");
+      }
+      apiKey = isEncrypted(openaiConfig.apiKey)
+        ? decryptApiKey(openaiConfig.apiKey)
+        : openaiConfig.apiKey;
+    } else if (provider === "googleGemini") {
+      const geminiConfig = platformSettings.llmConfig.googleGemini;
+      if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
+        throw new Error("Google Gemini is not configured or API key is missing");
+      }
+      apiKey = isEncrypted(geminiConfig.apiKey)
+        ? decryptApiKey(geminiConfig.apiKey)
+        : geminiConfig.apiKey;
+    } else if (provider === "openRouter") {
+      const openRouterConfig = platformSettings.llmConfig.openRouter;
+      if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
+        throw new Error("OpenRouter is not configured or API key is missing");
+      }
+      apiKey = isEncrypted(openRouterConfig.apiKey)
+        ? decryptApiKey(openRouterConfig.apiKey)
+        : openRouterConfig.apiKey;
+    } else {
+      throw new Error(`Unsupported AI provider: ${provider}`);
     }
-    apiKey = isEncrypted(openaiConfig.apiKey) 
-      ? decryptApiKey(openaiConfig.apiKey) 
-      : openaiConfig.apiKey;
-    
-    // Clean the API key: remove any whitespace, line breaks, or control characters
-    // This fixes issues where decrypted keys might have unexpected characters
-    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-  } else if (provider === "googleGemini") {
-    const geminiConfig = platformSettings.llmConfig.googleGemini;
-    if (!geminiConfig?.enabled || !geminiConfig.apiKey) {
-      throw new Error("Google Gemini is not configured or API key is missing");
+
+    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, "");
+    return { provider, apiKey, actualModel };
+  };
+
+  const callProvider = async (
+    provider: "openai" | "googleGemini" | "openRouter",
+    apiKey: string,
+    model: string,
+    prompt: string,
+    systemPrompt?: string
+  ): Promise<AIReviewResult> => {
+    if (provider === "openai") {
+      return reviewWithOpenAI(prompt, apiKey, model, systemPrompt);
     }
-    apiKey = isEncrypted(geminiConfig.apiKey) 
-      ? decryptApiKey(geminiConfig.apiKey) 
-      : geminiConfig.apiKey;
-    
-    // Clean the API key: remove any whitespace, line breaks, or control characters
-    // This fixes issues where decrypted keys might have unexpected characters
-    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-  } else if (provider === "openRouter") {
-    const openRouterConfig = platformSettings.llmConfig.openRouter;
-    if (!openRouterConfig?.enabled || !openRouterConfig.apiKey) {
-      throw new Error("OpenRouter is not configured or API key is missing");
+    if (provider === "googleGemini") {
+      return reviewWithGemini(prompt, apiKey, model, systemPrompt);
     }
-    apiKey = isEncrypted(openRouterConfig.apiKey) 
-      ? decryptApiKey(openRouterConfig.apiKey) 
-      : openRouterConfig.apiKey;
-    
-    // Clean the API key: remove any whitespace, line breaks, or control characters
-    // This fixes issues where decrypted keys might have unexpected characters
-    apiKey = apiKey.trim().replace(/[\r\n\u2028\u2029\u0085]/g, '');
-  } else {
-    throw new Error(`Unsupported AI provider: ${provider}`);
-  }
-  
+    if (provider === "openRouter") {
+      return reviewWithOpenRouter(prompt, apiKey, model, systemPrompt ?? undefined);
+    }
+    throw new Error(`Unsupported provider: ${provider}`);
+  };
+
   // Generate prompt
   const prompt = generateReviewPrompt(request);
-  
+
   // Get stored system prompt
   const systemPrompt = clientSettings?.systemPrompts?.aiReviewSystem;
-  
-  // Call appropriate API
+
+  // Call primary model/provider, with fallback for video-analysis path
   let result: AIReviewResult;
-  if (provider === "openai") {
-    result = await reviewWithOpenAI(prompt, apiKey, actualModel, systemPrompt);
-  } else if (provider === "googleGemini") {
-    result = await reviewWithGemini(prompt, apiKey, actualModel, systemPrompt);
-  } else if (provider === "openRouter") {
-    result = await reviewWithOpenRouter(prompt, apiKey, actualModel, systemPrompt ?? undefined);
-  } else {
-    throw new Error(`Unsupported provider: ${provider}`);
+  const primary = resolveProviderAndApiKey(modelToUse);
+  try {
+    result = await callProvider(primary.provider, primary.apiKey, primary.actualModel, prompt, systemPrompt);
+  } catch (primaryError: any) {
+    const fallbackModel = platformSettings.llmConfig.aiBuilderModel;
+    const canFallback =
+      useVideoAnalysis &&
+      !!fallbackModel &&
+      fallbackModel !== modelToUse;
+
+    if (!canFallback) {
+      throw primaryError;
+    }
+
+    console.warn(
+      `[AIReviewService] Vision-model review failed (${primaryError?.message || "unknown error"}). Falling back to AI Builder model: ${fallbackModel}`
+    );
+
+    const fallback = resolveProviderAndApiKey(fallbackModel);
+    result = await callProvider(fallback.provider, fallback.apiKey, fallback.actualModel, prompt, systemPrompt);
   }
   
   // Calculate score based on status and maxScore
