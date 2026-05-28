@@ -1220,9 +1220,15 @@ export async function registerRoutes(app: Express): Promise<void> {
               
               console.log(`[Routes] Uploaded media to ${uploadResult.provider}:`, uploadResult.key);
 
-              // Transcribe audio/video if AI grading is enabled for this block
+              // Transcribe audio/video for AI-reviewable block types
               // Skip transcription for video responses when video analysis is enabled (to avoid confusion)
-              const shouldTranscribe = block.config?.aiReviewProvider && 
+              const isAIReviewableBlockType =
+                block.type === "free_text" ||
+                block.type === "coding_block" ||
+                block.type === "latex_block" ||
+                block.type === "video_response" ||
+                block.type === "audio_response";
+              const shouldTranscribe = isAIReviewableBlockType &&
                 !(block.type === "video_response" && block.config?.useVideoAnalysis);
               
               if (shouldTranscribe) {
@@ -1780,7 +1786,13 @@ export async function registerRoutes(app: Express): Promise<void> {
                   }
                 }
               }
-            } else if (block.config?.aiReviewProvider) {
+            } else if (
+              block.type === "free_text" ||
+              block.type === "coding_block" ||
+              block.type === "latex_block" ||
+              block.type === "video_response" ||
+              block.type === "audio_response"
+            ) {
               // Standard AI review for other block types (free_text, coding_block, latex_block, video_response, audio_response)
               const blockMaxScore = block.config?.points || 1;
               
