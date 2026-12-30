@@ -439,7 +439,7 @@ The schema includes **50+ performance indexes** optimized for Google Cloud SQL P
 
 ## 📄 License
 
-This project is licensed under the MIT License.
+This version is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). For uses not permitted by those terms, including commercial uses outside their exceptions, contact the project owner to discuss a separate paid license.
 
 ## 🆘 Troubleshooting
 
